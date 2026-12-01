@@ -428,7 +428,8 @@ This is the basic pattern; some games differ as below. See **[Images]** in **Abo
 - **Shutter Heart**: the photo you pick on the contact sheet (one above the target score) is generated, together with the worst shot.
 - **Dungeon Heart**: an image when you beat each floor's boss (your current equipment and the finishing spell appear in it).
 - **Variant Heart**: the weapon that finished the boss (machine gun, missile, beam rifle or beam saber) appears in the image.
-- **Knight Heart, Dungeon Heart, Variant Heart**: on game over you choose to continue or give up. The defeat scene is generated only when you give up.
+- **Tarot Heart**: per match instead of per stage. Each win in Arcade mode generates your fighter holding the defeated opponent's card (a private photo if you won a round without taking damage). Versus mode generates the winner; Practice mode generates nothing.
+- **Knight Heart, Dungeon Heart, Variant Heart, Tarot Heart**: on game over you choose to continue or give up. The defeat scene is generated only when you give up.
 
 Images are made one at a time, in order. The seed is random every time.
 They are saved in `ComfyUI/output/WFS_Game`. Starting a new game from the title screen clears the cards in the Result tab (the images stay).
@@ -444,7 +445,7 @@ What the heroine wears in a private photo differs by game and stage. The game ad
 ### The Settings tab
 | Item | Contents |
 | --- | --- |
-| Difficulty | Easy, Normal or Hard. Lives and so on change by game |
+| Difficulty | Easy, Normal or Hard. Lives and so on change by game (in Tarot Heart, how strong the CPU opponent is) |
 | Music, Sound effects | On or off |
 | Workflow | The workflow used to generate images (Preparation 2 above) |
 | Base prompt | Words added before the prompts the game gives |
@@ -457,7 +458,7 @@ The settings are saved in the browser and included in the Settings tab's backups
 > **Tip**
 > While the Game tab is open, VRAM Management messages (toasts) are not shown, so they never cover the game.
 
-### The games (game pack v0.6.0)
+### The games (game pack v0.7.0)
 | Game | Genre | Heroine | Contents |
 | --- | --- | --- | --- |
 | Star Formation | Vertical shooter | Rina | 5 stages, each ending with a boss. Enemies flashing yellow drop hearts |
@@ -469,8 +470,9 @@ The settings are saved in the browser and included in the Settings tab's backups
 | Shutter Heart | Photographer | Yui | Shoot in 5 locations. The framing (viewfinder position, zoom, tilt, camera height), the shooting spot and her random pose and expression become the prompt. Shoot when her biorhythm lines up for a BEST SHOT |
 | Dungeon Heart | First-person 3D dungeon RPG | Sera | 5 floors with bosses. Turn-based command battles and magic. The equipment you find changes her portrait and the generated image. Save and retry |
 | Variant Heart | All-direction shooter | Tsubasa | 5 stages with bosses. The mech, enemies and scenery are drawn with voxel sprite stacking. Transform between fighter (fast; gun and missiles) and robot (slow but sturdy; beam rifle and beam saber) |
+| Tarot Heart | Fighting | (the fighter you choose) | The 22 Major Arcana of the Tarot fight one-on-one with weapons, magic and special moves tied to their cards. The fighters are pixel-art chibi sprites drawn with ComfyUI. Arcade (beat 6, then your own Reversed self), Versus (CPU or 2 players) and Practice. 1-3 rounds to win, an Arcana Finish after the last round, synthesized voices |
 
-Every game except Prompt Typer has 5 hearts per stage (race, match).
+Every game except Prompt Typer and Tarot Heart has 5 hearts per stage (race, match).
 Prompt Typer generates an image after every stage whether you clear it or not (when typing in Japanese or Chinese, use an image model that understands that language).
 
 ### Controls
@@ -485,12 +487,13 @@ Prompt Typer generates an image after every stage whether you clear it or not (w
 | Shutter Heart | Q / E (or 1-3) shooting spot, arrow keys move the viewfinder, Z / X zoom, A / D tilt, W / S camera height, Space shutter (picks a photo on the contact sheet) |
 | Dungeon Heart | ↑ ↓ move, ← → turn, Q / E strafe, Space / Z / Enter examine and decide, X menu (magic, items, equipment) and cancel |
 | Variant Heart | C or Shift transforms. Fighter: ← → (A D) turn left / right (it always flies forward), hold Z or Space for the machine gun, X missiles. Robot: arrow keys (WASD) move, Z or Space beam rifle, X beam saber |
+| Tarot Heart | ← → move, ↑ jump, ↓ crouch, Z punch, X kick, C block (↓ + C low block). Close + →/← + Z throws. Special moves are ← → / ↓ → / ↓ ← + a button (relative to where you face). The move list is on the title screen and in the pause menu. 2 players: P1 WASD + F G H, P2 arrow keys + , . / |
 
 Every game pauses with **Esc** or **P**. A gamepad also works (except in Prompt Typer and Dungeon Heart).
 The detailed rules of each game are on the **Game Tab** page of the Help tab.
 
 > **Tip**
-> On game over in Knight Heart and Variant Heart you can choose to **retry the stage** or **give up** (in Dungeon Heart: retry **from the last save** or give up).
+> On game over in Knight Heart, Variant Heart and Tarot Heart you can choose to **retry the stage** or **give up** (in Dungeon Heart: retry **from the last save** or give up).
 > The defeat scene is generated only when you give up. In Knight Heart, **R** while paused restarts the stage for one life.
 
 ---
