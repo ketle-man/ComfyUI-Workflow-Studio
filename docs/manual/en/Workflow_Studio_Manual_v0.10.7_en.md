@@ -3471,12 +3471,15 @@ Other text-to-image workflows work too, as long as they have a positive prompt n
 | Place | Contents |
 | --- | --- |
 | **Games** on the left | The titles of the installed games. Click one to start it in the center |
-| Center | The game. **Restart** at the top right goes back to the title screen |
+| Center | The game. The **◀** / **▶** button at the top left hides and shows the game list. **Restart** at the top right goes back to the title screen |
 | **Result** tab on the right | At the top, **About ...** for the selected game (click to open). Below it, cards for the generated images (newest on top) |
 | **Settings** tab on the right | Play settings and image generation settings |
 
 **Click** the game screen to send the keyboard to the game (keys pressed there do not affect the rest of Workflow Studio).
 The game pauses when you switch to another tab or window.
+
+The **◀** button at the top left of the game (Show / hide the game list) hides the game list on the left so the game gets wider (v0.10.10 and later).
+Press it again (it turns into **▶**) to bring the list back. Whether the list is folded is saved in the browser and kept the next time you open the tab.
 
 **About ...** is collapsed at first. Open it to read the game's overview, **[Controls]** and **[Images]** (when and what images are generated) (v0.10.4 and later).
 Open it before you play a game for the first time.
@@ -3542,7 +3545,7 @@ The settings are saved in the browser and included in the Settings tab's backups
 | Variant Heart | All-direction shooter | Tsubasa | 5 stages with bosses. The mech, enemies and scenery are drawn with voxel sprite stacking. Transform between fighter (fast; gun and missiles) and robot (slow but sturdy; beam rifle and beam saber) |
 | Tarot Heart | Fighting | (the fighter you choose) | The 22 Major Arcana of the Tarot fight one-on-one with weapons, magic and special moves tied to their cards. The fighters are pixel-art chibi sprites drawn with ComfyUI. Arcade (beat 6, then your own Reversed self), Versus (CPU or 2 players) and Practice. 1-3 rounds to win, an Arcana Finish after the last round, synthesized voices |
 | Lucky Heart | Slot machine | Cecile (the dealer) | 3 reels, 5 paylines. BET 1 plays the middle line, BET 2 the three rows, BET 3 all five including the diagonals. When 3 of SEVEN, HEART, BAR, BELL, WATERMELON, GRAPE or CHERRY line up, an image of Cecile themed on that symbol is generated. Collect all 7 for the ending |
-| Flick Heart (coming soon) | Supercar eraser battle | Kaede | Flick little rubber cars with the back of a click pen and knock every rival off the desk. 5 tables (stages). Choose from 6 eraser cars and a ballpoint pen, and pick a tune-up after each win. NORMAL mode, and SPECIAL mode where items (warp, double shot, weight, pitfall) appear on the desk. Cars, props and pens are drawn with sprite stacking |
+| Flick Heart (coming soon) | Supercar eraser battle | Kaede | Flick little rubber cars with the back of a click pen and knock every rival off the desk. 5 tables (stages). Choose from 6 eraser cars and a ballpoint pen, and pick a tune-up after each win. CLASSIC mode with plain rubber eraser cars, and SPECIAL mode where the cars are painted in full color and items (warp, double shot, weight, pitfall) appear on the desk. Cars, props and pens are drawn with sprite stacking. Chiptune music in the style of 8-bit home consoles |
 
 Flick Heart is coming soon (it is not in game pack v0.8.0). This book describes it as planned for release.
 
