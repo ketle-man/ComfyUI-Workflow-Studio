@@ -5,6 +5,9 @@
 .wfm-game-side,
 .wfm-game-result { width: 290px; flex: none; display: flex; flex-direction: column; gap: 10px; padding: 10px; overflow: auto; }
 .wfm-game-side { border-right: 1px solid var(--wfm-border, #444); width: 180px; }
+/* ゲーム一覧を折りたたんだとき(ツールバー左端のボタンで切り替え) */
+.wfm-game-layout.list-collapsed .wfm-game-side { display: none; }
+.wfm-game-list-toggle { flex: none; min-width: 26px; padding-left: 6px; padding-right: 6px; }
 .wfm-game-result { border-left: 1px solid var(--wfm-border, #444); width: 320px; padding: 0; gap: 0; overflow: hidden; }
 /* 右ペインのタブ (結果 / 設定)。タブ本体の見た目は main.css の .wfm-side-tab-nav / .wfm-side-tab-btn */
 .wfm-game-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px; overflow: auto; }

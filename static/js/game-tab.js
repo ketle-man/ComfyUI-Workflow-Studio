@@ -34,6 +34,7 @@ const DEFAULT_SETTINGS = {
     generateEachStage: true,   // ステージクリアごとに画像を生成する
     autoGenerateEnding: true,  // 全クリア時のエンディング画像も自動で生成する
     autoGenerateGameover: true, // ゲームオーバー時の敗北画像も自動で生成する
+    listCollapsed: false,      // 左のゲーム一覧を折りたたむ(ゲーム画面を広く使う)
 };
 
 const state = {
@@ -119,7 +120,7 @@ function renderShell() {
     const games = state.manifest.games;
     // 左ペイン: ゲームのタイトル一覧のみ / 右ペインの結果タブの先頭に選んだゲームの説明 / 中央: ゲーム / 右ペイン: タブ (結果 / 設定 = プレイ設定 + 画像生成設定)
     root.innerHTML = `
-        <div class="wfm-game-layout">
+        <div class="wfm-game-layout${s.listCollapsed ? " list-collapsed" : ""}" id="wfm-game-layout">
             <aside class="wfm-game-side">
                 <div class="wfm-game-section">
                     <div class="wfm-game-section-title">${escapeHtml(t("gameListTitle"))}</div>
@@ -133,6 +134,7 @@ function renderShell() {
             </aside>
             <section class="wfm-game-main">
                 <div class="wfm-game-toolbar">
+                    <button type="button" id="wfm-game-list-toggle" class="wfm-btn wfm-btn-sm wfm-game-list-toggle" title="${escapeHtml(t("gameListToggle"))}" aria-label="${escapeHtml(t("gameListToggle"))}" aria-expanded="${s.listCollapsed ? "false" : "true"}">${s.listCollapsed ? "&#x25B6;" : "&#x25C0;"}</button>
                     <span class="wfm-game-current" id="wfm-game-current"></span>
                     <span class="wfm-game-spacer"></span>
                     <button type="button" id="wfm-game-restart" class="wfm-btn wfm-btn-sm">${escapeHtml(t("gameRestart"))}</button>
@@ -243,6 +245,20 @@ async function loadWorkflowOptions() {
     sel.value = s.workflow;
 }
 
+// 左のゲーム一覧の折りたたみ。ゲームは ResizeObserver か window の resize で画面に合わせ直す
+function toggleGameList() {
+    const collapsed = !loadSettings().listCollapsed;
+    saveSettings({ listCollapsed: collapsed });
+    $("wfm-game-layout")?.classList.toggle("list-collapsed", collapsed);
+    const btn = $("wfm-game-list-toggle");
+    if (btn) {
+        btn.innerHTML = collapsed ? "&#x25B6;" : "&#x25C0;";
+        btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    }
+    window.dispatchEvent(new Event("resize"));
+    state.handle?.focus?.();
+}
+
 // 右ペインのタブ (結果 / 設定)
 function showPane(name) {
     document.querySelectorAll("#wfm-game-pane-nav .wfm-side-tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.gamePane === name));
@@ -276,6 +292,7 @@ function bindShell() {
     $("wfm-game-each-stage").addEventListener("change", (e) => saveSettings({ generateEachStage: e.target.checked }));
     $("wfm-game-auto-generate").addEventListener("change", (e) => saveSettings({ autoGenerateEnding: e.target.checked }));
     $("wfm-game-auto-gameover").addEventListener("change", (e) => saveSettings({ autoGenerateGameover: e.target.checked }));
+    $("wfm-game-list-toggle").addEventListener("click", toggleGameList);
     $("wfm-game-restart").addEventListener("click", restartGame);
     $("wfm-game-play-again").addEventListener("click", restartGame);
     const jobs = $("wfm-game-jobs");
