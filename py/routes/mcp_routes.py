@@ -17,10 +17,8 @@ from aiohttp import web
 from ..mcp_server import protocol, security
 from ..mcp_server.tools import Api
 from ..config import PLUGIN_DIR
-from ..services.settings_service import SettingsService
 
 logger = logging.getLogger(__name__)
-_settings = SettingsService()
 
 ENDPOINT = "/wfm/mcp"
 
@@ -35,8 +33,9 @@ def setup_routes(app):
 
 
 def _flags():
-    s = _settings.load()
-    return bool(s.get("mcp_enabled", False)), bool(s.get("mcp_allow_write", False))
+    # Kept in DATA_DIR/mcp_config.json, not settings.json: the generic settings API, settings
+    # import and backup restore have no Origin check, so they must not be able to switch MCP on.
+    return security.load_flags()
 
 
 def _rpc_error(status, code, message, headers=None):
@@ -101,8 +100,11 @@ def _token_hint(tok: str) -> str:
 
 def _management_denied(request):
     if not security.same_origin_or_loopback(request.headers.get("Origin", ""), request.headers.get("Host", "")):
-        logger.warning("[WFS MCP] management API rejected Origin %s", request.headers.get("Origin"))
-        return web.json_response({"error": "Origin not allowed"}, status=403)
+        logger.warning("[WFS MCP] management API rejected Origin %s / Host %s",
+                       request.headers.get("Origin"), request.headers.get("Host"))
+        return web.json_response({"error": "Origin or Host not allowed (open Workflow Studio via localhost "
+                                           "or an IP address, or list the host name in WFS_MCP_ALLOWED_HOSTS)"},
+                                 status=403)
     return None
 
 
@@ -128,15 +130,17 @@ async def handle_config(request):
         body = await request.json()
     except ValueError:
         return web.json_response({"error": "invalid JSON"}, status=400)
+    if not isinstance(body, dict):
+        return web.json_response({"error": "invalid JSON"}, status=400)
     patch = {}
-    for key, setting in (("enabled", "mcp_enabled"), ("allow_write", "mcp_allow_write")):
+    for key in ("enabled", "allow_write"):
         if key in body:
             if not isinstance(body[key], bool):
                 return web.json_response({"error": f"{key} must be a boolean"}, status=400)
-            patch[setting] = body[key]
+            patch[key] = body[key]
     if patch:
-        await asyncio.to_thread(_settings.update, patch)
-    if patch.get("mcp_enabled"):
+        await asyncio.to_thread(security.save_flags, patch.get("enabled"), patch.get("allow_write"))
+    if patch.get("enabled"):
         await asyncio.to_thread(security.get_token, True)  # make sure a token exists
     return await handle_status(request)
 
@@ -152,7 +156,7 @@ async def handle_token(request):
         body = await request.json()
     except ValueError:
         return web.json_response({"error": "invalid JSON"}, status=400)
-    action = body.get("action")
+    action = body.get("action") if isinstance(body, dict) else None
     if action == "show":
         tok = await asyncio.to_thread(security.get_token, True)
     elif action == "regenerate":

@@ -216,6 +216,7 @@ The cause is a missing Comfy API key in `.env`. Write `COMFY_API_KEY=your key` (
 | Tools such as deleting a workflow are missing | **Allow write tools** is off, or the client remembers the previous tool list | Turn it on, then reconnect from the client (in Claude Code, start a new session) |
 | stdio shows "Cannot reach Workflow Studio" | ComfyUI is not running, or the port in `--url` is wrong | Start ComfyUI and use the same URL as the **Endpoint URL** in the Settings tab |
 | A stdio client fails to start the server | `python` is not on the PATH | Write the full path to ComfyUI's Python in `command` |
+| The Settings tab shows "Could not load MCP settings" | Workflow Studio is opened by a host name such as `mypc.local` (v0.10.8 and later) | Open it via localhost or an IP address, or put the host name in the environment variable `WFS_MCP_ALLOWED_HOSTS` and restart ComfyUI |
 
 ### ComfyUI freezes (no tab responds)
 On Windows, ComfyUI can stop responding (generation included), for example after switching a Models tab list with many preview images.

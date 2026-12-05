@@ -14,6 +14,7 @@ from aiohttp import web
 
 from ..services.settings_service import SettingsService
 from ..config import DEFAULT_WORKFLOWS_DIR, DATA_DIR, VIDEO_EDIT_PROJECT_DIR, is_safe_rel
+from ..mcp_server.security import PROTECTED_FILES as _MCP_PROTECTED_FILES, is_protected_entry
 
 logger = logging.getLogger(__name__)
 
@@ -332,9 +333,10 @@ async def handle_import(request: web.Request) -> web.Response:
 # custom_node's folder (comfyui-impact-pack) rather than this plugin's own data.
 # models/ held the ONNX EmbeddingGemma of v0.8.2-v0.8.13 (semantic search now runs on
 # Ollama), so it is a 300 MB leftover, not data.
-# mcp_token.txt is the MCP server's bearer token: a secret, so it never goes into a backup
+# mcp_token.txt / mcp_config.json are the MCP server's bearer token and on/off switches: they
+# never go into a backup and are never restored from one
 # (a restored machine gets a fresh token when MCP is enabled there).
-_FULL_BACKUP_EXCLUDE_NAMES = {"gmic_temp", "thumb_cache", "wildcard", "models", "mcp_token.txt"}
+_FULL_BACKUP_EXCLUDE_NAMES = {"gmic_temp", "thumb_cache", "wildcard", "models", *_MCP_PROTECTED_FILES}
 # Rebuildable caches, opt-in per group (see _build_full_backup_zip). The semantic index is
 # on by default in the UI: rebuilding it re-embeds the whole gallery (Gemini API cost).
 _SEMANTIC_CACHE_NAMES = {"semantic_index.npz"}
@@ -520,9 +522,11 @@ def _apply_full_backup_zip(zip_source) -> dict:
             if info.filename.startswith("_external/"):
                 summary["skipped"].append(info.filename)
                 continue
-            if info.filename.replace("\\", "/").lstrip("./").lower() == "mcp_token.txt":
-                # Never accept an MCP token from a ZIP: a crafted backup could plant a token
-                # its author knows and so gain MCP access.
+            if is_protected_entry(info.filename):
+                # Never accept an MCP token or switch file from a ZIP: a crafted backup could
+                # plant a token its author knows (or turn MCP on) and so gain MCP access.
+                # is_protected_entry also catches "mcp_token.txt." / "mcp_token.txt:x" style
+                # names that Windows writes onto the same file.
                 summary["skipped"].append(info.filename)
                 continue
             if info.filename == _BROWSER_STORAGE_ENTRY:

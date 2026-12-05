@@ -3645,6 +3645,8 @@ While it is off, the write tools are not shown to the AI. After switching it, re
 
 ### Built-in safety
 - Requests sent from web pages on other sites are refused (Origin check). A page open in your browser cannot operate Workflow Studio behind your back.
+- The MCP section of the Settings tab (showing the token, enabling the server and so on) works only when you open Workflow Studio via **localhost** or an **IP address** (for example `http://192.168.1.5:8188`) (v0.10.8 and later). If you open it by a name such as `mypc.local`, put that name in the environment variable `WFS_MCP_ALLOWED_HOSTS` before starting ComfyUI (comma-separated for several). This blocks a trick where a malicious site uses its own domain name to read the token (DNS rebinding).
+- The enable and write switches are stored in their own file, like the token. Importing settings or restoring a backup does not change them (v0.10.8 and later).
 - If ComfyUI listens on your LAN (started with `--listen`), anyone who has the token can use these tools. Treat the token like a password and **Regenerate** it if it may have leaked.
 - Each time the AI uses a tool, a line like `[WFS MCP] tool_name ok (time)` appears in the ComfyUI console. Look there when you want to check what the AI did.
 
@@ -3884,6 +3886,7 @@ The cause is a missing Comfy API key in `.env`. Write `COMFY_API_KEY=your key` (
 | Tools such as deleting a workflow are missing | **Allow write tools** is off, or the client remembers the previous tool list | Turn it on, then reconnect from the client (in Claude Code, start a new session) |
 | stdio shows "Cannot reach Workflow Studio" | ComfyUI is not running, or the port in `--url` is wrong | Start ComfyUI and use the same URL as the **Endpoint URL** in the Settings tab |
 | A stdio client fails to start the server | `python` is not on the PATH | Write the full path to ComfyUI's Python in `command` |
+| The Settings tab shows "Could not load MCP settings" | Workflow Studio is opened by a host name such as `mypc.local` (v0.10.8 and later) | Open it via localhost or an IP address, or put the host name in the environment variable `WFS_MCP_ALLOWED_HOSTS` and restart ComfyUI |
 
 ### ComfyUI freezes (no tab responds)
 On Windows, ComfyUI can stop responding (generation included), for example after switching a Models tab list with many preview images.
