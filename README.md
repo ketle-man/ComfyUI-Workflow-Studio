@@ -23,7 +23,7 @@ A comprehensive workflow, asset management, and generation UI plugin for [ComfyU
 - Built-in AI tools (translation and more)
 
 ![Workflow Studio](https://img.shields.io/badge/ComfyUI-Custom_Node-blue)
-![Version](https://img.shields.io/badge/version-0.10.8-green)
+![Version](https://img.shields.io/badge/version-0.10.9-green)
 
 ## Screenshots
 
@@ -694,7 +694,7 @@ For clients that can only launch a command (stdio), use the bundled bridge `tool
 - **Endpoint**: `POST /wfm/mcp` on ComfyUI's own port — Streamable HTTP with JSON responses, no sessions; protocol versions 2025-11-25 / 2025-06-18 / 2025-03-26. `GET` / `DELETE` return 405.
 - **38 tools** (25 read, 2 run: `queue_prompt`, `prepare_vram`; 11 write), 5 resources (`wfs://workflows`, `prompts`, `styles`, `skills`, `settings`) and 3 prompts (`compose_prompt`, `diagnose_workflow`, `batch_plan`). List tools take `search` / `limit`, and one result is capped at 100,000 characters.
 - **Write tools** (save / rename / delete workflows, model metadata, Civitai fetch, enable/disable model files, create prompts and styles, save wildcards, Gallery favorites) are hidden and refused unless **Allow write tools** is on.
-- **Security**: a Bearer token is required on every request, even from localhost. The token (`mcp_token.txt`) and the on/off switches (`mcp_config.json`, since v0.10.8) live in the data folder, never in `settings.json`, exports or the full backup; restoring a ZIP never writes them (also for look-alike names such as `mcp_token.txt.`), and the generic settings API cannot change them. Requests whose `Origin` is not localhost get 403. The management API `/api/wfm/mcp/*` also checks the `Host` header (since v0.10.8): only loopback names, IP literals and names listed in `WFS_MCP_ALLOWED_HOSTS` (comma-separated) are accepted, which blocks DNS rebinding and matters when ComfyUI runs with `--enable-cors-header`. Tools call Workflow Studio's own HTTP API over loopback, so file-name, Gallery-root and SSRF checks are the same as in the UI. Setting values whose names contain `api_key`, `token`, `secret` or `password` are masked. If ComfyUI listens on your LAN (`--listen`), anyone with the token can use the tools.
+- **Security**: a Bearer token is required on every request, even from localhost. The token (`mcp_token.txt`) and the on/off switches (`mcp_config.json`, since v0.10.8) live in the data folder, never in `settings.json`, exports or the full backup; restoring a ZIP never writes them (also for look-alike names such as `mcp_token.txt.` and Windows 8.3 short names such as `MCP_TO~1.TXT`, checked against the real file since v0.10.9), and the generic settings API cannot change them. Requests whose `Origin` is not localhost get 403. The management API `/api/wfm/mcp/*` also checks the `Host` header (since v0.10.8): only loopback names, IP literals and names listed in `WFS_MCP_ALLOWED_HOSTS` (comma-separated) are accepted, which blocks DNS rebinding and matters when ComfyUI runs with `--enable-cors-header`. Tools call Workflow Studio's own HTTP API over loopback, so file-name, Gallery-root and SSRF checks are the same as in the UI. Setting values whose names contain `api_key`, `token`, `secret` or `password` are masked. If ComfyUI listens on your LAN (`--listen`), anyone with the token can use the tools.
 - Each call is logged to the ComfyUI console as `[WFS MCP] <tool> ok (<ms>)`.
 
 ## Prompt Translation API

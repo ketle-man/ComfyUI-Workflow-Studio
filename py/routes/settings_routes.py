@@ -14,7 +14,7 @@ from aiohttp import web
 
 from ..services.settings_service import SettingsService
 from ..config import DEFAULT_WORKFLOWS_DIR, DATA_DIR, VIDEO_EDIT_PROJECT_DIR, is_safe_rel
-from ..mcp_server.security import PROTECTED_FILES as _MCP_PROTECTED_FILES, is_protected_entry
+from ..mcp_server.security import PROTECTED_FILES as _MCP_PROTECTED_FILES, is_protected_entry, is_protected_path
 
 logger = logging.getLogger(__name__)
 
@@ -571,6 +571,11 @@ def _apply_full_backup_zip(zip_source) -> dict:
             try:
                 target.relative_to(base)
             except ValueError:
+                summary["skipped"].append(info.filename)
+                continue
+            if is_protected_path(target):
+                # Same file as the MCP token / switches under another spelling, e.g. the
+                # Windows 8.3 short name MCP_TO~1.TXT that is_protected_entry cannot see.
                 summary["skipped"].append(info.filename)
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)

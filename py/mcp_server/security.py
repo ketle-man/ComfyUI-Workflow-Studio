@@ -54,6 +54,24 @@ def is_protected_entry(name: str) -> bool:
     return last in PROTECTED_FILES
 
 
+def is_protected_path(target) -> bool:
+    """True when a resolved path is TOKEN_FILE or CONFIG_FILE itself. Name matching alone
+    misses Windows 8.3 short names (MCP_TO~1.TXT is mcp_token.txt), so compare the real
+    paths (realpath expands short names of existing files) and, when both exist, the files."""
+    for p in (TOKEN_FILE, CONFIG_FILE):
+        try:
+            if os.path.normcase(os.path.realpath(target)) == os.path.normcase(os.path.realpath(p)):
+                return True
+        except (OSError, ValueError):
+            pass
+        try:
+            if os.path.exists(target) and p.exists() and os.path.samefile(target, p):
+                return True
+        except (OSError, ValueError):
+            pass
+    return False
+
+
 def get_token(create: bool = True) -> str:
     """Return the current token, creating one on first use."""
     with _lock:
