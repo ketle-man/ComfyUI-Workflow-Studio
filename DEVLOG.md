@@ -2,6 +2,29 @@
 
 ---
 
+## v0.10.7（2026-12-05）
+
+### 内蔵 MCP サーバー（AI エージェント連携）
+
+- ComfyUI の aiohttp に `POST /wfm/mcp` を追加。Claude Code・Claude Desktop・Cursor などから MCP で WFS を使える（Streamable HTTP・JSON 応答のみ・セッションなし。旧方式 2025-11-25 / 2025-06-18 / 2025-03-26 の initialize に対応。`server/discover` には 404 を返し、新旧両対応クライアントを initialize へフォールバックさせる。GET / DELETE は 405、通知は 202）。段階5（2026-07-28 のステートレス方式）は未対応。
+- 追加の依存なし。`py/mcp_server/`（protocol.py / security.py / tools.py）、`py/routes/mcp_routes.py`。ツールの実処理は WFS 自身の HTTP API へのループバック（接続先は受けたソケットのアドレス、Host ヘッダーは使わない）にして、ファイル名・ギャラリーの許可ルート・SSRF の検証を画面操作と同じ経路で通す。
+- ツール38個（参照25・実行2: `queue_prompt` / `prepare_vram`・書き込み11）、リソース5個、プロンプト3個。一覧系は `search` / `limit` 付き、1結果は10万文字まで。ギャラリーのフォルダ一覧は出力フォルダからの相対パスと depth で返す。設定参照は名前に api_key / token / secret / password を含む値を `***` にする。入力は JSON Schema の簡易検査（必須・型・範囲・列挙・未知の引数）。
+- セキュリティ: 既定オフ。トークンはループバックでも必須（`Authorization: Bearer`、`hmac.compare_digest`）。トークンは `DATA_DIR/mcp_token.txt` に保存し、設定 API・エクスポート・フルバックアップに出さない（復元時に ZIP 内の `mcp_token.txt` は無視）。Origin がループバック以外なら 403。管理 API（`/api/wfm/mcp/status|config|token`）も Origin を検査（`--enable-cors-header` で起動した ComfyUI 対策）。Content-Type は application/json のみ。書き込み系ツールは「書き込み系ツールを許可する」がオフのとき一覧に出さず、呼ばれても拒否。呼び出しはコンソールに `[WFS MCP] ツール名 ok (ms)` と記録。
+- Settings タブに「MCPサーバー（AIエージェント連携）」（`static/js/mcp-settings.js`）: 有効化・書き込み許可・接続先URL・トークンの表示/コピー/再発行・Claude Code（HTTP）と stdio クライアント用の設定例のコピー。ヘルプ settings-27 を追加（英日中）。
+- `tools/wfs_mcp_stdio.py`: stdio しか使えないクライアント用の中継（標準ライブラリのみ）。StabilityMatrix の venv Python は sitecustomize で sys.stderr が stdout に差し替わっているため、ログは `os.write(2, ...)` で出す。
+- 外部の Node.js 版 MCP サーバー（comfyui-workflow-studio-mcp.zip）は廃止。
+- 実機確認（ComfyUI_5）: HTTP 層の検査、公式 Python SDK（mcp 2.1.1）クライアントで全ツール・空画像の実生成・書き込み系（一時ワークフローで保存/改名/削除）、stdio ブリッジ、Settings UI。
+
+### Game タブ: 第11弾 Lucky Heart のヘルプ（ゲームパック ComfyUI-WFS-Games v0.8.0）
+
+- ヘルプタブの Game ページに Lucky Heart（helpGame18、英日中）を追加。ディーラーのセシルがいるカジノのスロットマシン（3リール・5ライン、BET 1〜3）。絵柄が3つそろうたびにその絵柄にちなんだ画像、7種類でエンディング、精算で見送り、コイン切れで閉店の場面。helpGame6 のヒロイン一覧にセシルを追加。README の Game タブ節に第11弾と、近日公開の第12弾 Flick Heart を追加。
+
+### マニュアル v0.10.7
+
+- docs/manual（日英）: 新節 11-9 MCPサーバー、11-5 の表、11-8 に Lucky Heart と Flick Heart（近日公開）、第12章に MCP の接続トラブル、付録A に MCP。全章まとめ MD・ZIP を v0.10.7 で作り直し。
+
+---
+
 ## v0.10.6（2026-12-01）
 
 ### Game タブ: 第10弾 Tarot Heart のヘルプ(ゲームパック ComfyUI-WFS-Games v0.7.0)

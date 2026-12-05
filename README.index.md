@@ -27,7 +27,7 @@ A comprehensive workflow, asset management, and generation UI plugin for [ComfyU
 - Built-in AI tools (translation and more)
 
 ![Workflow Studio](https://img.shields.io/badge/ComfyUI-Custom_Node-blue)
-![Version](https://img.shields.io/badge/version-0.10.6-green)
+![Version](https://img.shields.io/badge/version-0.10.7-green)
 
 ## Features (tab -> feature names)
 
@@ -50,7 +50,7 @@ Setting / Results / Plan JSON sub-panels, Per-column keyframes, Model column —
 3-column layout, AI chat assistant, Image attachment, Translation, Prompt presets, Preset Manager, Group management, Clipboard copy, GenUI Set, Wildcard/Style tab bar, Wildcard input toolbar, Wildcard file manager, Style manager, Form / Table toggle, Table view — Presets / Presets Group / Wildcards / Style
 
 ### Settings Tab
-2-column layout, Collapsible sections, Theme selection, Theme customization, Workflows directory, Gallery output directory, Eagle connection, CivitAI Host, CivitAI API Key, Default workflow, Default Checkpoint, VRAM Management (Ollama), Video Playback Volume, Data Management, Text Size, RAW JSON Colors, GenerateUI Model Tab Highlight, Wildcard Integration, G'MIC-Qt Integration, Prompt Translation (native language → English), Language
+2-column layout, Collapsible sections, Theme selection, Theme customization, Workflows directory, Gallery output directory, Eagle connection, CivitAI Host, CivitAI API Key, Default workflow, Default Checkpoint, VRAM Management (Ollama), Video Playback Volume, Data Management, Text Size, RAW JSON Colors, GenerateUI Model Tab Highlight, Wildcard Integration, G'MIC-Qt Integration, Prompt Translation (native language → English), MCP Server (AI agent access), Language
 
 ### Gallery Tab (v0.3.44)
 Output / ImagePrompt / Style_Catalog / Metadata sub-tabs, Image browser, Folder tree root label, Thumbnail / Table views, Folder management, File operations, Download, MP4 video support, MP4 embedded metadata, WebM support, Embedded metadata reading fixes, Audio support, File conversion, Move To folder filter, Semantic Search, Audio waveform colors, Info tab: dimensions & duration, Multi-select, Image Compare, Prompt search, Server-side filtering, Group management, Thumbnail F button, Favorites, Detail panel, Prompt tab, Nanobanana tab, Gemini / Nano Banana nodes, MOSS-Image in GenerateUI, Faster GenerateUI Check / conversion, Partner API nodes in GenerateUI, Workflow viewer, GenUI button, Image Edit button, Send GenUI Image button, Send to LI node button, Send to LV node button, Send CC Layout / Send CC Image buttons, Search clear (✕), Clear all filters (✕ Clear), Workflow auto-save, Output folder configurable, SVG file support, PSD file support, 3D model support, Performance
@@ -76,8 +76,8 @@ Model Browser, Thumbnail / Table views, Table column sort, Search & Filter, User
 ### TagSpace Tab (v0.9.0)
 Choose tags visually in a 3D latent space, Build / Update, Choosing tags, Explore, Search with a card's or Gallery image's tags, Make a prompt, Tagger fill, Glow / Twinkle, Hover preview, Requirements
 
-### Game Tab (v0.10.0 – v0.10.6, experimental)
-Game list and How to play, Play, then generate, Star Formation, Turbo Heart, Prompt Typer, Sky Heart, Smash Heart, Shutter Heart, Dungeon Heart, Variant Heart, Tarot Heart, Knight Heart, An image at every stage clear, Prompts from the game, Settings, For game authors
+### Game Tab (v0.10.0 – v0.10.7, experimental)
+Game list and How to play, Play, then generate, Star Formation, Turbo Heart, Prompt Typer, Sky Heart, Smash Heart, Shutter Heart, Dungeon Heart, Variant Heart, Tarot Heart, Lucky Heart, Flick Heart, Knight Heart, An image at every stage clear, Prompts from the game, Settings, For game authors
 
 ### Image Edit Tab (v0.3.65)
 Layer-based image editor, Loading images, Open PSD button, Close button, New button, Tools, Layer panel, Duplicate layer (⧉), Layer lock, Text quality, Export, Canvas navigation, Undo / Redo
@@ -133,10 +133,10 @@ Sample for the Game tab: `ws_game_sdxl_t2i` (v0.10.0, SDXL text-to-image, 1216x8
 
 ## Manual
 
-A beginner-oriented manual (covers v0.10.6, text-only edition without screenshots) is available in [`docs/manual/`](docs/manual/):
+A beginner-oriented manual (covers v0.10.7, text-only edition without screenshots) is available in [`docs/manual/`](docs/manual/):
 
-- English: [`docs/manual/en/`](docs/manual/en/) — ZIP: `Workflow_Studio_Manual_v0.10.6_en.zip`
-- 日本語: [`docs/manual/`](docs/manual/) — ZIP: `Workflow_Studio_Manual_v0.10.6.zip`
+- English: [`docs/manual/en/`](docs/manual/en/) — ZIP: `Workflow_Studio_Manual_v0.10.7_en.zip`
+- 日本語: [`docs/manual/`](docs/manual/) — ZIP: `Workflow_Studio_Manual_v0.10.7.zip`
 
 An EPUB edition with screenshots (Japanese and English, v0.10.6) is available on [Google Drive](https://drive.google.com/drive/folders/14mOHcnLYrFgNrOo6fy7ELyFjjWrAoU-_?usp=sharing).
 
@@ -167,6 +167,31 @@ Click the **camera icon** (next to the W button) in ComfyUI's top bar to capture
 5. **Generate** — Hit the Generate button to queue the prompt
 
 ---
+
+## MCP Server (AI agents)
+
+Since v0.10.7 Workflow Studio has a built-in [MCP](https://modelcontextprotocol.io/) server, so AI agents such as Claude Code, Claude Desktop or Cursor can use it: browse workflows, models, prompt presets, styles, wildcards and the Gallery (including semantic search and image metadata), translate prompts, free VRAM and queue ComfyUI graphs. It runs inside ComfyUI — nothing else to install (the old separate Node.js server is discontinued).
+
+1. Settings tab → **MCP Server (AI agent access)** → **Enable the MCP server** (off by default). An access token is created.
+2. Copy a setup example with **Copy (with token)** and register it in your client:
+
+```
+claude mcp add --transport http workflow-studio http://127.0.0.1:8188/wfm/mcp --header "Authorization: Bearer <token>"
+```
+
+For clients that can only launch a command (stdio), use the bundled bridge `tools/wfs_mcp_stdio.py` (Python standard library only):
+
+```json
+{"mcpServers": {"workflow-studio": {"command": "python",
+  "args": ["<path>/tools/wfs_mcp_stdio.py", "--url", "http://127.0.0.1:8188/wfm/mcp"],
+  "env": {"WFS_MCP_TOKEN": "<token>"}}}}
+```
+
+- **Endpoint**: `POST /wfm/mcp` on ComfyUI's own port — Streamable HTTP with JSON responses, no sessions; protocol versions 2025-11-25 / 2025-06-18 / 2025-03-26. `GET` / `DELETE` return 405.
+- **38 tools** (25 read, 2 run: `queue_prompt`, `prepare_vram`; 11 write), 5 resources (`wfs://workflows`, `prompts`, `styles`, `skills`, `settings`) and 3 prompts (`compose_prompt`, `diagnose_workflow`, `batch_plan`). List tools take `search` / `limit`, and one result is capped at 100,000 characters.
+- **Write tools** (save / rename / delete workflows, model metadata, Civitai fetch, enable/disable model files, create prompts and styles, save wildcards, Gallery favorites) are hidden and refused unless **Allow write tools** is on.
+- **Security**: a Bearer token is required on every request, even from localhost (stored in `mcp_token.txt` in the data folder, never in `settings.json`, exports or the full backup; a token inside a restored ZIP is ignored). Requests whose `Origin` is not localhost get 403 (the management API `/api/wfm/mcp/*` is checked too, which matters when ComfyUI runs with `--enable-cors-header`). Tools call Workflow Studio's own HTTP API over loopback, so file-name, Gallery-root and SSRF checks are the same as in the UI. Setting values whose names contain `api_key`, `token`, `secret` or `password` are masked. If ComfyUI listens on your LAN (`--listen`), anyone with the token can use the tools.
+- Each call is logged to the ComfyUI console as `[WFS MCP] <tool> ok (<ms>)`.
 
 ## Prompt Translation API
 

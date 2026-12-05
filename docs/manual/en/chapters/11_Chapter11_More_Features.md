@@ -212,6 +212,7 @@ Here we mainly introduce items not covered in earlier chapters.
 | Eagle integration (optional) | Automatically save generated images to Eagle | Chapter 8 |
 | VRAM Management (Ollama) | Unload AI models from memory before generation | Chapter 10 |
 | Prompt Translation (native language -> English) | Turn prompts in your own language into English with the globe button or automatic translation when running | Chapter 5, 5-10 |
+| MCP Server (AI agent access) | Lets AI agents such as Claude Code use Workflow Studio | 11-9 |
 | Data Management | Backing up and restoring settings and data | Below |
 
 ### Default Workflow
@@ -429,7 +430,9 @@ This is the basic pattern; some games differ as below. See **[Images]** in **Abo
 - **Dungeon Heart**: an image when you beat each floor's boss (your current equipment and the finishing spell appear in it).
 - **Variant Heart**: the weapon that finished the boss (machine gun, missile, beam rifle or beam saber) appears in the image.
 - **Tarot Heart**: per match instead of per stage. Each win in Arcade mode generates your fighter holding the defeated opponent's card (a private photo if you won a round without taking damage). Versus mode generates the winner; Practice mode generates nothing.
-- **Knight Heart, Dungeon Heart, Variant Heart, Tarot Heart**: on game over you choose to continue or give up. The defeat scene is generated only when you give up.
+- **Lucky Heart**: instead of stages, one image every time 3 symbols line up (again each time, even for a symbol you already have). Collecting all 7 symbols gives the ending, **cashing out** (Q twice) a farewell image, and running out of coins a closing-time scene. Cashing out and closing time both make a red GAME OVER card (for a cash-out the card name shows "CASH OUT" and the coins left).
+- **Flick Heart** (coming soon): an image each time you win at a table (stage). Win without losing a single spare eraser (no miss) for a private photo (there are no hearts).
+- **Knight Heart, Dungeon Heart, Variant Heart, Tarot Heart, Flick Heart**: on game over you choose to continue or give up. The defeat scene is generated only when you give up.
 
 Images are made one at a time, in order. The seed is random every time.
 They are saved in `ComfyUI/output/WFS_Game`. Starting a new game from the title screen clears the cards in the Result tab (the images stay).
@@ -445,7 +448,7 @@ What the heroine wears in a private photo differs by game and stage. The game ad
 ### The Settings tab
 | Item | Contents |
 | --- | --- |
-| Difficulty | Easy, Normal or Hard. Lives and so on change by game (in Tarot Heart, how strong the CPU opponent is) |
+| Difficulty | Easy, Normal or Hard. Lives and so on change by game (in Tarot Heart, how strong the CPU opponent is; in Lucky Heart, the starting coins (150, 100, 60) and how often you win; in Flick Heart, the number of spare erasers (5, 3, 2) and how accurately rivals aim. Flick Heart's Hard hides the aiming guide) |
 | Music, Sound effects | On or off |
 | Workflow | The workflow used to generate images (Preparation 2 above) |
 | Base prompt | Words added before the prompts the game gives |
@@ -458,7 +461,7 @@ The settings are saved in the browser and included in the Settings tab's backups
 > **Tip**
 > While the Game tab is open, VRAM Management messages (toasts) are not shown, so they never cover the game.
 
-### The games (game pack v0.7.0)
+### The games (game pack v0.8.0)
 | Game | Genre | Heroine | Contents |
 | --- | --- | --- | --- |
 | Star Formation | Vertical shooter | Rina | 5 stages, each ending with a boss. Enemies flashing yellow drop hearts |
@@ -471,8 +474,12 @@ The settings are saved in the browser and included in the Settings tab's backups
 | Dungeon Heart | First-person 3D dungeon RPG | Sera | 5 floors with bosses. Turn-based command battles and magic. The equipment you find changes her portrait and the generated image. Save and retry |
 | Variant Heart | All-direction shooter | Tsubasa | 5 stages with bosses. The mech, enemies and scenery are drawn with voxel sprite stacking. Transform between fighter (fast; gun and missiles) and robot (slow but sturdy; beam rifle and beam saber) |
 | Tarot Heart | Fighting | (the fighter you choose) | The 22 Major Arcana of the Tarot fight one-on-one with weapons, magic and special moves tied to their cards. The fighters are pixel-art chibi sprites drawn with ComfyUI. Arcade (beat 6, then your own Reversed self), Versus (CPU or 2 players) and Practice. 1-3 rounds to win, an Arcana Finish after the last round, synthesized voices |
+| Lucky Heart | Slot machine | Cecile (the dealer) | 3 reels, 5 paylines. BET 1 plays the middle line, BET 2 the three rows, BET 3 all five including the diagonals. When 3 of SEVEN, HEART, BAR, BELL, WATERMELON, GRAPE or CHERRY line up, an image of Cecile themed on that symbol is generated. Collect all 7 for the ending |
+| Flick Heart (coming soon) | Supercar eraser battle | Kaede | Flick little rubber cars with the back of a click pen and knock every rival off the desk. 5 tables (stages). Choose from 6 eraser cars and a ballpoint pen, and pick a tune-up after each win. NORMAL mode, and SPECIAL mode where items (warp, double shot, weight, pitfall) appear on the desk. Cars, props and pens are drawn with sprite stacking |
 
-Every game except Prompt Typer and Tarot Heart has 5 hearts per stage (race, match).
+Flick Heart is coming soon (it is not in game pack v0.8.0). This book describes it as planned for release.
+
+Every game except Prompt Typer, Tarot Heart, Lucky Heart and Flick Heart has 5 hearts per stage (race, match).
 Prompt Typer generates an image after every stage whether you clear it or not (when typing in Japanese or Chinese, use an image model that understands that language).
 
 ### Controls
@@ -488,13 +495,94 @@ Prompt Typer generates an image after every stage whether you clear it or not (w
 | Dungeon Heart | ↑ ↓ move, ← → turn, Q / E strafe, Space / Z / Enter examine and decide, X menu (magic, items, equipment) and cancel |
 | Variant Heart | C or Shift transforms. Fighter: ← → (A D) turn left / right (it always flies forward), hold Z or Space for the machine gun, X missiles. Robot: arrow keys (WASD) move, Z or Space beam rifle, X beam saber |
 | Tarot Heart | ← → move, ↑ jump, ↓ crouch, Z punch, X kick, C block (↓ + C low block). Close + →/← + Z throws. Special moves are ← → / ↓ → / ↓ ← + a button (relative to where you face). The move list is on the title screen and in the pause menu. 2 players: P1 WASD + F G H, P2 arrow keys + , . / |
+| Lucky Heart | Space pulls the lever (while spinning, stops the reels from the left), Z X C stop each reel, ↑ ↓ bet, A auto play, Q twice cashes out. The lever, the round stop buttons and the reels can also be clicked |
+| Flick Heart (coming soon) | ← → aim the pen, ↑ ↓ hit off-center (spin), hold Space or Z to charge and release to flick (the gauge rises and falls, so let go at the right strength), X cancels the charge. Mouse: point the pen, press and release. Q while paused gives up |
 
-Every game pauses with **Esc** or **P**. A gamepad also works (except in Prompt Typer and Dungeon Heart).
+Every game pauses with **Esc** or **P**. A gamepad also works (except in Prompt Typer, Dungeon Heart and Lucky Heart).
 The detailed rules of each game are on the **Game Tab** page of the Help tab.
 
 > **Tip**
-> On game over in Knight Heart, Variant Heart and Tarot Heart you can choose to **retry the stage** or **give up** (in Dungeon Heart: retry **from the last save** or give up).
+> On game over in Knight Heart, Variant Heart, Tarot Heart and Flick Heart you can choose to **retry the stage** or **give up** (in Dungeon Heart: retry **from the last save** or give up).
 > The defeat scene is generated only when you give up. In Knight Heart, **R** while paused restarts the stage for one life.
+
+## 11-9 MCP Server - using Workflow Studio from AI agents (v0.10.7 and later)
+
+**MCP (Model Context Protocol)** is a common protocol that lets AI agents call outside tools.
+Workflow Studio has an MCP server built in. Once you enable it, you can ask AI agents such as **Claude Code**, **Claude Desktop** or **Cursor** things like
+"find a workflow for portraits", "generate one image with this prompt" or "find the night-view images from last week".
+It runs inside ComfyUI, so there is nothing else (such as Node.js) to install.
+
+### What it can do
+| Kind | Contents | Available when |
+| --- | --- | --- |
+| Read | The workflow list, a workflow's contents and analysis, model files and information (Checkpoint, LoRA and so on), prompt presets, styles and wildcards, Gallery images (folders, semantic search, metadata, Tagger tag search), nodes, AI TOOL skills, settings | The server is enabled |
+| Generate | Queueing generations in ComfyUI and checking the queue and history, freeing VRAM (VRAM Management in Chapter 10), prompt translation (Chapter 5, 5-10) | The server is enabled |
+| Write | Saving a workflow's description and tags, renaming, deleting, updating model information, fetching Civitai information, enabling/disabling models, creating prompt presets and styles, saving wildcards, Gallery favorites | Only when **Allow write tools** is on |
+
+Secret values among the settings, such as API keys and tokens, are masked as "***" before they reach the AI.
+
+### Turning it on
+1. In the **Settings** tab, open **MCP Server (AI agent access)** and turn on **Enable the MCP server**. An **Access token** is created at this point.
+2. Check the **Endpoint URL**. It is `/wfm/mcp` on the same port as ComfyUI (for example `http://127.0.0.1:8188/wfm/mcp`).
+3. Copy the setup example for your client with **Copy (with token)** and register it in the client as below.
+
+### Claude Code (clients with HTTP support)
+Copying the **Claude Code / clients with HTTP support** box gives a command like this (the `wfs_...` part is your token).
+Run it in a terminal, then start a new Claude Code session; `workflow-studio` appears in the `/mcp` list.
+
+```
+claude mcp add --transport http workflow-studio http://127.0.0.1:8188/wfm/mcp --header "Authorization: Bearer wfs_..."
+```
+
+Other clients that register a URL, such as Cursor, work too: set the same endpoint URL and the header `Authorization: Bearer <token>`.
+
+### Claude Desktop (clients that launch a command = stdio)
+Clients that talk to a command they launch use the relay script `tools/wfs_mcp_stdio.py` that ships with Workflow Studio
+(it uses only the Python standard library, so nothing extra to install).
+Copying the **Claude Desktop / clients that launch a command (stdio)** box gives a configuration like this.
+Paste it into the client's configuration file (`claude_desktop_config.json` for Claude Desktop) and restart the client.
+
+```
+{
+  "mcpServers": {
+    "workflow-studio": {
+      "command": "python",
+      "args": ["C:/.../custom_nodes/comfyui-workflow-studio/tools/wfs_mcp_stdio.py", "--url", "http://127.0.0.1:8188/wfm/mcp"],
+      "env": { "WFS_MCP_TOKEN": "wfs_..." }
+    }
+  }
+}
+```
+
+If `python` is not on your PATH, write the full path to ComfyUI's Python in `command` (for Stability Matrix, the package's `venv\Scripts\python.exe`).
+Where the configuration file is and how to open it can change between client versions, so check the client's own documentation too.
+
+### Access token
+Every request to the MCP server must carry this token, even from your own computer.
+| Button | What it does |
+| --- | --- |
+| Show / Hide | Shows the token (only part of it is shown at first) |
+| Copy | Copies the token |
+| Regenerate | Creates a new token. Clients that use the current token stop working until you update them |
+
+The token is not included in settings exports or the full backup (11-5). After restoring on a new computer, enable the MCP server again and set up your clients with the new token.
+
+### Allow write tools
+It is off by default: the AI can only **read and queue generations**.
+When it is on, the AI can also rename and delete workflows, disable model files (this renames the file) and so on.
+While it is off, the write tools are not shown to the AI. After switching it, reconnect from the client to refresh the list of tools it can use.
+
+> **Caution**
+> An AI can misunderstand what you asked. Turn the write tools on only for the job that needs them, and turn them off again afterwards.
+> Taking a backup with Data Management before turning them on is a good idea (11-5).
+
+### Built-in safety
+- Requests sent from web pages on other sites are refused (Origin check). A page open in your browser cannot operate Workflow Studio behind your back.
+- If ComfyUI listens on your LAN (started with `--listen`), anyone who has the token can use these tools. Treat the token like a password and **Regenerate** it if it may have leaked.
+- Each time the AI uses a tool, a line like `[WFS MCP] tool_name ok (time)` appears in the ComfyUI console. Look there when you want to check what the AI did.
+
+> **Tip**
+> When you ask the AI to generate, start with a read request such as "show me the workflows I use in GenerateUI". The AI then learns your setup (workflows, models) before it acts, and fails less often.
 
 ---
 
@@ -507,3 +595,4 @@ The detailed rules of each game are on the **Game Tab** page of the Help tab.
 > - Combined with Comic Creator by the same author, you can make manga from generated images
 > - TagSpace lays out your tags, prompts and generated images in 3D by closeness of meaning, so you can browse it and pick tags for a prompt
 > - In the Game tab you play the game pack's mini games, and an image of the heroine is generated automatically each time you clear a stage
+> - With the MCP server enabled, AI agents such as Claude Code can use Workflow Studio (a token is required; write tools have their own switch)

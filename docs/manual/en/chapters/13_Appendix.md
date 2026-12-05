@@ -27,6 +27,7 @@ The main terms that appear in this book, in alphabetical order.
 | Local AI | AI that runs inside your own computer (such as Ollama) | Chapter 10 |
 | LoRA | A small model that teaches an art style, character and so on as an add-on | Chapter 6 |
 | Mask | A specification of the part of an image to be processed | Chapter 11 |
+| MCP (Model Context Protocol) | A common protocol that lets AI agents call outside tools. Workflow Studio has an MCP server built in | Chapter 11 |
 | Metadata | Information embedded in an image, such as the settings used at generation | Chapter 8 |
 | Model | The file that acts as the "AI brain" that makes images | Chapter 1 |
 | Negative prompt | A prompt where you write what you do not want drawn | Chapter 7 |

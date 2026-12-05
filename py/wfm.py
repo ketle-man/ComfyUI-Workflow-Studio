@@ -121,4 +121,7 @@ class WorkflowStudio:
         tagspace_routes.setup_routes(app)
         translate_routes.setup_routes(app)
 
+        from .routes import mcp_routes
+        mcp_routes.setup_routes(app)
+
         logger.info("Workflow Studio: Routes registered successfully")

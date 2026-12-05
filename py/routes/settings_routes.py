@@ -332,7 +332,9 @@ async def handle_import(request: web.Request) -> web.Response:
 # custom_node's folder (comfyui-impact-pack) rather than this plugin's own data.
 # models/ held the ONNX EmbeddingGemma of v0.8.2-v0.8.13 (semantic search now runs on
 # Ollama), so it is a 300 MB leftover, not data.
-_FULL_BACKUP_EXCLUDE_NAMES = {"gmic_temp", "thumb_cache", "wildcard", "models"}
+# mcp_token.txt is the MCP server's bearer token: a secret, so it never goes into a backup
+# (a restored machine gets a fresh token when MCP is enabled there).
+_FULL_BACKUP_EXCLUDE_NAMES = {"gmic_temp", "thumb_cache", "wildcard", "models", "mcp_token.txt"}
 # Rebuildable caches, opt-in per group (see _build_full_backup_zip). The semantic index is
 # on by default in the UI: rebuilding it re-embeds the whole gallery (Gemini API cost).
 _SEMANTIC_CACHE_NAMES = {"semantic_index.npz"}
@@ -516,6 +518,11 @@ def _apply_full_backup_zip(zip_source) -> dict:
             if info.is_dir():
                 continue
             if info.filename.startswith("_external/"):
+                summary["skipped"].append(info.filename)
+                continue
+            if info.filename.replace("\\", "/").lstrip("./").lower() == "mcp_token.txt":
+                # Never accept an MCP token from a ZIP: a crafted backup could plant a token
+                # its author knows and so gain MCP access.
                 summary["skipped"].append(info.filename)
                 continue
             if info.filename == _BROWSER_STORAGE_ENTRY:

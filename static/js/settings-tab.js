@@ -10,6 +10,7 @@ import { getSettings, readJsonStorage, escapeHtml } from "./util.js";
 import { DECISION_BACKENDS, getDecisionSettings, saveDecisionSettings, testDecisionConnection, listDecisionModels } from "./decision-client.js";
 import { initVramSettings } from "./vram-prepare.js";
 import { initPromptTranslateSettings, promptTranslateSettingsHtml } from "./prompt-translate-settings.js";
+import { initMcpSettings, mcpSettingsHtml } from "./mcp-settings.js";
 
 const SETTINGS_KEY = "wfm_settings";
 
@@ -826,6 +827,9 @@ export async function initSettingsTab() {
         <!-- Prompt Translation (native language -> English, PLaMo 3 Translate via Ollama) -->
         ${promptTranslateSettingsHtml(serverSettings)}
 
+        <!-- MCP server (built-in, POST /wfm/mcp) -->
+        ${mcpSettingsHtml()}
+
         <!-- CivitAI Settings -->
         <details class="wfm-settings-section">
             <summary class="wfm-settings-summary">${t("civitaiApiKeySetting")}</summary>
@@ -1292,6 +1296,9 @@ export async function initSettingsTab() {
 
     // --- Prompt translation ---
     initPromptTranslateSettings(serverSettings, saveServerSettings);
+
+    // --- MCP server ---
+    initMcpSettings();
 
     // --- Windows selector event loop (needs ComfyUI restart) ---
     document.getElementById("wfm-settings-selector-loop")?.addEventListener("change", async (e) => {

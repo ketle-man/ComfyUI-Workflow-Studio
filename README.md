@@ -23,7 +23,7 @@ A comprehensive workflow, asset management, and generation UI plugin for [ComfyU
 - Built-in AI tools (translation and more)
 
 ![Workflow Studio](https://img.shields.io/badge/ComfyUI-Custom_Node-blue)
-![Version](https://img.shields.io/badge/version-0.10.6-green)
+![Version](https://img.shields.io/badge/version-0.10.7-green)
 
 ## Screenshots
 
@@ -260,6 +260,7 @@ An experimental batch generator: runs the workflow currently loaded in GenerateU
 - **Wildcard Integration** — link the WFS wildcard directory to ComfyUI-Impact-Pack's `wildcards/` directory (directory junction on Windows, symlink on other OS); existing WFS wildcard files are automatically migrated; requires [ComfyUI-Impact-Pack](https://github.com/ltdrdata/ComfyUI-Impact-Pack)
 - **G'MIC-Qt Integration** — set the path to `gmic_qt.exe` for the Image Edit Filter tool; download G'MIC-Qt Standalone from `gmic.eu/download.html` (Windows: `gmic_qt-win64.zip`), extract anywhere, then enter the full path to `gmic_qt.exe` and click Save
 - **Prompt Translation (native language → English)** (v0.9.9) — off by default. Adds a 🌐 button to the GenerateUI Positive/Negative prompts, the Lab prompt modal and the Video Plan block prompt that translates only the parts written in your own language into English with a local Ollama model, keeping prompt syntax as it is (commas, `(word:1.2)`, `[ ]`, `{a|b}`, `<lora:...>`, `__wildcards__`, `embedding:name`, `BREAK`); "Original" restores the text. Model: [PLaMo 3 Translate](https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF) 0.8B / 2B / 8B / 31B (Download button pulls it into Ollama; free for personal and non-commercial use under the PLaMo Community License) or any other Ollama model. Source language auto-detect or one of 51 languages; run on GPU (about 0.1 s per phrase, optionally unloaded after each translation) or **CPU kept loaded** (about 0.3 s per phrase, no VRAM, about 2.7 GB of RAM for 2B, preloaded when a workflow is loaded into GenerateUI). **Translate automatically when running**: GenerateUI Generate (replaces the prompt text), Lab Run and Video Plan Run (translate only what is sent; the plan keeps your text); if translation fails nothing is generated. Server routes: `POST /api/wfm/translate`, `POST /api/wfm/translate/prompt`, `GET /api/wfm/translate/config|models`, `POST /api/wfm/translate/pull|warmup|unload` (see [Prompt Translation API](#prompt-translation-api))
+- **MCP Server (AI agent access)** (v0.10.7) — off by default. Lets AI agents (Claude Code, Claude Desktop, Cursor ...) use Workflow Studio over MCP; access token (show / copy / regenerate), a separate **Allow write tools** switch, and copy-ready setup examples for Claude Code (HTTP) and stdio clients. See [MCP Server](#mcp-server-ai-agents)
 - **Language** — English / Japanese / Chinese
 
 </details>
@@ -440,7 +441,7 @@ An experimental batch generator: runs the workflow currently loaded in GenerateU
 </details>
 
 <details>
-<summary><h3>Game Tab (v0.10.0 – v0.10.6, experimental)</h3></summary>
+<summary><h3>Game Tab (v0.10.0 – v0.10.7, experimental)</h3></summary>
 
 - **Game list and How to play** — the left pane lists the game titles; the selected game's overview, controls and image timing are in a collapsible "About" section at the top of the Result tab
 - **Play, then generate** — a tab for mini games that end in image generation. The games come from a separate pack, [ComfyUI-WFS-Games](https://github.com/ketle-man/ComfyUI-WFS-Games); the tab appears only when the pack is installed (Workflow Studio checks `/wfs_games/manifest` on start), so without it nothing changes
@@ -453,6 +454,8 @@ An experimental batch generator: runs the workflow currently loaded in GenerateU
 - **Dungeon Heart** (eighth game, pack v0.5.0, built with three.js) — a first-person 3D dungeon RPG with turn-based command battles and magic. Sera explores 5 floors with hidden walls, pitfalls, spinning floors and Mimics; equipment (bikini armors, robes, weapons, accessories) is put on automatically and changes her pixel portrait and the generated picture, and gear that suits the floor raises the critical chance. Save at fountains, retry from the last save
 - **Variant Heart** (ninth game, pack v0.6.0) — an all-direction shooter where the transforming mech, enemies, bosses and scenery are all drawn with voxel sprite stacking. Tsubasa's XV-7 Swallow switches between fighter mode (fast, steered with ← → only; machine gun and lock-on homing missiles) and robot mode (slow but sturdy; piercing beam rifle and a 3-hit beam saber that cuts bullets), morphing part by part. 5 stages from the sea to orbit, where enemies rise from deep space and the flagship fires giant beams fore and aft. The stage image includes the weapon that finished the boss; continue from the stage on game over
 - **Tarot Heart** (tenth game, pack v0.7.0) — a 1990s arcade-style one-on-one fighting game with all 22 Major Arcana as fighters, each with weapons, magic and special moves tied to their card. The fighters are pixel-art chibi sprites drawn with ComfyUI (41 poses each). Arcade (6 opponents, then your Reversed self), Versus (CPU or 2 players on one keyboard) and Practice modes; 1-3 rounds to win, an Arcana Finish after the last round, synthesized voices. In Arcade mode every win generates your fighter holding the defeated opponent's card; in Versus mode, the winner
+- **Lucky Heart** (eleventh game, pack v0.8.0) — a casino slot machine (3 reels, 5 paylines; BET 1-3) with dealer Cecile. Every time 3 symbols line up (SEVEN, HEART, BAR, BELL, WATERMELON, GRAPE, CHERRY) an image of Cecile themed on that symbol is generated; collecting all 7 gives the ending, cashing out a farewell and running out of coins a closing-time scene
+- **Flick Heart** (twelfth game, coming soon) — a supercar eraser battle: flick rubber cars off the desk with a click pen
 - **Knight Heart** (sixth game, pack v0.4.0) — a 1980s-style side-scrolling action game built around steps and speed. Apprentice knight Kanon runs, jumps and throws her weapon through 5 stages with bosses: momentum that carries after a downhill run, slopes that speed you up or slow you down, a slide that ploughs through small enemies, ramps, armor that breaks on the first hit and a VITA gauge refilled by fruit. Boss rooms have platforms and telegraphed attacks; you can throw straight up / down, and retry the stage on game over
 - **An image at every stage clear** — a card is added to the Result panel and a victory shot of Rina with that stage in the background is generated in the background while you keep playing (one at a time, in order). Five flashing enemies per stage drop hearts; catch all 5 and that stage's image becomes a private photo of Rina instead (more casual clothes each stage, up to a swimsuit — the game adds negative tags so it goes no further). Clearing all 5 stages adds the ending scene; a game over adds a defeat scene (screen darkens, her call goes unanswered)
 - **Prompts from the game** — each card lists the prompts the game returned with their kind (Style / Heroine / Scene / Stage); uncheck or edit them and Regenerate, or **Open in GenerateUI**. The game's negative tags are added to the workflow's negative prompt
@@ -634,10 +637,10 @@ Sample for the Game tab: `ws_game_sdxl_t2i` (v0.10.0, SDXL text-to-image, 1216x8
 
 ## Manual
 
-A beginner-oriented manual (covers v0.10.6, text-only edition without screenshots) is available in [`docs/manual/`](docs/manual/):
+A beginner-oriented manual (covers v0.10.7, text-only edition without screenshots) is available in [`docs/manual/`](docs/manual/):
 
-- English: [`docs/manual/en/`](docs/manual/en/) — ZIP: `Workflow_Studio_Manual_v0.10.6_en.zip`
-- 日本語: [`docs/manual/`](docs/manual/) — ZIP: `Workflow_Studio_Manual_v0.10.6.zip`
+- English: [`docs/manual/en/`](docs/manual/en/) — ZIP: `Workflow_Studio_Manual_v0.10.7_en.zip`
+- 日本語: [`docs/manual/`](docs/manual/) — ZIP: `Workflow_Studio_Manual_v0.10.7.zip`
 
 An EPUB edition with screenshots (Japanese and English, v0.10.6) is available on [Google Drive](https://drive.google.com/drive/folders/14mOHcnLYrFgNrOo6fy7ELyFjjWrAoU-_?usp=sharing).
 
@@ -668,6 +671,31 @@ Click the **camera icon** (next to the W button) in ComfyUI's top bar to capture
 5. **Generate** — Hit the Generate button to queue the prompt
 
 ---
+
+## MCP Server (AI agents)
+
+Since v0.10.7 Workflow Studio has a built-in [MCP](https://modelcontextprotocol.io/) server, so AI agents such as Claude Code, Claude Desktop or Cursor can use it: browse workflows, models, prompt presets, styles, wildcards and the Gallery (including semantic search and image metadata), translate prompts, free VRAM and queue ComfyUI graphs. It runs inside ComfyUI — nothing else to install (the old separate Node.js server is discontinued).
+
+1. Settings tab → **MCP Server (AI agent access)** → **Enable the MCP server** (off by default). An access token is created.
+2. Copy a setup example with **Copy (with token)** and register it in your client:
+
+```
+claude mcp add --transport http workflow-studio http://127.0.0.1:8188/wfm/mcp --header "Authorization: Bearer <token>"
+```
+
+For clients that can only launch a command (stdio), use the bundled bridge `tools/wfs_mcp_stdio.py` (Python standard library only):
+
+```json
+{"mcpServers": {"workflow-studio": {"command": "python",
+  "args": ["<path>/tools/wfs_mcp_stdio.py", "--url", "http://127.0.0.1:8188/wfm/mcp"],
+  "env": {"WFS_MCP_TOKEN": "<token>"}}}}
+```
+
+- **Endpoint**: `POST /wfm/mcp` on ComfyUI's own port — Streamable HTTP with JSON responses, no sessions; protocol versions 2025-11-25 / 2025-06-18 / 2025-03-26. `GET` / `DELETE` return 405.
+- **38 tools** (25 read, 2 run: `queue_prompt`, `prepare_vram`; 11 write), 5 resources (`wfs://workflows`, `prompts`, `styles`, `skills`, `settings`) and 3 prompts (`compose_prompt`, `diagnose_workflow`, `batch_plan`). List tools take `search` / `limit`, and one result is capped at 100,000 characters.
+- **Write tools** (save / rename / delete workflows, model metadata, Civitai fetch, enable/disable model files, create prompts and styles, save wildcards, Gallery favorites) are hidden and refused unless **Allow write tools** is on.
+- **Security**: a Bearer token is required on every request, even from localhost (stored in `mcp_token.txt` in the data folder, never in `settings.json`, exports or the full backup; a token inside a restored ZIP is ignored). Requests whose `Origin` is not localhost get 403 (the management API `/api/wfm/mcp/*` is checked too, which matters when ComfyUI runs with `--enable-cors-header`). Tools call Workflow Studio's own HTTP API over loopback, so file-name, Gallery-root and SSRF checks are the same as in the UI. Setting values whose names contain `api_key`, `token`, `secret` or `password` are masked. If ComfyUI listens on your LAN (`--listen`), anyone with the token can use the tools.
+- Each call is logged to the ComfyUI console as `[WFS MCP] <tool> ok (<ms>)`.
 
 ## Prompt Translation API
 

@@ -207,6 +207,16 @@ The cause is a missing Comfy API key in `.env`. Write `COMFY_API_KEY=your key` (
 | A card shows an error and no image | The workflow's Checkpoint is not on your computer | Change it to your own model in GenerateUI, save it, and choose that workflow (Chapter 11, section 11-8, Preparation 2) |
 | A game still behaves the old way after an update | The browser remembers old files | Reload the page with **Ctrl+F5** |
 
+### An AI agent cannot connect to the MCP server
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| The connection fails (404) | The MCP server is disabled | Turn on **Enable the MCP server** in the Settings tab (Chapter 11, 11-9) |
+| Authentication error (401) | Wrong token, or the token was regenerated | Copy the setup example again with **Copy (with token)** in the Settings tab and update the client |
+| Refused (403) | The request came from a web page on another site (Origin check) | It cannot be used from pages in a browser. Connect from a client such as Claude Code |
+| Tools such as deleting a workflow are missing | **Allow write tools** is off, or the client remembers the previous tool list | Turn it on, then reconnect from the client (in Claude Code, start a new session) |
+| stdio shows "Cannot reach Workflow Studio" | ComfyUI is not running, or the port in `--url` is wrong | Start ComfyUI and use the same URL as the **Endpoint URL** in the Settings tab |
+| A stdio client fails to start the server | `python` is not on the PATH | Write the full path to ComfyUI's Python in `command` |
+
 ### ComfyUI freezes (no tab responds)
 On Windows, ComfyUI can stop responding (generation included), for example after switching a Models tab list with many preview images.
 In the Settings tab, under **Windows Stability (Event Loop)**, turn on **Use the Selector event loop on Windows (restart required)** and restart ComfyUI.
