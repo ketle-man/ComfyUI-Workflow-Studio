@@ -98,7 +98,7 @@ Together with the supporting features, it makes moving between the two screens s
 - **Local AI integration** - translating prompts from Japanese, creating prompts and tags from images
 - **Tagger and Video** - automatic tag generation from images, and video generation with simple editing
 - **TagSpace** - lays out your own prompts, tags and generated images in a 3D space by closeness of meaning, so you can browse it and pick tags
-- **Game** (experimental) - play the mini games of a separate pack, and an image of the heroine is generated each time you clear a stage (10 games in game pack v0.7.0)
+- **Game** (experimental) - play the mini games of a separate pack, and an image of the heroine is generated each time you clear a stage (13 games in game pack v0.9.0)
 
 ---
 
@@ -144,7 +144,7 @@ It is written so that you can follow it if you know basic computer operations (c
 
 ## Version and environment covered
 
-- **Workflow Studio**: v0.10.7 (game pack ComfyUI-WFS-Games for the Game tab: v0.8.0)
+- **Workflow Studio**: v0.10.7 (game pack ComfyUI-WFS-Games for the Game tab: v0.9.0)
 - **ComfyUI**: the latest version at the time of writing
 - **OS**: Windows (screen examples are from Windows)
 
@@ -3501,8 +3501,9 @@ This is the basic pattern; some games differ as below. See **[Images]** in **Abo
 - **Variant Heart**: the weapon that finished the boss (machine gun, missile, beam rifle or beam saber) appears in the image.
 - **Tarot Heart**: per match instead of per stage. Each win in Arcade mode generates your fighter holding the defeated opponent's card (a private photo if you won a round without taking damage). Versus mode generates the winner; Practice mode generates nothing.
 - **Lucky Heart**: instead of stages, one image every time 3 symbols line up (again each time, even for a symbol you already have). Collecting all 7 symbols gives the ending, **cashing out** (Q twice) a farewell image, and running out of coins a closing-time scene. Cashing out and closing time both make a red GAME OVER card (for a cash-out the card name shows "CASH OUT" and the coins left).
-- **Flick Heart** (coming soon): an image each time you win at a table (stage). Win without losing a single spare eraser (no miss) for a private photo (there are no hearts).
-- **Knight Heart, Dungeon Heart, Variant Heart, Tarot Heart, Flick Heart**: on game over you choose to continue or give up. The defeat scene is generated only when you give up.
+- **Flick Heart**: an image each time you win at a table (stage). Win without losing a single spare eraser (no miss) for a private photo (there are no hearts).
+- **Vector Horizon**: each time you clear a sector (stage), a victory shot of Mio with the destroyed boss behind her (all 5 hearts: a private photo).
+- **Knight Heart, Dungeon Heart, Variant Heart, Tarot Heart, Flick Heart, Vector Horizon**: on game over you choose to continue or give up. The defeat scene is generated only when you give up.
 
 Images are made one at a time, in order. The seed is random every time.
 They are saved in `ComfyUI/output/WFS_Game`. Starting a new game from the title screen clears the cards in the Result tab (the images stay).
@@ -3518,7 +3519,7 @@ What the heroine wears in a private photo differs by game and stage. The game ad
 ### The Settings tab
 | Item | Contents |
 | --- | --- |
-| Difficulty | Easy, Normal or Hard. Lives and so on change by game (in Tarot Heart, how strong the CPU opponent is; in Lucky Heart, the starting coins (150, 100, 60) and how often you win; in Flick Heart, the number of spare erasers (5, 3, 2) and how accurately rivals aim. Flick Heart's Hard hides the aiming guide) |
+| Difficulty | Easy, Normal or Hard. Lives and so on change by game (in Tarot Heart, how strong the CPU opponent is; in Lucky Heart, the starting coins (150, 100, 60) and how often you win; in Flick Heart, the number of spare erasers (5, 3, 2) and how accurately rivals aim. Flick Heart's Hard hides the aiming guide; in Vector Horizon, your shield and the damage you take) |
 | Music, Sound effects | On or off |
 | Workflow | The workflow used to generate images (Preparation 2 above) |
 | Base prompt | Words added before the prompts the game gives |
@@ -3531,7 +3532,7 @@ The settings are saved in the browser and included in the Settings tab's backups
 > **Tip**
 > While the Game tab is open, VRAM Management messages (toasts) are not shown, so they never cover the game.
 
-### The games (game pack v0.8.0)
+### The games (game pack v0.9.0)
 | Game | Genre | Heroine | Contents |
 | --- | --- | --- | --- |
 | Star Formation | Vertical shooter | Rina | 5 stages, each ending with a boss. Enemies flashing yellow drop hearts |
@@ -3545,9 +3546,8 @@ The settings are saved in the browser and included in the Settings tab's backups
 | Variant Heart | All-direction shooter | Tsubasa | 5 stages with bosses. The mech, enemies and scenery are drawn with voxel sprite stacking. Transform between fighter (fast; gun and missiles) and robot (slow but sturdy; beam rifle and beam saber) |
 | Tarot Heart | Fighting | (the fighter you choose) | The 22 Major Arcana of the Tarot fight one-on-one with weapons, magic and special moves tied to their cards. The fighters are pixel-art chibi sprites drawn with ComfyUI. Arcade (beat 6, then your own Reversed self), Versus (CPU or 2 players) and Practice. 1-3 rounds to win, an Arcana Finish after the last round, synthesized voices |
 | Lucky Heart | Slot machine | Cecile (the dealer) | 3 reels, 5 paylines. BET 1 plays the middle line, BET 2 the three rows, BET 3 all five including the diagonals. When 3 of SEVEN, HEART, BAR, BELL, WATERMELON, GRAPE or CHERRY line up, an image of Cecile themed on that symbol is generated. Collect all 7 for the ending |
-| Flick Heart (coming soon) | Supercar eraser battle | Kaede | Flick little rubber cars with the back of a click pen and knock every rival off the desk. 5 tables (stages). Choose from 6 eraser cars and a ballpoint pen, and pick a tune-up after each win. CLASSIC mode with plain rubber eraser cars, and SPECIAL mode where the cars are painted in full color and items (warp, double shot, weight, pitfall) appear on the desk. Cars, props and pens are drawn with sprite stacking. Chiptune music in the style of 8-bit home consoles |
-
-Flick Heart is coming soon (it is not in game pack v0.8.0). This book describes it as planned for release.
+| Flick Heart | Supercar eraser battle | Kaede | Flick little rubber cars with the back of a click pen and knock every rival off the desk. 5 tables (stages). Choose from 6 eraser cars and a ballpoint pen, and pick a tune-up after each win. CLASSIC mode with plain rubber eraser cars, and SPECIAL mode where the cars are painted in full color and items (warp, double shot, weight, pitfall) appear on the desk. Cars, props and pens are drawn with sprite stacking. Chiptune music in the style of 8-bit home consoles |
+| Vector Horizon | 3D neon wireframe shooter | Mio | 3D drawn with three.js. Fly the VX-84 through 6 sectors (stages), each ending with a boss; the ship AI VEGA briefs Mio before each one. The last three sectors are ground wars with tanks, walkers and missile pods. Right click / F marks up to 6 targets for a homing volley, the barrel roll dodges fire, and boost rings restore shield |
 
 Every game except Prompt Typer, Tarot Heart, Lucky Heart and Flick Heart has 5 hearts per stage (race, match).
 Prompt Typer generates an image after every stage whether you clear it or not (when typing in Japanese or Chinese, use an image model that understands that language).
@@ -3566,13 +3566,14 @@ Prompt Typer generates an image after every stage whether you clear it or not (w
 | Variant Heart | C or Shift transforms. Fighter: ← → (A D) turn left / right (it always flies forward), hold Z or Space for the machine gun, X missiles. Robot: arrow keys (WASD) move, Z or Space beam rifle, X beam saber |
 | Tarot Heart | ← → move, ↑ jump, ↓ crouch, Z punch, X kick, C block (↓ + C low block). Close + →/← + Z throws. Special moves are ← → / ↓ → / ↓ ← + a button (relative to where you face). The move list is on the title screen and in the pause menu. 2 players: P1 WASD + F G H, P2 arrow keys + , . / |
 | Lucky Heart | Space pulls the lever (while spinning, stops the reels from the left), Z X C stop each reel, ↑ ↓ bet, A auto play, Q twice cashes out. The lever, the round stop buttons and the reels can also be clicked |
-| Flick Heart (coming soon) | ← → aim the pen, ↑ ↓ hit off-center (spin), hold Space or Z to charge and release to flick (the gauge rises and falls, so let go at the right strength), X cancels the charge. Mouse: point the pen, press and release. Q while paused gives up |
+| Flick Heart | ← → aim the pen, ↑ ↓ hit off-center (spin), hold Space or Z to charge and release to flick (the gauge rises and falls, so let go at the right strength), X cancels the charge. Mouse: point the pen, press and release. Q while paused gives up |
+| Vector Horizon | Mouse aims, WASD / arrow keys steer, left click / Space fires, hold right click / F and move the reticle to mark up to 6 targets, release for a homing volley, Shift / E barrel roll. Q while paused gives up. Menus: arrow keys and Space / Enter, or click |
 
 Every game pauses with **Esc** or **P**. A gamepad also works (except in Prompt Typer, Dungeon Heart and Lucky Heart).
 The detailed rules of each game are on the **Game Tab** page of the Help tab.
 
 > **Tip**
-> On game over in Knight Heart, Variant Heart, Tarot Heart and Flick Heart you can choose to **retry the stage** or **give up** (in Dungeon Heart: retry **from the last save** or give up).
+> On game over in Knight Heart, Variant Heart, Tarot Heart, Flick Heart and Vector Horizon you can choose to **retry the stage** or **give up** (in Dungeon Heart: retry **from the last save** or give up).
 > The defeat scene is generated only when you give up. In Knight Heart, **R** while paused restarts the stage for one life.
 
 ## 11-9 MCP Server - using Workflow Studio from AI agents (v0.10.7 and later)
