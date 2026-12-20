@@ -1,0 +1,25 @@
+# Comfy Registry へ公開するパッケージから除外するファイル
+# （.gitignore とは別。git には残し、配布物にだけ入れない）
+
+# 開発環境用の設定
+.claude/
+.claudeignore
+.graphifyignore
+.github/
+CLAUDE.md
+
+# 開発ログ・索引・計画メモ
+DEVLOG.md
+*.index.md
+*_PLAN.md
+PLAN_*.md
+RESEARCH_*.md
+
+# 開発用スクリプト
+# tools/wfs_mcp_stdio.py は MCP の stdio 接続で利用者が使うので除外しない
+tools/generate_doc_index.py
+
+# README 用の画像・バナー（同梱マニュアルは残す）
+docs/*
+!docs/manual/
+assets/
