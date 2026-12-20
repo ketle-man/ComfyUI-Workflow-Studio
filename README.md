@@ -613,6 +613,18 @@ git clone https://github.com/ketle-man/ComfyUI-Workflow-Studio.git
 
 Restart ComfyUI after installation.
 
+### If Comfy Registry shows "Flagged"
+
+Comfy Registry may show a version of this plugin as "Flagged" or "Pending" (waiting for review). Its automated scan detects code that starts external programs. There are two such places:
+
+| Program | When it is used | Limits |
+|---|---|---|
+| G'MIC-Qt (`gmic_qt.exe`, `py/routes/gmic_routes.py`) | When you use the **Filter (G'MIC)** tool in Image Edit | Not set by default, so it never starts until you set it. Only a G'MIC-Qt executable is accepted. The path can be changed only on the PC running ComfyUI, with Workflow Studio opened via `localhost` |
+| `nvidia-smi` (`py/routes/vram_routes.py`) | When VRAM Management (Ollama) checks free VRAM | Runs with fixed arguments and only reads the free memory |
+
+- v0.10.9 and earlier did not check the G'MIC-Qt path strictly enough. Please use **v0.10.10 or later**.
+- If you cannot install from the Registry or ComfyUI Manager, use "Manual Installation" above. All source code is available in this repository.
+
 ---
 
 ## Sample Workflows
