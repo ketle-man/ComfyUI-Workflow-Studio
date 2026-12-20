@@ -4,7 +4,6 @@ import logging
 import os
 import platform
 import shutil
-import subprocess
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -184,23 +183,14 @@ class WildcardService:
     @staticmethod
     def _create_junction_or_symlink(link: Path, target: Path) -> None:
         if platform.system() == "Windows":
-            result = subprocess.run(
-                ["cmd", "/c", "mklink", "/J", str(link), str(target)],
-                capture_output=True, text=True,
-            )
-            if result.returncode != 0:
-                raise RuntimeError(f"mklink /J failed: {result.stderr.strip()}")
+            import _winapi  # junctions need no admin rights, unlike symlinks
+            _winapi.CreateJunction(str(target), str(link))
         else:
             os.symlink(target, link, target_is_directory=True)
 
     @staticmethod
     def _remove_junction_or_symlink(path: Path) -> None:
         if platform.system() == "Windows":
-            result = subprocess.run(
-                ["cmd", "/c", "rmdir", str(path)],
-                capture_output=True, text=True,
-            )
-            if result.returncode != 0:
-                raise RuntimeError(f"rmdir failed: {result.stderr.strip()}")
+            os.rmdir(str(path))  # removes the junction only, never the files it points to
         else:
             os.unlink(str(path))

@@ -14,6 +14,7 @@ from pathlib import Path
 from aiohttp import web
 
 from ..services.settings_service import SettingsService
+from ..services.gmic_path import GmicPathError, validate_gmic_path
 from ..config import DATA_DIR, resolve_untrusted
 
 logger = logging.getLogger(__name__)
@@ -80,12 +81,14 @@ async def handle_open(request: web.Request) -> web.Response:
             return web.json_response({"error": "image_b64 field is required"}, status=400)
 
         # Retrieve setting for gmic path
-        data = _settings.load()
-        gmic_exe = data.get("gmic_qt_path", "")
-        if not os.path.isabs(gmic_exe) or os.path.splitext(gmic_exe)[1].lower() != ".exe" or not os.path.isfile(gmic_exe):
-            return web.json_response({
-                "error": f"G'MIC executable not found at: {gmic_exe}. Please configure an absolute .exe path in settings."
-            }, status=400)
+        # Checked again here: settings.json may hold an old value or have been edited / restored
+        try:
+            gmic_exe = validate_gmic_path(_settings.load().get("gmic_qt_path", ""))
+        except GmicPathError as e:
+            return web.json_response({"error": f"{e}. Please check the G'MIC-Qt path in Settings.",
+                                      "error_code": e.code}, status=400)
+        if not gmic_exe:
+            return web.json_response({"error": "G'MIC-Qt path is not set. Please set it in Settings."}, status=400)
 
         ext = ".png"
         if image_b64.startswith("data:"):

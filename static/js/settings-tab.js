@@ -970,7 +970,7 @@ export async function initSettingsTab() {
                 <label>G'MIC-Qt Executable Path</label>
                 <div style="display:flex;gap:8px;">
                     <input type="text" class="wfm-input" id="wfm-settings-gmic-path"
-                        value="${serverSettings.gmic_qt_path || ""}"
+                        value=""
                         placeholder="C:\\path\\to\\gmic_qt.exe"
                         style="flex:1;">
                     <button class="wfm-btn wfm-btn-primary wfm-btn-sm" id="wfm-settings-gmic-path-save">
@@ -1845,6 +1845,8 @@ export async function initSettingsTab() {
     });
 
     // Save G'MIC path setting
+    const gmicPathInput = document.getElementById("wfm-settings-gmic-path");
+    if (gmicPathInput) gmicPathInput.value = serverSettings.gmic_qt_path || "";  // not in the HTML template: the value is not escaped there
     document.getElementById("wfm-settings-gmic-path-save")?.addEventListener("click", async () => {
         const path = document.getElementById("wfm-settings-gmic-path")?.value.trim() || "";
         const statusEl = document.getElementById("wfm-settings-gmic-path-status");
@@ -1853,7 +1855,8 @@ export async function initSettingsTab() {
             statusEl.style.color = "var(--wfm-text-secondary)";
         }
         try {
-            await saveServerSettings({ gmic_qt_path: path });
+            const res = await saveServerSettings({ gmic_qt_path: path });
+            if (res.status !== "ok") throw new Error(res.error_code ? t("gmicErr_" + res.error_code) : (res.error || "Save failed"));
             serverSettings.gmic_qt_path = path;
             showToast("G'MIC path saved successfully", "success");
             if (statusEl) {

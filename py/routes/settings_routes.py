@@ -13,6 +13,7 @@ from pathlib import Path
 from aiohttp import web
 
 from ..services.settings_service import SettingsService
+from ..services.gmic_path import SETTING_KEY as _GMIC_KEY, GmicPathError, check_change, is_local_request
 from ..config import DEFAULT_WORKFLOWS_DIR, DATA_DIR, VIDEO_EDIT_PROJECT_DIR, is_safe_rel
 from ..mcp_server.security import PROTECTED_FILES as _MCP_PROTECTED_FILES, is_protected_entry, is_protected_path
 
@@ -87,12 +88,43 @@ async def handle_get(request: web.Request) -> web.Response:
         return web.json_response({"error": str(e)}, status=500)
 
 
+def _gmic_path() -> str:
+    data = _service.load()
+    return (data.get(_GMIC_KEY) or "") if isinstance(data, dict) else ""
+
+
+def _import_keeping_gmic_path(local: bool, apply, source) -> dict:
+    """Run an import, then put the G'MIC-Qt path back unless the new one may be set (see check_change).
+    The stored value is compared after the import instead of filtering the input, because a ZIP can
+    name settings.json in several ways on Windows (8.3 short names, trailing dots)."""
+    before = _gmic_path()
+    try:
+        return apply(source)
+    finally:
+        data = _service.load()
+        after = (data.get(_GMIC_KEY) or "") if isinstance(data, dict) else ""
+        try:
+            check_change(after, before, local)
+        except GmicPathError as e:
+            logger.warning("Import: G'MIC-Qt path in the backup ignored (%s)", e.code)
+            _service.update({_GMIC_KEY: before})
+
+
 async def handle_post(request: web.Request) -> web.Response:
     """POST /api/wfm/settings - Update settings."""
     try:
         body = await request.json()
+        if not isinstance(body, dict):
+            return web.json_response({"error": "body must be a JSON object"}, status=400)
+        if _GMIC_KEY in body:
+            # This path is launched as a program, so it is not an ordinary setting
+            current = await asyncio.to_thread(_gmic_path)
+            await asyncio.to_thread(check_change, body[_GMIC_KEY] or "", current, is_local_request(request))
         data = await asyncio.to_thread(_service.update, body)
         return web.json_response({"status": "ok", "settings": data})
+    except GmicPathError as e:
+        return web.json_response({"error": str(e), "error_code": e.code},
+                                 status=403 if e.code == "local_only" else 400)
     except Exception as e:
         logger.error("Error saving settings: %s", e)
         return web.json_response({"error": str(e)}, status=500)
@@ -319,7 +351,8 @@ async def handle_import(request: web.Request) -> web.Response:
         bundle = await request.json()
         if not isinstance(bundle, dict):
             return web.json_response({"error": "Invalid bundle format"}, status=400)
-        summary = await asyncio.to_thread(_apply_import_bundle, bundle)
+        summary = await asyncio.to_thread(
+            _import_keeping_gmic_path, is_local_request(request), _apply_import_bundle, bundle)
         return web.json_response({"status": "ok", **summary})
     except Exception as e:
         logger.error("Error importing data: %s", e)
@@ -637,7 +670,8 @@ async def handle_import_full(request: web.Request) -> web.Response:
                     break
                 await asyncio.to_thread(tmp.write, chunk)
             tmp.seek(0)
-            summary = await asyncio.to_thread(_apply_full_backup_zip, tmp)
+            summary = await asyncio.to_thread(
+                _import_keeping_gmic_path, is_local_request(request), _apply_full_backup_zip, tmp)
         return web.json_response({"status": "ok", **summary})
     except zipfile.BadZipFile:
         return web.json_response({"error": "Not a valid ZIP file"}, status=400)
