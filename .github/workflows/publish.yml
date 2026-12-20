@@ -16,6 +16,11 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v4
 
+      # comfy-cli packs the paths printed by `git ls-files`. By default git escapes
+      # non-ASCII names, so files such as the Japanese manual were silently skipped.
+      - name: Keep non-ASCII file names readable for comfy-cli
+        run: git config --global core.quotePath false
+
       - name: Publish Custom Node
         uses: Comfy-Org/publish-node-action@d2366e7abb6ab16f3bb03e3520ae25c8cf749bc9 # 1.0.1
         with:
