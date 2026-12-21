@@ -1504,6 +1504,10 @@ export function initWorkflowTab() {
             }
             renderViewSettings();
             badgeSettingsPanel.style.display = "";
+            // The button may be at the left edge when the toolbar wraps: keep the panel on screen
+            badgeSettingsPanel.style.right = "0px";
+            const left = badgeSettingsPanel.getBoundingClientRect().left;
+            if (left < 8) badgeSettingsPanel.style.right = `${left - 8}px`;
         });
         document.addEventListener("click", (e) => {
             if (!badgeSettingsPanel.contains(e.target) && e.target !== badgeSettingsBtn) {

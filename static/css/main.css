@@ -150,6 +150,7 @@ body {
 
 .wfm-toolbar-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     padding: 4px 12px;
     gap: 8px;
@@ -1838,9 +1839,16 @@ body {
     background: var(--wfm-surface);
 }
 
-.wfm-side-tab-btn {
-    flex: 1;
-    padding: 6px 10px;
+.wfm-side-tab-btn,
+.wfm-nodes-side-tab-btn,
+.wfm-models-side-tab-btn,
+.wfm-gallery-detail-tab-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 6px 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 12px;
     border: none;
     border-bottom: 2px solid transparent;
@@ -1850,11 +1858,17 @@ body {
     transition: color 0.15s, border-color 0.15s;
 }
 
-.wfm-side-tab-btn:hover {
+.wfm-side-tab-btn:hover,
+.wfm-nodes-side-tab-btn:hover,
+.wfm-models-side-tab-btn:hover,
+.wfm-gallery-detail-tab-btn:hover {
     color: var(--wfm-text);
 }
 
-.wfm-side-tab-btn.active {
+.wfm-side-tab-btn.active,
+.wfm-nodes-side-tab-btn.active,
+.wfm-models-side-tab-btn.active,
+.wfm-gallery-detail-tab-btn.active {
     color: var(--wfm-text);
     border-bottom-color: var(--wfm-primary);
     font-weight: bold;
@@ -4428,6 +4442,11 @@ body {
 .wfm-toolbar-select {
     max-width: 180px;
     font-size: 12px;
+}
+
+/* Narrow these before the row wraps */
+#wfm-tab-workflow .wfm-toolbar-select {
+    flex: 1 1 120px;
 }
 
 /* Node card */

@@ -186,6 +186,7 @@ function applyI18nToHtml() {
     // Side panel
     const sidePanelTabs = document.querySelectorAll(".wfm-side-tab-btn");
     sidePanelTabs.forEach((btn) => {
+        if (btn.dataset.sideTab === "thumb") btn.textContent = t("viewThumbnail");
         if (btn.dataset.sideTab === "json") btn.textContent = "JSON";
         if (btn.dataset.sideTab === "group") btn.textContent = t("groupsLabel");
     });
