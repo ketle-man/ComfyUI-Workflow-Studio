@@ -48,7 +48,10 @@ export function openImageInTaggerTab(img) {
     document.querySelectorAll(".wfm-tab-content").forEach(s => s.classList.remove("active"));
     const btn = document.querySelector('.wfm-tab[data-tab="tagger"]');
     const sec = document.getElementById("wfm-tab-tagger");
-    if (btn) btn.classList.add("active");
+    if (btn) {
+        btn.classList.add("active");
+        btn.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
     if (sec) sec.classList.add("active");
 
     // 画像を読み込む (Gallery APIから取得)

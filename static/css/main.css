@@ -60,13 +60,38 @@ body {
     color: var(--wfm-primary);
 }
 
+/* The tabs share the free width, so their side padding shrinks with the window instead of the
+   labels wrapping. When even the smallest padding does not fit, only this row scrolls. */
 .wfm-tabs {
     display: flex;
-    gap: 4px;
+    gap: 2px;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 1340px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-padding-inline: 32px;
+    --fade-start: 0px;
+    --fade-end: 0px;
+}
+
+.wfm-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.wfm-tabs.wfm-more-start { --fade-start: 28px; }
+.wfm-tabs.wfm-more-end { --fade-end: 28px; }
+
+.wfm-tabs.wfm-more-start,
+.wfm-tabs.wfm-more-end {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
 }
 
 .wfm-tab {
-    padding: 8px 20px;
+    flex: 1 0 auto;
+    white-space: nowrap;
+    padding: 8px 5px;
     border: none;
     background: transparent;
     color: var(--wfm-text-secondary);
@@ -75,6 +100,10 @@ body {
     cursor: pointer;
     border-radius: var(--wfm-radius-sm);
     transition: all 0.2s ease;
+}
+
+.wfm-tab:focus-visible {
+    outline-offset: -2px;
 }
 
 .wfm-tab:hover {

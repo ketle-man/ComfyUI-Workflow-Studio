@@ -102,8 +102,31 @@ function initTabs() {
             if (target) {
                 target.classList.add("active");
             }
+            tab.scrollIntoView({ block: "nearest", inline: "nearest" });
         });
     });
+    initTabsOverflow(tabs);
+}
+
+// Narrow window: the tab row scrolls sideways. Fade the side that has more tabs and let the wheel scroll it.
+function initTabsOverflow(tabs) {
+    const row = document.querySelector(".wfm-tabs");
+    if (!row) return;
+    const update = () => {
+        const rest = row.scrollWidth - row.clientWidth;
+        row.classList.toggle("wfm-more-start", rest > 1 && row.scrollLeft > 1);
+        row.classList.toggle("wfm-more-end", rest > 1 && row.scrollLeft < rest - 1);
+    };
+    row.addEventListener("scroll", update, { passive: true });
+    row.addEventListener("wheel", (e) => {
+        if (e.ctrlKey || row.scrollWidth - row.clientWidth <= 1 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+        e.preventDefault();
+        row.scrollLeft += e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
+    }, { passive: false });
+    // The labels change width with the language and theme, and the Game tab appears later
+    const observer = new ResizeObserver(update);
+    observer.observe(row);
+    tabs.forEach((tab) => observer.observe(tab));
 }
 
 // ============================================
