@@ -100,6 +100,33 @@ export function buildToolRules(names, { canGenerate = false, language = null } =
         + (language ? `\n- The user's latest message is in ${language}. Write your reply in ${language} unless they ask for another language.` : "");
 }
 
+export const isStudioResult = (m) => _studioResults.has(m);
+export const markStudioResult = (m) => _studioResults.add(m); // for a chat loaded from the server
+
+/**
+ * Tool calls and results are kept in the form of the backend that made them. Convert them when the
+ * chat goes on with another one: Ollama wants arguments as an object and names the tool in the
+ * result; OpenAI-compatible servers want a JSON string and ids that link call and result.
+ */
+export function convertToolMessages(messages, backend) {
+    let calls = [];
+    return messages.map((m, i) => {
+        if (m.tool_calls) {
+            calls = m.tool_calls.map((c, n) => ({ id: c.id || `call_h${i}_${n}`, name: toolName(c), args: c.function?.arguments ?? {} }));
+            const tool_calls = calls.map(({ id, name, args }) => backend === "ollama"
+                ? { function: { name, arguments: typeof args === "string" ? _parseArgs({ arguments: args }) ?? {} : args } }
+                : { id, type: "function", function: { name, arguments: typeof args === "string" ? args : JSON.stringify(args) } });
+            return { role: m.role, content: m.content, tool_calls };
+        }
+        if (m.role !== "tool") return m;
+        const at = Math.max(0, calls.findIndex((c) => c.id === m.tool_call_id)); // results follow the order of the calls
+        const [call] = calls.splice(at, 1);
+        return backend === "ollama"
+            ? { role: "tool", content: m.content, tool_name: m.tool_name || call?.name || "" }
+            : { role: "tool", content: m.content, tool_call_id: m.tool_call_id || call?.id || "" };
+    });
+}
+
 /** Shorten studio results left over from earlier messages so they do not fill the context. */
 export function compactOldResults(history) {
     for (const m of history) {
@@ -166,6 +193,7 @@ export async function runToolLoop({ reply, ask, history, backend, handlers, term
                     signal?.throwIfAborted();
                     out = { ok: false, text: `Error: ${e.message}` };
                 }
+                if (signal?.reason === "clear") signal.throwIfAborted(); // another chat is open now
             }
             if (!out.skipped) onTool?.({ name, args, ...out });
 

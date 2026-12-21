@@ -124,7 +124,8 @@ class WorkflowStudio:
         from .routes import mcp_routes
         mcp_routes.setup_routes(app)
 
-        from .routes import chat_tools_routes
+        from .routes import chat_tools_routes, ai_chat_routes
         chat_tools_routes.setup_routes(app)
+        ai_chat_routes.setup_routes(app)
 
         logger.info("Workflow Studio: Routes registered successfully")

@@ -5709,7 +5709,6 @@ body {
     display: flex;
     align-items: center;
     gap: 4px;
-    margin-left: auto;
     font-size: 11px;
     font-weight: 400;
     color: var(--wfm-text-secondary);
@@ -5841,6 +5840,44 @@ body {
     display: flex;
     align-items: center;
     gap: 8px;
+}
+
+.wfm-ai-settings-row-wrap {
+    flex-wrap: wrap;
+}
+
+/* Long model / workflow names must not widen the narrow Settings pane */
+.wfm-ai-settings-row > .wfm-select,
+.wfm-ai-settings-row > .wfm-input {
+    flex: 1;
+    min-width: 0;
+}
+
+.wfm-ai-settings-row > .wfm-ai-label {
+    width: auto;
+    min-width: 60px;
+    flex-shrink: 1;
+    white-space: normal;
+}
+
+.wfm-ai-settings-row > .wfm-ai-label ~ .wfm-input,
+.wfm-ai-settings-row > .wfm-ai-label ~ .wfm-select {
+    flex: 1 0 100px;
+    width: 0;
+}
+
+.wfm-ai-settings-note,
+.wfm-ai-model-status {
+    font-size: 11px;
+    color: var(--wfm-text-secondary);
+}
+
+.wfm-ai-model-status:empty {
+    display: none;
+}
+
+.wfm-ai-model-status.wfm-ai-status-error {
+    color: var(--wfm-danger);
 }
 
 .wfm-ai-backend-row {
@@ -6119,7 +6156,9 @@ body {
 }
 
 .wfm-ai-chat-img {
-    max-width: 20%;
+    max-width: min(100%, 420px);
+    max-height: 420px;
+    cursor: zoom-in;
     border-radius: 6px;
     margin-top: 6px;
     display: block;
@@ -6132,6 +6171,42 @@ body {
     margin-top: 6px;
     display: block;
     object-fit: cover;
+    cursor: zoom-in;
+}
+
+.wfm-ai-chat-img-gone {
+    margin-top: 4px;
+    font-size: 11px;
+    opacity: 0.7;
+}
+
+/* Image check / image generation / Studio tools: their own row, so they never push the buttons */
+.wfm-ai-chat-toggles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin-top: 6px;
+}
+
+.wfm-ai-chat-copy-btn {
+    display: block;
+    margin: 4px 0 0 auto;
+    padding: 0 4px;
+    border: none;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--wfm-text-secondary);
+    font-size: 11px;
+    line-height: 1.6;
+    cursor: pointer;
+    opacity: 0.7;
+}
+
+.wfm-ai-chat-copy-btn:hover,
+.wfm-ai-chat-copy-btn:focus-visible {
+    opacity: 1;
+    color: var(--wfm-text);
+    background: rgba(127, 127, 127, 0.18);
 }
 
 /* Markdown-rendered assistant replies (chat-markdown.js) */

@@ -1944,7 +1944,7 @@
                         </div>
                         <div class="wfm-help-card">
                             <h3 id="wfm-help-ai-card-layout-title">Layout</h3>
-                            <p id="wfm-help-ai-1">4-pane layout — Translation | Chat | TOOLS | Settings; the Translation and Settings panes can be collapsed to a thin strip with the arrow (◀ / ▶) in their header, giving Chat and TOOLS more room — click the strip anywhere to open the pane again; the collapsed state is remembered</p>
+                            <p id="wfm-help-ai-1">4-pane layout — Translation | Chat | TOOLS | Settings; the Translation, TOOLS and Settings panes can be collapsed to a thin strip with the arrow (◀ / ▶) in their header, giving Chat more room — click the strip anywhere to open the pane again; the collapsed state is remembered</p>
                         </div>
                         <div class="wfm-help-card">
                             <h3 id="wfm-help-ai-card-translate-title">Translation pane</h3>
@@ -1952,7 +1952,7 @@
                         </div>
                         <div class="wfm-help-card">
                             <h3 id="wfm-help-ai-card-chat-title">Chat pane</h3>
-                            <p id="wfm-help-ai-3">Chat pane: multi-turn conversation with the LLM; Enter to send a message, Shift+Enter for a newline; Clear button resets the conversation history; if the model supports tool calling and asks for an image ("generate a cat picture", etc.) it will run generation on the workflow currently loaded in GenerateUI and show the result inline; the "Allow image generation" checkbox in the pane header toggles this on/off; if an image is attached (dropped in the TOOLS pane) it is sent to the LLM as vision input and, when generate_image is called, used as the base for image-to-image generation instead of text-to-image; generate_image also accepts optional generation parameters the model can fill in from the request &mdash; steps, cfg, sampler_name, scheduler, denoise, seed, width, height, batch_size (number of images produced in that one call), and aspect_ratio (a ratio preset like "3:2", applied only if the workflow has a Resolution Selector node feeding width/height &mdash; ignored otherwise); anything the model doesn't supply keeps whatever the loaded workflow already has set; models verified to work well for tool calling and vision: Gemma 4:e4b, Qwen 3.5:9b, Ministral 3:3b (Ollama)</p>
+                            <p id="wfm-help-ai-3">Chat pane: multi-turn conversation with the LLM; Enter to send a message, Shift+Enter for a newline; conversations are saved automatically on the ComfyUI side (user/default/Workflow-Studio/ai_chats/, the latest 100) and the last one opens again after a reload — switch between them with the list at the top, start another with + New chat, delete the open one with the trash button; click an image to enlarge it, and use Copy under a reply to copy its text; if the model supports tool calling and asks for an image ("generate a cat picture", etc.) it will run generation on the workflow currently loaded in GenerateUI and show the result inline; the "Allow image generation" checkbox below the input toggles this on/off; if an image is attached (dropped in the TOOLS pane) it is sent to the LLM as vision input and, when generate_image is called, used as the base for image-to-image generation instead of text-to-image; generate_image also accepts optional generation parameters the model can fill in from the request &mdash; steps, cfg, sampler_name, scheduler, denoise, seed, width, height, batch_size (number of images produced in that one call), and aspect_ratio (a ratio preset like "3:2", applied only if the workflow has a Resolution Selector node feeding width/height &mdash; ignored otherwise); anything the model doesn't supply keeps whatever the loaded workflow already has set; models verified to work well for tool calling and vision: Gemma 4:e4b, Qwen 3.5:9b, Ministral 3:3b (Ollama)</p>
                         </div>
                         <div class="wfm-help-card">
                             <h3 id="wfm-help-ai-card-svg-title">Chat pane — SVG generation</h3>
@@ -1992,7 +1992,7 @@
                         </div>
                         <div class="wfm-help-card">
                             <h3 id="wfm-help-ai-card-settings-title">Settings pane</h3>
-                            <p id="wfm-help-ai-6">Settings pane: choose backend (Ollama / LM Studio / Lemonade / Unsloth), set API URL, test connection, select model, and use the Unload Model button (next to Test connection) to free the loaded model from VRAM/memory — Ollama unloads every loaded Ollama model, decision models included (the same step as Settings → VRAM Management's "Unload all now"; the Prompt/Tagger settings button does the same), LM Studio uses /api/v1/models/unload, Lemonade uses /api/v1/unload; Unsloth has no unload API, so this shows an unsupported message for it; Unsloth needs either an API key or Keyless API access — set UNSLOTH_API_KEY in a .env file in the plugin folder (copy .env.example) and restart ComfyUI (the key is read server-side and never sent to the browser), or leave it unset and turn on Keyless API access → "Chat and inference" in Unsloth Desktop's Settings → API (requests are then sent without a key; note that setting also opens the API to your private LAN, and keep "Allow tools" off); Unsloth also requires "Auto model switching (OpenAI API)" to be turned ON in the Unsloth Desktop app itself (its own Settings screen) — without it, requests fail with HTTP 404 unless a model was already manually loaded in the Unsloth Studio UI; Unsloth reasoning models return their thinking in a separate reasoning_content field rather than inline &lt;think&gt; tags, so a low Max tokens can make the model spend its whole budget reasoning and return an empty reply — increase Max tokens (2048+) if replies come back blank; Generation section — Thinking mode toggle (off by default; Ollama receives a think flag, and regardless of backend any &lt;think&gt;...&lt;/think&gt; block is stripped from the output when off, so reasoning models don't clutter Translation/Chat/TOOLS results) and Max tokens (Ollama: num_predict, LM Studio/Lemonade/Unsloth: max_tokens; 0 = unlimited); configure Free language names; Chat Image Generation section lets you enable a dedicated workflow for Chat-triggered text-to-image generation instead of the one currently loaded in GenerateUI; Chat I2I Generation section is the same but for image-to-image generation when an image is attached; settings are shared with the Library panel's A tab via localStorage; Chat Image Check section picks the judge model used by the chat's "Check images" toggle (an Ollama decision model with image input, e.g. d3:4b) and how many automatic fix rounds to run (0 = fix only when you press the button)</p>
+                            <p id="wfm-help-ai-6">Settings pane (every change is saved automatically): choose backend (Ollama / LM Studio / Lemonade / Unsloth; the URL and model are remembered for each one), set API URL, test connection, select model (the list is loaded when you open the tab), and use the Unload Model button (next to Test connection) to free the loaded model from VRAM/memory — Ollama unloads every loaded Ollama model, decision models included (the same step as Settings → VRAM Management's "Unload all now"; the Prompt/Tagger settings button does the same), LM Studio uses /api/v1/models/unload, Lemonade uses /api/v1/unload; Unsloth has no unload API, so this shows an unsupported message for it; Unsloth needs either an API key or Keyless API access — set UNSLOTH_API_KEY in a .env file in the plugin folder (copy .env.example) and restart ComfyUI (the key is read server-side and never sent to the browser), or leave it unset and turn on Keyless API access → "Chat and inference" in Unsloth Desktop's Settings → API (requests are then sent without a key; note that setting also opens the API to your private LAN, and keep "Allow tools" off); Unsloth also requires "Auto model switching (OpenAI API)" to be turned ON in the Unsloth Desktop app itself (its own Settings screen) — without it, requests fail with HTTP 404 unless a model was already manually loaded in the Unsloth Studio UI; Unsloth reasoning models return their thinking in a separate reasoning_content field rather than inline &lt;think&gt; tags, so a low Max tokens can make the model spend its whole budget reasoning and return an empty reply — increase Max tokens (2048+) if replies come back blank; Generation section — Thinking mode toggle (off by default; Ollama receives a think flag, and regardless of backend any &lt;think&gt;...&lt;/think&gt; block is stripped from the output when off, so reasoning models don't clutter Translation/Chat/TOOLS results) and Max tokens (Ollama: num_predict, LM Studio/Lemonade/Unsloth: max_tokens; 0 = unlimited); configure Free language names; Chat Image Generation section lets you enable a dedicated workflow for Chat-triggered text-to-image generation instead of the one currently loaded in GenerateUI; Chat I2I Generation section is the same but for image-to-image generation when an image is attached; settings are shared with the Library panel's A tab via localStorage; Chat Image Check section picks the judge model used by the chat's "Check images" toggle (an Ollama decision model with image input, e.g. d3:4b) and how many automatic fix rounds to run (0 = fix only when you press the button)</p>
                         </div>
                     </div>
 
@@ -3538,6 +3538,13 @@
             <div class="wfm-ai-pane wfm-ai-pane-chat">
                 <div class="wfm-ai-pane-header">Chat</div>
                 <div class="wfm-ai-chat-skill-row">
+                    <select id="wfm-ai-chat-list" class="wfm-select wfm-ai-chat-skill-select" title="Saved chats">
+                        <option value="">New chat</option>
+                    </select>
+                    <button id="wfm-ai-chat-new-btn" class="wfm-btn wfm-btn-sm" title="Start a new chat. This one stays in the list.">+ New chat</button>
+                    <button id="wfm-ai-chat-delete-btn" class="wfm-btn wfm-btn-sm" title="Delete this chat" disabled>&#128465;</button>
+                </div>
+                <div class="wfm-ai-chat-skill-row">
                     <select id="wfm-ai-chat-skill-select" class="wfm-select wfm-ai-chat-skill-select">
                         <option value="">-- No skill --</option>
                     </select>
@@ -3578,8 +3585,9 @@
                         <div class="wfm-ai-chat-actions">
                             <button id="wfm-ai-chat-send-btn" class="wfm-btn wfm-btn-primary">Send</button>
                             <button id="wfm-ai-chat-stop-btn" class="wfm-btn wfm-btn-danger" style="display:none;">Stop</button>
-                            <button id="wfm-ai-chat-clear-btn" class="wfm-btn">Clear</button>
                             <span id="wfm-ai-chat-status" class="wfm-ai-trans-status"></span>
+                        </div>
+                        <div class="wfm-ai-chat-toggles">
                             <label class="wfm-ai-chat-toggle-label" for="wfm-ai-chat-imggen-toggle">
                                 <input type="checkbox" id="wfm-ai-chat-imggen-toggle" checked>
                                 <span id="wfm-ai-chat-imggen-label-text">Allow image generation</span>
@@ -3598,8 +3606,11 @@
             </div>
             <div class="wfm-ai-pane-divider"></div>
             <!-- TOOLS pane -->
-            <div class="wfm-ai-pane wfm-ai-pane-tools">
-                <div class="wfm-ai-pane-header">TOOLS</div>
+            <div class="wfm-ai-pane wfm-ai-pane-tools" data-collapse-pane="tools">
+                <div class="wfm-ai-pane-header">
+                    <span class="wfm-ai-pane-title">TOOLS</span>
+                    <button type="button" class="wfm-ai-pane-collapse-btn" data-collapse-btn="tools" data-dir="right" title="Collapse">&#9654;</button>
+                </div>
                 <div class="wfm-ai-vlm-container">
                     <div class="wfm-ai-vlm-drop" id="wfm-ai-vlm-drop">
                         <img id="wfm-ai-vlm-preview" style="display:none;max-width:100%;max-height:100%;object-fit:contain;pointer-events:none;">
@@ -3657,21 +3668,16 @@
                     <button type="button" class="wfm-ai-pane-collapse-btn" data-collapse-btn="settings" data-dir="right" title="Collapse">&#9654;</button>
                 </div>
                 <div class="wfm-ai-settings-container">
+                    <div id="wfm-ai-settings-autosave-note" class="wfm-ai-settings-note">Changes are saved automatically.</div>
                     <div class="wfm-ai-settings-section">
                         <div class="wfm-ai-settings-title" id="wfm-ai-settings-backend-title">Backend</div>
-                        <div class="wfm-ai-backend-row">
-                            <label class="wfm-ai-radio-label">
-                                <input type="radio" name="wfm-ai-backend" value="ollama" checked> Ollama
-                            </label>
-                            <label class="wfm-ai-radio-label">
-                                <input type="radio" name="wfm-ai-backend" value="lmstudio"> LM Studio
-                            </label>
-                            <label class="wfm-ai-radio-label">
-                                <input type="radio" name="wfm-ai-backend" value="lemonade"> Lemonade
-                            </label>
-                            <label class="wfm-ai-radio-label">
-                                <input type="radio" name="wfm-ai-backend" value="unsloth"> Unsloth
-                            </label>
+                        <div class="wfm-ai-settings-row">
+                            <select id="wfm-ai-backend" class="wfm-select" aria-labelledby="wfm-ai-settings-backend-title">
+                                <option value="ollama">Ollama</option>
+                                <option value="lmstudio">LM Studio</option>
+                                <option value="lemonade">Lemonade</option>
+                                <option value="unsloth">Unsloth</option>
+                            </select>
                         </div>
                     </div>
                     <div class="wfm-ai-settings-section">
@@ -3680,7 +3686,7 @@
                             <label class="wfm-ai-label">URL</label>
                             <input type="text" id="wfm-ai-backend-url" class="wfm-input wfm-ai-url-input" value="http://localhost:11434">
                         </div>
-                        <div class="wfm-ai-settings-row">
+                        <div class="wfm-ai-settings-row wfm-ai-settings-row-wrap">
                             <button id="wfm-ai-test-btn" class="wfm-btn">Test connection</button>
                             <button id="wfm-ai-unload-btn" class="wfm-btn">Unload Model</button>
                             <span id="wfm-ai-test-result" class="wfm-ai-test-result"></span>
@@ -3694,6 +3700,7 @@
                             </select>
                             <button id="wfm-ai-model-refresh-btn" class="wfm-btn">Refresh</button>
                         </div>
+                        <div id="wfm-ai-model-status" class="wfm-ai-model-status"></div>
                     </div>
                     <div class="wfm-ai-settings-section">
                         <div class="wfm-ai-settings-title" id="wfm-ai-settings-generation-title">Generation</div>
@@ -3768,9 +3775,6 @@
                                 <option value="3">3</option>
                             </select>
                         </div>
-                    </div>
-                    <div class="wfm-ai-settings-section">
-                        <button id="wfm-ai-settings-save-btn" class="wfm-btn wfm-btn-primary">Save</button>
                     </div>
                 </div>
             </div>

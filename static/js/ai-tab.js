@@ -20,8 +20,9 @@ import { buildWorkflowDetailContext, buildLogsContext } from "./chat-context.js"
 import { openLabPlanData } from "./lab-tab.js";
 import { loadWorkflowIntoEditor } from "./generate-tab.js";
 import {
-    OPEN_WORKFLOW_TOOL, loadStudioTools, callStudioTool, selectStudioTools, toFunctionTool, buildToolRules, detectLanguage, compactOldResults, runToolLoop,
+    OPEN_WORKFLOW_TOOL, loadStudioTools, callStudioTool, selectStudioTools, toFunctionTool, buildToolRules, detectLanguage, compactOldResults, convertToolMessages, runToolLoop,
 } from "./chat-tools.js";
+import { newSession, listChats, loadChat, saveChat, deleteChat, packChat } from "./chat-store.js";
 import { listOcrModels, supportsBoxes, runOcr, renderOcrOverlay } from "./ocr-tools.js";
 
 const SETTINGS_KEY = "wfm_ai_settings";
@@ -339,7 +340,7 @@ function initTranslateTab() {
         }
 
         if (!model) {
-            showToast(t("aiToastNoModel"), "error");
+            _askForModel();
             return;
         }
 
@@ -391,92 +392,132 @@ function initTranslateTab() {
 // Settings tab
 // ============================================
 
-async function refreshModels() {
-    const settings = loadAiSettings();
-    const backend = document.querySelector("input[name='wfm-ai-backend']:checked")?.value || "ollama";
-    const url = document.getElementById("wfm-ai-backend-url")?.value?.trim() || "";
+// 接続欄に今入っている値（保存前でも、画面に見えているものを使う）
+function _shownBackend() {
+    return {
+        backend: document.getElementById("wfm-ai-backend")?.value || "ollama",
+        url: document.getElementById("wfm-ai-backend-url")?.value?.trim() || "",
+    };
+}
+
+// モデル未選択のとき: 右端の Settings 欄を開いて、選ぶ場所を示す
+function _askForModel() {
+    showToast(t("aiToastNoModel"), "error");
+    _setPaneCollapsed("settings", false);
+    document.getElementById("wfm-ai-model-select")?.focus();
+}
+
+let _modelsLoaded = false;
+let _modelsRequest = 0; // 続けて切り替えたとき、古いバックエンドの一覧で上書きしないための番号
+
+// quiet: 自動で読み込むとき。結果は欄内の1行だけに出し、トーストは出さない
+async function refreshModels({ quiet = false } = {}) {
     const modelSel = document.getElementById("wfm-ai-model-select");
     const refreshBtn = document.getElementById("wfm-ai-model-refresh-btn");
-
+    const statusEl = document.getElementById("wfm-ai-model-status");
     if (!modelSel) return;
+
+    const request = ++_modelsRequest;
+    const { backend, url } = _shownBackend();
+    const show = (models, error) => {
+        const { model = "" } = loadAiSettings();
+        modelSel.innerHTML = `<option value="">${escapeHtml(t("aiSettingsModelPlaceholder"))}</option>`;
+        // 保存済みのモデルが一覧に無くても、いま使う設定なので隠さない
+        const names = model && !models.includes(model) ? [model, ...models] : models;
+        for (const name of names) {
+            const known = models.includes(name);
+            modelSel.add(new Option(known || error ? name : t("aiModelMissing", name), name, false, name === model));
+        }
+        if (statusEl) {
+            statusEl.textContent = error || "";
+            statusEl.className = `wfm-ai-model-status${error ? " wfm-ai-status-error" : ""}`;
+        }
+        if (error && !quiet) showToast(error, "error");
+    };
 
     if (refreshBtn) refreshBtn.disabled = true;
     try {
         const models = await fetchModels(url, backend);
-        modelSel.innerHTML = `<option value="">-- ${t("aiSettingsModelPlaceholder")} --</option>`;
-        models.forEach((name) => {
-            const opt = document.createElement("option");
-            opt.value = name;
-            opt.textContent = name;
-            if (name === settings.model) opt.selected = true;
-            modelSel.appendChild(opt);
-        });
-        if (models.length === 0) showToast(t("aiToastNoModels"), "error");
+        if (request !== _modelsRequest) return;
+        _modelsLoaded = models.length > 0;
+        show(models, models.length ? "" : t("aiToastNoModels"));
     } catch (err) {
-        showToast(t("aiToastModelsFailed") + err.message, "error");
+        if (request !== _modelsRequest) return;
+        _modelsLoaded = false;
+        show([], t("aiToastModelsFailed") + err.message);
     } finally {
-        if (refreshBtn) refreshBtn.disabled = false;
+        if (request === _modelsRequest && refreshBtn) refreshBtn.disabled = false;
     }
 }
 
+// 設定欄の値は、変えた時点で保存する（保存ボタンはない）
 function initSettingsTab() {
     const saved = loadAiSettings();
 
-    // Restore saved values
-    const backendRadios = document.querySelectorAll("input[name='wfm-ai-backend']");
-    backendRadios.forEach((r) => {
-        if (r.value === (saved.backend || "ollama")) r.checked = true;
-    });
-
+    const backendSel = document.getElementById("wfm-ai-backend");
     const urlInput = document.getElementById("wfm-ai-backend-url");
-    if (urlInput && saved.backendUrl) urlInput.value = saved.backendUrl;
+    const modelSel = document.getElementById("wfm-ai-model-select");
+    if (backendSel) backendSel.value = saved.backend || "ollama";
+    if (urlInput) urlInput.value = saved.backendUrl || getAiBackendDefaultUrl(saved.backend || "ollama");
 
     const thinkingModeCheckbox = document.getElementById("wfm-ai-thinking-mode-checkbox");
     if (thinkingModeCheckbox) thinkingModeCheckbox.checked = !!saved.thinkingMode;
     const maxTokensInput = document.getElementById("wfm-ai-max-tokens");
     if (maxTokensInput && saved.maxTokens) maxTokensInput.value = saved.maxTokens;
 
-    // Switch URL to the new backend's default when the user changes backend
-    backendRadios.forEach((r) => {
-        r.addEventListener("change", () => {
-            if (!urlInput) return;
-            urlInput.value = getAiBackendDefaultUrl(r.value);
-        });
+    const setTestResult = (text, kind = "") => {
+        const el = document.getElementById("wfm-ai-test-result");
+        if (!el) return;
+        el.textContent = text;
+        el.className = `wfm-ai-test-result${kind ? ` wfm-ai-status-${kind}` : ""}`;
+    };
+
+    // バックエンドごとに URL とモデルを覚えておき、戻したときに元の設定を使えるようにする
+    backendSel?.addEventListener("change", () => {
+        const cur = loadAiSettings();
+        const backends = { ...cur.backends, [cur.backend || "ollama"]: { url: cur.backendUrl || "", model: cur.model || "" } };
+        const backend = backendSel.value;
+        const url = backends[backend]?.url || getAiBackendDefaultUrl(backend);
+        if (urlInput) urlInput.value = url;
+        saveAiSettings({ backend, backendUrl: url, model: backends[backend]?.model || "", backends });
+        setTestResult("");
+        refreshModels({ quiet: true });
+    });
+
+    urlInput?.addEventListener("change", () => {
+        const url = urlInput.value.trim() || getAiBackendDefaultUrl(_shownBackend().backend);
+        urlInput.value = url;
+        if (!isValidBackendUrl(url)) {
+            setTestResult(t("aiToastInvalidUrlInput"), "error");
+            return;
+        }
+        setTestResult("");
+        saveAiSettings({ backend: _shownBackend().backend, backendUrl: url });
+        refreshModels({ quiet: true });
+    });
+
+    modelSel?.addEventListener("change", () => {
+        const { backend, url } = _shownBackend();
+        saveAiSettings({ backend, model: modelSel.value, ...(isValidBackendUrl(url) ? { backendUrl: url } : {}) });
     });
 
     // Connection test
     document.getElementById("wfm-ai-test-btn")?.addEventListener("click", async () => {
         const testBtn = document.getElementById("wfm-ai-test-btn");
-        const resultEl = document.getElementById("wfm-ai-test-result");
-        const backend = document.querySelector("input[name='wfm-ai-backend']:checked")?.value || "ollama";
-        const url = urlInput?.value?.trim() || "";
-
+        const { backend, url } = _shownBackend();
         if (!isValidBackendUrl(url)) {
-            if (resultEl) {
-                resultEl.textContent = t("aiToastInvalidUrlInput");
-                resultEl.className = "wfm-ai-test-result wfm-ai-status-error";
-            }
+            setTestResult(t("aiToastInvalidUrlInput"), "error");
             return;
         }
 
         if (testBtn) testBtn.disabled = true;
-        if (resultEl) {
-            resultEl.textContent = t("aiStatusConnecting");
-            resultEl.className = "wfm-ai-test-result wfm-ai-status-working";
-        }
-
+        setTestResult(t("aiStatusConnecting"), "working");
         try {
             const count = await testConnection(url, backend);
-            if (resultEl) {
-                resultEl.textContent = `${t("aiStatusConnectOk")} (${count} ${t("aiModels")})`;
-                resultEl.className = "wfm-ai-test-result wfm-ai-status-ok";
-            }
+            setTestResult(`${t("aiStatusConnectOk")} (${count} ${t("aiModels")})`, "ok");
             await refreshModels();
         } catch (err) {
-            if (resultEl) {
-                resultEl.textContent = `${t("aiStatusConnectFail")}${err.message}`;
-                resultEl.className = "wfm-ai-test-result wfm-ai-status-error";
-            }
+            setTestResult(`${t("aiStatusConnectFail")}${err.message}`, "error");
         } finally {
             if (testBtn) testBtn.disabled = false;
         }
@@ -484,9 +525,8 @@ function initSettingsTab() {
 
     // Unload model
     document.getElementById("wfm-ai-unload-btn")?.addEventListener("click", async () => {
-        const backend = document.querySelector("input[name='wfm-ai-backend']:checked")?.value || "ollama";
-        const url = urlInput?.value?.trim() || "";
-        const model = document.getElementById("wfm-ai-model-select")?.value || "";
+        const { backend, url } = _shownBackend();
+        const model = modelSel?.value || "";
         // Ollama: unload every loaded model incl. decision models (same server step as Settings → VRAM Management)
         if (backend === "ollama") { await unloadAllOllamaModels(url); return; }
         if (!model) { showToast(t("aiUnloadNoModel"), "error"); return; }
@@ -565,6 +605,8 @@ function initSettingsTab() {
                 `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)}${m.vision ? "" : " (text only)"}</option>`).join("")
                 || `<option value="${escapeHtml(DEFAULT_JUDGE_MODEL)}">${escapeHtml(DEFAULT_JUDGE_MODEL)}</option>`;
             judgeSelect.value = list.some((m) => m.name === wanted) ? wanted : (list[0]?.name || DEFAULT_JUDGE_MODEL);
+            // 選んであったモデルが無くなっていたら、欄に見えているモデルを実際に使う
+            if (list.length && judgeSelect.value !== cfg.model) saveAiSettings({ chatJudgeModel: judgeSelect.value });
             if (judgeHint) judgeHint.textContent = vision.length ? t("aiJudgeHint", cfg.baseUrl) : t("aiJudgeNoVision");
         } catch (e) {
             if (judgeHint) judgeHint.textContent = t("aiJudgeListFailed", e.message);
@@ -574,40 +616,26 @@ function initSettingsTab() {
     document.getElementById("wfm-ai-judge-refresh-btn")?.addEventListener("click", refreshJudgeModels);
     refreshJudgeModels();
 
-    // Save settings
-    document.getElementById("wfm-ai-settings-save-btn")?.addEventListener("click", () => {
-        const backend = document.querySelector("input[name='wfm-ai-backend']:checked")?.value || "ollama";
-        const url = urlInput?.value?.trim() || "";
-        const model = document.getElementById("wfm-ai-model-select")?.value || "";
-        const freeSrcLang = freeSrcInput?.value?.trim() || "";
-        const freeDstLang = freeDstInput?.value?.trim() || "";
-        const chatGenDedicatedEnabled = !!chatGenCheckbox?.checked;
-        const chatGenDedicatedFilename = chatGenSelect?.value || "";
-        const chatGenI2IDedicatedEnabled = !!chatGenI2ICheckbox?.checked;
-        const chatGenI2IDedicatedFilename = chatGenI2ISelect?.value || "";
-        const thinkingMode = !!thinkingModeCheckbox?.checked;
-        const maxTokens = Math.max(0, parseInt(maxTokensInput?.value, 10) || 0);
+    // 残りの項目: [要素, 変更時に保存する値]
+    const saveOnChange = [
+        [freeSrcInput, () => ({ freeSrcLang: freeSrcInput.value.trim() })],
+        [freeDstInput, () => ({ freeDstLang: freeDstInput.value.trim() })],
+        [thinkingModeCheckbox, () => ({ thinkingMode: thinkingModeCheckbox.checked })],
+        [maxTokensInput, () => ({ maxTokens: Math.max(0, parseInt(maxTokensInput.value, 10) || 0) })],
+        [chatGenCheckbox, () => ({ chatGenDedicatedEnabled: chatGenCheckbox.checked })],
+        [chatGenSelect, () => ({ chatGenDedicatedFilename: chatGenSelect.value })],
+        [chatGenI2ICheckbox, () => ({ chatGenI2IDedicatedEnabled: chatGenI2ICheckbox.checked })],
+        [chatGenI2ISelect, () => ({ chatGenI2IDedicatedFilename: chatGenI2ISelect.value })],
+        [judgeSelect, () => ({ chatJudgeModel: judgeSelect.value || DEFAULT_JUDGE_MODEL })],
+        [roundsSelect, () => ({ chatCheckAutoRounds: parseInt(roundsSelect.value, 10) || 0 })],
+    ];
+    for (const [el, patch] of saveOnChange) el?.addEventListener("change", () => saveAiSettings(patch()));
 
-        if (url && !isValidBackendUrl(url)) {
-            showToast(t("aiToastInvalidUrl"), "error");
-            return;
-        }
-
-        saveAiSettings({
-            backend, backendUrl: url, model, freeSrcLang, freeDstLang,
-            thinkingMode, maxTokens,
-            chatGenDedicatedEnabled, chatGenDedicatedFilename,
-            chatGenI2IDedicatedEnabled, chatGenI2IDedicatedFilename,
-            chatJudgeModel: judgeSelect?.value || DEFAULT_JUDGE_MODEL,
-            chatCheckAutoRounds: parseInt(roundsSelect?.value, 10) || 0,
-        });
-        showToast(t("aiToastSettingsSaved"), "success");
-    });
-
-    // Load models on init if settings exist
-    if (saved.backendUrl && saved.backend) {
-        refreshModels().catch(() => {});
-    }
+    // モデル一覧は、AI TOOL タブを開いたときに読み込む（失敗していたら、次に開いたときにやり直す）
+    const loadModels = () => { if (!_modelsLoaded) refreshModels({ quiet: true }); };
+    const tabBtn = document.querySelector('.wfm-tab[data-tab="ai"]');
+    tabBtn?.addEventListener("click", loadModels);
+    if (tabBtn?.classList.contains("active")) loadModels();
 }
 
 // ============================================
@@ -643,8 +671,7 @@ const IMAGE_GEN_TOOLS = [{
 // chatHistory の内部共通形式 {role, content, images?:[{base64,mimeType}]} を
 // バックエンドごとのワイヤーフォーマットへ変換する（callVLM() と同じ規約）
 function _formatMessagesForBackend(messages, backend) {
-    return messages.map((m) => {
-        // ツール呼び出し（read_skill_file）の往復は、各バックエンドの形式で保存済みなのでそのまま送る
+    return convertToolMessages(messages, backend).map((m) => {
         if (m.role === "tool" || m.tool_calls) {
             const { images, ...rest } = m;
             return rest;
@@ -737,7 +764,7 @@ const _currentWorkflowName = () => {
 };
 
 // 会話内に「実行 / やめる」の確認カードを出し、押された結果を返す。
-// signal の中止・Clear では false で終わる（呼び出し側は signal.throwIfAborted() で見分ける）
+// signal の中止・会話の切り替えでは false で終わる（呼び出し側は signal.throwIfAborted() で見分ける）
 function _confirmInChat(text, okLabel, signal) {
     return new Promise((resolve) => {
         const card = document.createElement("div");
@@ -1275,14 +1302,18 @@ function _buildWorkflowContext({ includePrompts = false } = {}) {
 // initChatTab と、吹き出し内のボタン（プロンプト生成・画像チェックの修正）で共有する会話状態
 const _chat = {
     history: [],        // {role, content, images?} — callChat に送る会話履歴
+    log: [],            // 画面の吹き出しの記録（保存した会話を開いたとき、ここから描き直す）
+    session: newSession(), // 保存先（chat-store.js）。id が空なら未保存の新しい会話
+    savedAt: "",        // 最後に保存したときの長さ。変わっていなければ保存しない
+    saving: Promise.resolve(), // 保存・削除を1つずつ順に行うための列
     lastRequest: "",    // 直近にユーザーが入力した依頼文（チェックリスト作成に使う）
     messagesEl: null,
     statusEl: null,
     sendBtn: null,
     openedWorkflow: null, // open_workflow で読み込んだワークフロー（comfyUI.currentWorkflow と同じ物の間だけ有効）
-    cancelConfirm: null,  // 確認カードの表示中だけ入る取り消し関数（Clear 用）
+    cancelConfirm: null,  // 確認カードの表示中だけ入る取り消し関数（会話の切り替え用）
     generating: false,    // チャットからの画像生成中（停止を押しても生成は続くことを伝える）
-    abort: null,        // 応答待ち・ツール実行中の AbortController（停止ボタンと Clear が使う）
+    abort: null,        // 応答待ち・ツール実行中の AbortController（停止ボタンと会話の切り替えが使う）
     busy: 0,            // 実行中の処理数（送信・修正ループ）。0 になるまで送信ボタンを無効にする
 };
 
@@ -1295,7 +1326,147 @@ async function _withChatBusy(fn) {
     } finally {
         _chat.busy = Math.max(0, _chat.busy - 1);
         if (_chat.sendBtn) _chat.sendBtn.disabled = _chat.busy > 0;
+        _persistChat();
     }
+}
+
+// ---- 会話の保存（ComfyUI 側）と切り替え ----
+
+const CURRENT_CHAT_KEY = "wfm_ai_chat_current"; // このブラウザで最後に開いていた会話の id
+
+const _chatLengths = () => `${_chat.history.length}/${_chat.log.length}`;
+
+function _rememberChat(id) {
+    try { localStorage.setItem(CURRENT_CHAT_KEY, id); } catch { /* 次回に自動で開かないだけ */ }
+}
+
+// 処理が終わるたびに呼ぶ。途中（返答待ち）の状態は保存しない
+function _persistChat() {
+    if (_chat.busy > 0 || !_chat.log.length || _chat.savedAt === _chatLengths()) return;
+    const { session } = _chat;
+    const stamp = _chatLengths();
+    const firstText = _chat.log.find((e) => e.type === "msg" && e.role === "user")?.content || "";
+    const packing = packChat(_chat); // この時点の内容を写しておく
+    _chat.savedAt = stamp;
+    _chat.saving = _chat.saving.then(async () => {
+        try {
+            await saveChat(session, firstText, await packing);
+            if (session === _chat.session) _rememberChat(session.id);
+        } catch (e) {
+            if (session === _chat.session) _chat.savedAt = "";
+            showToast(t("aiChatSaveFailed", e.message), "error");
+        }
+        await _refreshChatList();
+    });
+}
+
+async function _refreshChatList() {
+    const sel = document.getElementById("wfm-ai-chat-list");
+    if (!sel) return;
+    let chats = [];
+    try { chats = await listChats(); } catch { /* 古いサーバーのまま（再起動前）など。新しい会話だけ出す */ }
+    sel.innerHTML = "";
+    sel.add(new Option(t("aiChatNew"), ""));
+    for (const c of chats) {
+        const when = new Date(c.updated_at).toLocaleString(getLang(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+        sel.add(new Option(`${c.title || t("aiChatUntitled")} — ${when}`, c.id));
+    }
+    _syncChatList();
+}
+
+function _syncChatList() {
+    const sel = document.getElementById("wfm-ai-chat-list");
+    if (sel) sel.value = _chat.session.id;
+    const del = document.getElementById("wfm-ai-chat-delete-btn");
+    if (del) del.disabled = !_chat.session.id;
+}
+
+// 表示中の会話を離れてよいか。返答待ちは中止する。止められない処理（画像生成・チェック）の間は待ってもらう
+function _leaveChat() {
+    if (_chat.busy > 0 && !_chat.abort) {
+        showToast(t("aiChatBusy"), "error");
+        return false;
+    }
+    _chat.abort?.abort("clear");
+    _chat.cancelConfirm?.();
+    return true;
+}
+
+function _showChat({ session, history, log, lastRequest }) {
+    _chat.session = session;
+    _chat.openedWorkflow = null;
+    _chat.lastRequest = lastRequest;
+    _chat.history.splice(0, Infinity, ...history);
+    _chat.log.length = 0;
+    _chat.messagesEl.innerHTML = "";
+    _setChatStatus("");
+    for (const e of log) {
+        if (e.type === "tool") _appendToolRow(e);
+        else if (e.type === "check") _appendCheckCard(e.result, e);
+        else appendChatBubble(_chat.messagesEl, e.role, e.content, { imageUrls: e.imageUrls, image: e.image });
+    }
+    _chat.savedAt = _chatLengths();
+    _rememberChat(session.id);
+    _syncChatList();
+}
+
+let _openRequest = 0; // 読み込み中に別の会話を選んだら、後から選んだほうだけを開く
+
+function _startNewChat() {
+    _openRequest++;
+    if (_leaveChat()) _showChat({ session: newSession(), history: [], log: [], lastRequest: "" });
+    else _syncChatList();
+}
+
+// onlyIfEmpty: 起動時の復元。読み込み中に新しい会話を始めていたら、そちらを優先する
+async function _openChat(id, { onlyIfEmpty = false } = {}) {
+    const request = ++_openRequest;
+    try {
+        await _chat.saving;
+        const chat = await loadChat(id);
+        if (request !== _openRequest) return;
+        if (onlyIfEmpty ? !_chat.log.length && !_chat.busy : _leaveChat()) _showChat(chat);
+    } catch (e) {
+        if (e.status === 404) {
+            if (onlyIfEmpty) _rememberChat("");
+            await _refreshChatList();
+        }
+        if (!onlyIfEmpty) showToast(t("aiChatLoadFailed", e.message), "error");
+    }
+    _syncChatList();
+}
+
+async function _deleteCurrentChat() {
+    const { session } = _chat;
+    if (!session.id || !confirm(t("aiChatDeleteConfirm")) || !_leaveChat()) return;
+    _showChat({ session: newSession(), history: [], log: [], lastRequest: "" });
+    _chat.saving = _chat.saving.then(async () => {
+        try {
+            await deleteChat(session.id);
+        } catch (e) {
+            showToast(t("aiChatDeleteFailed", e.message), "error");
+        }
+        await _refreshChatList();
+    });
+}
+
+function _initChatSessions() {
+    document.getElementById("wfm-ai-chat-list")?.addEventListener("change", (e) => {
+        if (e.target.value) _openChat(e.target.value);
+        else _startNewChat();
+    });
+    document.getElementById("wfm-ai-chat-new-btn")?.addEventListener("click", () => {
+        _startNewChat();
+        document.getElementById("wfm-ai-chat-input")?.focus();
+    });
+    document.getElementById("wfm-ai-chat-delete-btn")?.addEventListener("click", _deleteCurrentChat);
+    _refreshChatList();
+    const last = localStorage.getItem(CURRENT_CHAT_KEY);
+    if (last) _openChat(last, { onlyIfEmpty: true });
+    // タブを開くまでは高さが無くスクロールできないので、最初に開いたときに最新の発言まで送る
+    document.querySelector('.wfm-tab[data-tab="ai"]')?.addEventListener("click", () => {
+        _chat.messagesEl.scrollTop = _chat.messagesEl.scrollHeight;
+    }, { once: true });
 }
 
 function _setChatStatus(text, kind = "working") {
@@ -1391,13 +1562,22 @@ async function _readSkillFile(skill, args) {
     }
 }
 
+// ツールの表示名（訳が無ければ内部名のまま）
+function _toolLabel(name) {
+    const key = `aiToolName_${name}`;
+    const label = t(key);
+    return label === key ? name : label;
+}
+
 // 実行した WFS ツールを折りたたみの1行で会話に出す。結果は外部由来の文字列を含むので必ず textContent で入れる
 function _appendToolRow({ name, args, ok, text, count, declined }) {
+    _chat.log.push({ type: "tool", name, args, ok, text, count, declined });
     const box = document.createElement("details");
     box.className = `wfm-ai-chat-msg wfm-ai-chat-msg-tool${ok || declined ? "" : " is-error"}`;
     const summary = document.createElement("summary");
     const note = declined ? t("aiChatToolDeclined") : !ok ? t("aiChatToolFailed") : count != null ? t("aiChatToolCount", count) : t("aiChatToolDone");
-    summary.textContent = `🔧 ${name} — ${note}`;
+    summary.textContent = `🔧 ${_toolLabel(name)} — ${note}`;
+    summary.title = name;
     box.appendChild(summary);
     for (const [label, value] of [[t("aiChatToolArgs"), JSON.stringify(args ?? {}, null, 1)], [t("aiChatToolResult"), text]]) {
         const head = document.createElement("div");
@@ -1506,7 +1686,7 @@ async function _generateAndShow(ctx) {
         _chat.generating = false;
         _setChatStatus("");
     }
-    if (ctx.signal?.reason === "clear") ctx.signal.throwIfAborted(); // 消去済みの会話には出さない
+    if (ctx.signal?.reason === "clear") ctx.signal.throwIfAborted(); // 切り替えた後の会話には出さない
     appendChatBubble(_chat.messagesEl, "assistant", "", { imageUrls: result.imageUrls });
     return result;
 }
@@ -1521,10 +1701,12 @@ async function _generateWithCheck(ctx) {
     return imageUrls;
 }
 
-function _appendCheckCard(card) {
+// 保存した会話から描き直すときは actions が無いので、「直して再生成」ボタンは出ない
+function _appendCheckCard(result, { model, round = 0, actions = [] }) {
+    _chat.log.push({ type: "check", result, model, round });
     const wrap = document.createElement("div");
     wrap.className = "wfm-ai-chat-msg wfm-ai-chat-msg-assistant wfm-ai-chat-msg-check";
-    wrap.appendChild(card);
+    wrap.appendChild(renderCheckCard(result, { model, round, actions }));
     _chat.messagesEl.appendChild(wrap);
     _chat.messagesEl.scrollTop = _chat.messagesEl.scrollHeight;
 }
@@ -1555,7 +1737,7 @@ async function _runImageCheck(ctx) {
                 await _withChatBusy(() => _refineAndRegenerate(next, result, round + 1));
             },
         }] : [];
-        _appendCheckCard(renderCheckCard(result, { model: cfg.model, round, actions }));
+        _appendCheckCard(result, { model: cfg.model, round, actions });
         if (failed.length && autoLeft) {
             await _refineAndRegenerate(next, result, round + 1);
         } else if (failed.length && cfg.autoRounds > 0 && round >= cfg.autoRounds) {
@@ -1632,7 +1814,7 @@ async function _runSvgCheck(svgCode, replyText, round = 0) {
                 await _withChatBusy(() => _refineSvg(result, round + 1));
             },
         }] : [];
-        _appendCheckCard(renderCheckCard(result, { model: cfg.model, round, actions }));
+        _appendCheckCard(result, { model: cfg.model, round, actions });
         if (failed.length && autoLeft) await _refineSvg(result, round + 1);
         else if (failed.length && cfg.autoRounds > 0 && round >= cfg.autoRounds) {
             appendChatBubble(_chat.messagesEl, "notice", t("aiChatCheckAutoLimit", cfg.autoRounds));
@@ -1932,9 +2114,49 @@ function initSkillManager() {
     cancelBtn?.addEventListener("click", () => skillCloseEditor());
 }
 
+async function _copyText(text) {
+    try {
+        if (navigator.clipboard) {
+            await navigator.clipboard.writeText(text);
+        } else { // http で別の PC から開いているときは clipboard API が無い
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.cssText = "position:fixed;opacity:0;";
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand("copy");
+            ta.remove();
+            if (!ok) throw new Error("copy command failed");
+        }
+        showToast(t("aiToastCopied"), "success");
+    } catch (e) {
+        showToast(t("errorWithMsg", e.message), "error");
+    }
+}
+
+// 会話内の画像を画面いっぱいに表示する（Gallery のライトボックスと同じ見た目。クリックか Esc で閉じる）
+function _openImage(src) {
+    const overlay = document.createElement("div");
+    overlay.className = "wfm-gallery-lightbox";
+    const img = document.createElement("img");
+    img.className = "wfm-gallery-lightbox-img";
+    img.src = src;
+    overlay.appendChild(img);
+    const close = () => {
+        overlay.remove();
+        document.removeEventListener("keydown", onKey);
+    };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    overlay.addEventListener("click", close);
+    document.addEventListener("keydown", onKey);
+    document.body.appendChild(overlay);
+}
+
+// opts.imageUrls: 生成した画像の URL / opts.image: 添付画像 {base64, mimeType}
 function appendChatBubble(messagesEl, role, content, opts = {}) {
     const div = document.createElement("div");
     div.className = `wfm-ai-chat-msg wfm-ai-chat-msg-${role}`;
+    if (messagesEl === _chat.messagesEl) _chat.log.push({ type: "msg", role, content: content || "", imageUrls: opts.imageUrls, image: opts.image });
     if (content) {
         // アシスタント応答は Markdown として表示（全体をエスケープしてから整形するので安全）。
         // 抽出処理（SVG / prompt / skill ブロック）は元のテキスト content に対して行う。
@@ -1945,26 +2167,27 @@ function appendChatBubble(messagesEl, role, content, opts = {}) {
             div.textContent = content;
         }
     }
-    if (opts.imageUrl) {
+    const addImage = (src, className) => {
         const img = document.createElement("img");
-        img.src = opts.imageUrl;
-        img.className = "wfm-ai-chat-img";
-        div.appendChild(img);
-    }
-    if (opts.imageUrls?.length) {
-        opts.imageUrls.forEach((url) => {
-            const img = document.createElement("img");
-            img.src = url;
-            img.className = "wfm-ai-chat-img";
-            div.appendChild(img);
+        img.className = className;
+        img.title = t("aiChatImageZoom");
+        img.addEventListener("click", () => _openImage(src));
+        // 読み込めた時点で高さが増えるので、下端を見ていたなら追従する
+        img.addEventListener("load", () => {
+            const below = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight;
+            if (below <= img.offsetHeight + 40) messagesEl.scrollTop = messagesEl.scrollHeight;
         });
-    }
-    if (opts.attachThumb) {
-        const img = document.createElement("img");
-        img.src = opts.attachThumb;
-        img.className = "wfm-ai-chat-attach-thumb";
+        img.addEventListener("error", () => {
+            const gone = document.createElement("div");
+            gone.className = "wfm-ai-chat-img-gone";
+            gone.textContent = t("aiChatImageGone");
+            img.replaceWith(gone);
+        });
+        img.src = src;
         div.appendChild(img);
-    }
+    };
+    opts.imageUrls?.forEach((url) => addImage(url, "wfm-ai-chat-img"));
+    if (opts.image) addImage(`data:${opts.image.mimeType};base64,${opts.image.base64}`, "wfm-ai-chat-attach-thumb");
     if (role === "assistant" && content) {
         const svgCode = _extractSvgCode(content);
         if (svgCode) _appendSvgPreview(div, svgCode);
@@ -1974,6 +2197,13 @@ function appendChatBubble(messagesEl, role, content, opts = {}) {
         if (promptBlock?.positive) _appendPromptActions(div, promptBlock, messagesEl);
         const labBlock = _extractLabPlanBlock(content);
         if (labBlock?.data && _validateStoryboard(labBlock.data).length === 0) _appendLabPlanActions(div, labBlock.data);
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "wfm-ai-chat-copy-btn";
+        copyBtn.textContent = t("aiCopyBtn");
+        copyBtn.title = t("aiChatCopyReplyTip");
+        copyBtn.addEventListener("click", () => _copyText(content));
+        div.appendChild(copyBtn);
     }
     messagesEl.appendChild(div);
     messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -1984,7 +2214,6 @@ function initChatTab() {
     const messagesEl = document.getElementById("wfm-ai-chat-messages");
     const inputEl    = document.getElementById("wfm-ai-chat-input");
     const sendBtn    = document.getElementById("wfm-ai-chat-send-btn");
-    const clearBtn   = document.getElementById("wfm-ai-chat-clear-btn");
     const statusEl   = document.getElementById("wfm-ai-chat-status");
     const imgGenToggle = document.getElementById("wfm-ai-chat-imggen-toggle");
 
@@ -2026,6 +2255,7 @@ function initChatTab() {
         checkToggle.checked = !!loadAiSettings().chatCheckEnabled;
         checkToggle.addEventListener("change", () => saveAiSettings({ chatCheckEnabled: checkToggle.checked }));
     }
+    _initChatSessions();
 
     async function sendMessage() {
         const text = inputEl.value.trim();
@@ -2040,7 +2270,7 @@ function initChatTab() {
             return;
         }
         if (!model) {
-            showToast(t("aiToastNoModel"), "error");
+            _askForModel();
             return;
         }
 
@@ -2048,10 +2278,12 @@ function initChatTab() {
         inputEl.style.height = "";
         compactOldResults(chatHistory);
         const userEntry = { role: "user", content: text };
-        if (_toolsImage) userEntry.images = [{ base64: _toolsImage.base64, mimeType: _toolsImage.mimeType }];
+        // 同じ添付を続けて送っても保存は1枚で済むよう、同じ物を使い回す
+        const image = _toolsImage && (_toolsImage.shared ||= { base64: _toolsImage.base64, mimeType: _toolsImage.mimeType });
+        if (image) userEntry.images = [image];
         chatHistory.push(userEntry);
         _chat.lastRequest = text;
-        appendChatBubble(messagesEl, "user", text, _toolsImage ? { attachThumb: `data:${_toolsImage.mimeType};base64,${_toolsImage.base64}` } : {});
+        appendChatBubble(messagesEl, "user", text, { image });
 
         _chat.busy++;
         sendBtn.disabled = true;
@@ -2061,6 +2293,7 @@ function initChatTab() {
         // 失敗時にこの送信で追加した履歴・吹き出しをまとめて取り消すための位置
         const historyMark = chatHistory.length - 1;
         const domMark = messagesEl.children.length - 1;
+        const logMark = _chat.log.length - 1;
         const abort = new AbortController();
         _chat.abort = abort;
         if (stopBtn) stopBtn.style.display = "";
@@ -2115,7 +2348,7 @@ function initChatTab() {
                 handlers,
                 terminal: agentMode ? [] : ["generate_image"],
                 signal: abort.signal,
-                onStart: (name) => _setChatStatus(t("aiChatToolRunning", name)),
+                onStart: (name) => _setChatStatus(t("aiChatToolRunning", _toolLabel(name))),
                 onTool: (info) => {
                     if (info.name === "read_skill_file") return; // 読み込みの通知は _readSkillFile が出す
                     ranStudioTool = true;
@@ -2175,11 +2408,12 @@ function initChatTab() {
             statusEl.className = "wfm-ai-trans-status";
         } catch (err) {
             const stopped = abort.signal.aborted;
-            if (stopped && abort.signal.reason === "clear") return; // Clear で会話ごと消えている
+            if (stopped && abort.signal.reason === "clear") return; // 別の会話に切り替わっている
             chatHistory.length = Math.min(chatHistory.length, Math.max(0, historyMark));
             // WFS ツールを実行済みなら、何をしたか分かるように吹き出しは残す（LLM に送る履歴だけ戻す）
             if (!ranStudioTool) {
                 while (messagesEl.children.length > Math.max(0, domMark)) messagesEl.removeChild(messagesEl.lastChild);
+                _chat.log.length = Math.min(_chat.log.length, Math.max(0, logMark));
             }
             inputEl.value ||= text;
             if (stopped) {
@@ -2194,27 +2428,18 @@ function initChatTab() {
             endStoppable();
             _chat.busy = Math.max(0, _chat.busy - 1);
             sendBtn.disabled = _chat.busy > 0;
+            _persistChat();
         }
     }
 
     sendBtn.addEventListener("click", sendMessage);
 
     inputEl.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" && !e.shiftKey) {
+        // 日本語・中国語入力の変換を確定する Enter では送らない（229 は変換中を示す。Safari は isComposing が先に外れる）
+        if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
             e.preventDefault();
             sendMessage();
         }
-    });
-
-    clearBtn.addEventListener("click", () => {
-        _chat.abort?.abort("clear");
-        _chat.cancelConfirm?.();
-        _chat.openedWorkflow = null;
-        chatHistory.length = 0;
-        _chat.lastRequest = "";
-        messagesEl.innerHTML = "";
-        statusEl.textContent = "";
-        statusEl.className = "wfm-ai-trans-status";
     });
 }
 
@@ -2409,7 +2634,7 @@ function initVlmTab() {
         const url = backendUrl || getAiBackendDefaultUrl(backend);
 
         if (!isValidBackendUrl(url)) { showToast(t("aiToastInvalidUrl"), "error"); return; }
-        if (!model) { showToast(t("aiToastNoModel"), "error"); return; }
+        if (!model) { _askForModel(); return; }
 
         if (task === "wildcard") {
             const name  = wcNameEl?.value.trim() || "";

@@ -376,6 +376,8 @@ function applyI18nToHtml() {
             if (opt.value === "describe") opt.textContent = t("aiVlmDescribe");
             if (opt.value === "prompt") opt.textContent = t("aiVlmPromptCreate");
             if (opt.value === "ocr") opt.textContent = t("aiVlmOcr");
+            if (opt.value === "tags") opt.textContent = t("aiVlmTagsCreate");
+            if (opt.value === "wildcard") opt.textContent = t("aiVlmWildcardCreate");
         });
     }
     const aiVlmRunBtn = document.getElementById("wfm-ai-vlm-run");
@@ -424,8 +426,20 @@ function applyI18nToHtml() {
     if (aiFreeSrcLabel) aiFreeSrcLabel.textContent = t("aiSettingsInputLang");
     const aiFreeDstLabel = document.getElementById("wfm-ai-free-dst-label");
     if (aiFreeDstLabel) aiFreeDstLabel.textContent = t("aiSettingsOutputLang");
-    const aiSaveBtn = document.getElementById("wfm-ai-settings-save-btn");
-    if (aiSaveBtn) aiSaveBtn.textContent = t("aiSettingsSaveBtn");
+    for (const [id, key] of [
+        ["wfm-ai-settings-autosave-note", "aiSettingsAutoSaved"], ["wfm-ai-unload-btn", "aiUnloadModel"],
+        ["wfm-ai-chat-send-btn", "aiChatSendBtn"], ["wfm-ai-chat-new-btn", "aiChatNewBtn"],
+    ]) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = t(key);
+    }
+    for (const [id, attr, key] of [
+        ["wfm-ai-chat-input", "placeholder", "aiChatInputPlaceholder"], ["wfm-ai-chat-list", "title", "aiChatListTip"],
+        ["wfm-ai-chat-new-btn", "title", "aiChatNewTip"], ["wfm-ai-chat-delete-btn", "title", "aiChatDeleteTip"],
+    ]) {
+        const el = document.getElementById(id);
+        if (el) el[attr] = t(key);
+    }
     const aiChatImgGenLabel = document.getElementById("wfm-ai-chat-imggen-label-text");
     if (aiChatImgGenLabel) aiChatImgGenLabel.textContent = t("aiChatImgGenToggle");
     const aiChatCheckLabelText = document.getElementById("wfm-ai-chat-check-label-text");
