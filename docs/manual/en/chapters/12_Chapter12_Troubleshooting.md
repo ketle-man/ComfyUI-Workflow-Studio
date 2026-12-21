@@ -207,6 +207,15 @@ The cause is a missing Comfy API key in `.env`. Write `COMFY_API_KEY=your key` (
 | A card shows an error and no image | The workflow's Checkpoint is not on your computer | Change it to your own model in GenerateUI, save it, and choose that workflow (Chapter 11, section 11-8, Preparation 2) |
 | A game still behaves the old way after an update | The browser remembers old files | Reload the page with **Ctrl+F5** |
 
+### Studio tools in the chat do not work well (v0.11.0+)
+| Symptom | Cause | What to do |
+| --- | --- | --- |
+| It says the model "does not support tools" | The chosen model does not support tool calling | Choose one that does (Chapter 10, 10-10), or turn off **Studio tools** and **Allow image generation** |
+| "Studio tools are unavailable" is shown | ComfyUI was not restarted after updating Workflow Studio | Restart ComfyUI |
+| "The model's tool call was cut off" is shown | Max tokens in the AI TOOL settings is too small | Raise it, or set it to 0 (unlimited) |
+| It answers without using a tool, or asks back | The model is small, or the request is vague | Ask clearly, for example "search my workflows". Try another model |
+| It cannot find images by what they show | The Gallery has no semantic search index | Build the index in the Gallery tab (Chapter 8) |
+
 ### An AI agent cannot connect to the MCP server
 | Symptom | Cause | Fix |
 | --- | --- | --- |

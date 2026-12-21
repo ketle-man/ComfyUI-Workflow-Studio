@@ -10,6 +10,7 @@ If you prepare local AI, you can do things like the following.
 - Pick a **skill** to switch what it is good at: writing prompts, storyboards, troubleshooting and more (v0.9.5+)
 - Have it check whether a generated image matches your request and fix only what is missing (v0.9.5+)
 - Read the text shown in an image (OCR, v0.9.5+)
+- Ask in the chat to find your workflows and images, or to open a workflow and generate with it (Studio tools, v0.11.0+)
 
 Because it runs inside your own computer rather than as a service on the internet,
 a big feature is that **what you type and the images you use are not sent outside**.
@@ -124,6 +125,7 @@ It remembers the flow of the conversation, so follow-up requests such as "make i
 > If you use a model that supports "Tool Calling",
 > just asking in chat "draw a cat" generates an image with the workflow loaded in GenerateUI, and it is shown inside the chat.
 > This feature can be turned on or off with the **Allow image generation** check next to the input box.
+> To have the AI pick the workflow too, use **Studio tools** (10-10).
 
 > **Tip**
 > Choose a **skill** in the dropdown above the chat to switch what the AI is good at (10-5).
@@ -412,7 +414,7 @@ Under `metadata:` in the top part you can also write these settings (all optiona
 | Setting | Meaning |
 | --- | --- |
 | `output` | `prompt` or `svg`. Checks the shape of the reply automatically and adds the buttons |
-| `tools` | `[]` stops the AI from starting image generation on its own |
+| `tools` | `[]` stops the AI from using image generation or Studio tools (10-10) on its own. `[generate_image]` allows only image generation, `[studio]` only Studio tools (both only while the check on the screen is on) |
 | `temperature` | How varied the answers are (0.3 stable, 0.9 free) |
 | `think` | Turns Thinking mode on or off just for this skill |
 | `context` | Information passed to the AI: `workflow` (workflow summary), `current-prompt` (the current prompt), `workflow-detail` / `logs` (the same checks as Workflow Doctor) |
@@ -430,6 +432,60 @@ Text files in the folder (reference material and so on) are imported too, and th
 > - Only text files are imported. Programs such as scripts are not imported and never run.
 > - A skill's instructions are passed to the AI as they are. Read a skill made by someone else before using it.
 
+---
+
+## 10-10 Studio tools - using Workflow Studio from the chat (v0.11.0+)
+
+Turn on **Studio tools** and the AI can look things up inside Workflow Studio, and open a workflow and generate with it.
+Instead of searching the lists for "which workflow was that?", you can ask in the chat.
+
+### Preparation
+- Choose a model that supports **Tool Calling** (the author confirmed Ollama's `gemma4:e4b`).
+- Tick **Studio tools** below the chat input (off at first).
+- To have it make images as well, also turn on **Allow image generation**.
+
+You do not need to enable the MCP server in the Settings tab (Chapter 11, 11-9).
+
+### What to ask
+| Request | What the AI does |
+| --- | --- |
+| Find an SDXL workflow | Searches the workflows and lists candidates |
+| Do I have any anime LoRAs? | Searches the model files |
+| Open `portrait.json` and generate a cat on the beach at sunset, portrait | After a confirmation, loads it into GenerateUI, makes the image and shows it in the chat |
+| What was the prompt of the image I just made? | Reads the prompt from the newest image in the Gallery |
+| Find images with a dog | Uses the Gallery's semantic search (the index must be built first; Chapter 8) |
+
+It can also search prompt presets, styles and wildcards, and check the generation queue, the history and the free VRAM.
+
+Each time the AI uses a tool, a line such as "🔧 list_workflows - 20 item(s)" appears in the conversation.
+Click it to see what the AI asked for and what it got back.
+
+### When it asks you first
+In these cases buttons appear in the conversation, and nothing happens until you choose.
+
+| Question | Buttons | If you decline |
+| --- | --- | --- |
+| Replacing the workflow that is open now with another one | **Open** / **Don't** | Nothing changes, and it does not generate with some other workflow instead |
+| Running a workflow that contains ComfyUI's paid API nodes (such as Nano Banana in Chapter 5, 5-8), or one that could not be checked | **Run** / **Don't** | Nothing is generated |
+
+> **Caution**
+> - If you press **Open**, unsaved changes to the workflow that is open now are lost.
+> - Only ComfyUI's API nodes can be recognized as paid. Custom nodes that call an outside service by themselves cannot be detected.
+
+### Good to know
+- **What it cannot do**: it cannot edit, rename or delete workflows or files.
+- **Stopping**: **Stop** ends the reply and the tools. An image that is already being generated is finished.
+- **Dedicated workflow**: even if you set one under **Chat Image Generation** in the settings, a workflow opened from the chat is used first.
+- **Portrait and landscape**: this also works for workflows without a Resolution Selector node; the image keeps about the same number of pixels.
+- With **Check images (10-6)**, the check runs after the AI's reply.
+
+> **Tip**
+> Small models sometimes misread a result, for example looking up one image and answering "there is 1 image".
+> Give a number, as in "show my 10 latest images", or open the 🔧 line and check the result.
+
+> **Tip**
+> File names and prompts that were found are sent to the AI software chosen in the settings. With AI on your own computer, they do not leave it.
+
 > **Summary of this chapter**
 > - If you prepare local AI (Ollama and so on), you can translate, chat and read images. What you type is not sent outside
 > - In the AI TOOL tab's settings, choose the backend, address and model, and test the connection
@@ -440,3 +496,4 @@ Text files in the folder (reference material and so on) are imported too, and th
 > - With **Check images** on, a decision model checks the generated image and you can redraw fixing only what is missing
 > - Workflow Doctor helps with workflow problems based on facts it has actually checked
 > - **OCR (extract text)** in TOOLS reads the text in an image and sends it to translation or the chat
+> - With **Studio tools** on, you can ask the chat to find workflows and images, open a workflow and generate. It asks before replacing a workflow or running paid nodes

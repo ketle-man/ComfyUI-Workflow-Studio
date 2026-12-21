@@ -516,6 +516,9 @@ Workflow Studio has an MCP server built in. Once you enable it, you can ask AI a
 "find a workflow for portraits", "generate one image with this prompt" or "find the night-view images from last week".
 It runs inside ComfyUI, so there is nothing else (such as Node.js) to install.
 
+> **Tip**
+> To ask for the same kind of things from Workflow Studio's own chat, use **Studio tools** (Chapter 10, 10-10). It works without enabling the MCP server.
+
 ### What it can do
 | Kind | Contents | Available when |
 | --- | --- | --- |

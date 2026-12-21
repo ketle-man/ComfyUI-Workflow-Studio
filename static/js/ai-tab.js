@@ -1392,11 +1392,11 @@ async function _readSkillFile(skill, args) {
 }
 
 // 実行した WFS ツールを折りたたみの1行で会話に出す。結果は外部由来の文字列を含むので必ず textContent で入れる
-function _appendToolRow({ name, args, ok, text, count }) {
+function _appendToolRow({ name, args, ok, text, count, declined }) {
     const box = document.createElement("details");
-    box.className = `wfm-ai-chat-msg wfm-ai-chat-msg-tool${ok ? "" : " is-error"}`;
+    box.className = `wfm-ai-chat-msg wfm-ai-chat-msg-tool${ok || declined ? "" : " is-error"}`;
     const summary = document.createElement("summary");
-    const note = !ok ? t("aiChatToolFailed") : count != null ? t("aiChatToolCount", count) : t("aiChatToolDone");
+    const note = declined ? t("aiChatToolDeclined") : !ok ? t("aiChatToolFailed") : count != null ? t("aiChatToolCount", count) : t("aiChatToolDone");
     summary.textContent = `🔧 ${name} — ${note}`;
     box.appendChild(summary);
     for (const [label, value] of [[t("aiChatToolArgs"), JSON.stringify(args ?? {}, null, 1)], [t("aiChatToolResult"), text]]) {
@@ -1435,6 +1435,7 @@ async function _askWithTools(call, tools) {
 async function _openWorkflowTool(args, signal, state) {
     const filename = String(args.filename || "").trim();
     state.openBlocked = true;
+    state.declined = false;
     const current = comfyUI.currentWorkflow ? _currentWorkflowName() : "";
     if (current && current === filename) {
         state.openBlocked = false;
@@ -1453,7 +1454,8 @@ async function _openWorkflowTool(args, signal, state) {
     if (comfyUI.currentWorkflow) {
         const accepted = await _confirmInChat(t("aiChatConfirmOpen", filename, current || "?"), t("aiChatConfirmOpenBtn"), signal);
         signal.throwIfAborted();
-        if (!accepted) return { ok: false, text: `The user declined to open "${filename}". Nothing was changed. Do not try again; ask what they want instead.` };
+        state.declined = !accepted;
+        if (!accepted) return { ok: false, declined: true, text: `The user declined to open "${filename}". Nothing was changed. Do not try again; ask what they want instead.` };
     }
     if (!await loadWorkflowIntoEditor(workflow, filename)) return { ok: false, text: `"${filename}" could not be opened.` };
     state.openBlocked = false;
@@ -1476,7 +1478,7 @@ async function _generatedFilePaths(images) {
 // generate_image ツール（WFSツールがオンのとき）: 生成して結果を LLM に返す。
 // 画像チェックは会話履歴に書き込むので、往復が終わってから行う（state.pendingCheck）
 async function _generateImageTool(args, signal, state) {
-    if (state.openBlocked) return { ok: false, text: "Not generated: the requested workflow was not opened. Tell the user and ask how to go on." };
+    if (state.openBlocked) return { ok: false, declined: state.declined, text: "Not generated: the requested workflow was not opened. Tell the user and ask how to go on." };
     if (!args.prompt) return { ok: false, text: "Not generated: prompt is required." };
     if (comfyUI.generating) return { ok: false, text: "Not generated: another generation is still running in GenerateUI." };
     const ctx = { prompt: args.prompt, negative: args.negative_prompt, params: args, confirmPaid: true, fitAspect: true };
@@ -1488,7 +1490,7 @@ async function _generateImageTool(args, signal, state) {
         if (aspectIgnored) result.note = "aspect_ratio could not be applied; the workflow's own size was used.";
         return { ok: true, text: JSON.stringify(result), count: images.length };
     } catch (e) {
-        if (_isDeclined(e)) return { ok: false, text: "The user declined to run this workflow because it may cost money. Nothing was generated. Do not try again." };
+        if (_isDeclined(e)) return { ok: false, declined: true, text: "The user declined to run this workflow because it may cost money. Nothing was generated. Do not try again." };
         throw e;
     }
 }
@@ -2086,7 +2088,7 @@ function initChatTab() {
             }
             // WFSツールがオンなら generate_image の結果も LLM に返す。オフなら従来どおり、生成して終わり
             const agentMode = call.studioTools.length > 0;
-            const state = { openBlocked: false, generated: false, pendingCheck: null };
+            const state = { openBlocked: false, declined: false, generated: false, pendingCheck: null };
             for (const { name } of call.studioTools) {
                 handlers[name] = { studio: true, run: (args, signal) => callStudioTool(name, args, signal) };
             }

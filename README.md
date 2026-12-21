@@ -530,6 +530,11 @@ An experimental batch generator: runs the workflow currently loaded in GenerateU
 - **Chat pane** (v0.3.40) — multi-turn conversation with the LLM; full conversation history sent each turn for context; Enter to send, Shift+Enter for a newline; Clear button resets history; Ollama uses `/api/chat`, LM Studio, Lemonade, and Unsloth use `/v1/chat/completions`
 - **Chat pane — image generation via Tool Calling** (v0.3.73) — if the selected model supports tool calling and the user asks for an image, a `generate_image` tool is invoked and the request runs through the same generation pipeline as the GenerateUI Generate button, with the result shown inline in the chat; an "Allow image generation" checkbox in the input row toggles this on/off (default on); the workflow used is the one currently loaded in GenerateUI, or a dedicated saved workflow configured in the Settings pane; models verified to work well for tool calling and vision: **Gemma 4:e4b**, **Qwen 3.5:9b**, **Ministral 3:3b** (Ollama)
 - **Chat pane — generate_image extra parameters** (v0.4.4) — besides `prompt`/`negative_prompt`, the tool call also accepts optional `steps`, `cfg`, `sampler_name`, `scheduler`, `denoise`, `seed`, `width`, `height`, `batch_size` (number of images produced in that one call), and `aspect_ratio` (a ratio preset like `3:2`, resolved against the node's actual COMBO options via `/object_info` and applied only if the workflow has a **Resolution Selector** node feeding width/height — ignored otherwise); anything the model doesn't supply keeps the loaded workflow's own current setting; `batch_size` > 1 shows every generated image inline in the same chat bubble
+- **Chat pane — Studio tools** (v0.11.0) — with **Studio tools** on (off by default), the model can use Workflow Studio itself: 13 read-only tools (search workflows, model files, prompts, styles, wildcards and the Gallery incl. semantic search; image metadata; queue, history, system stats), plus `open_workflow`, and `generate_image` whose result goes back to the model. "Find an SDXL workflow", "open it and generate a cat at sunset, portrait", "what was the prompt of the image I just made?"
+  - Every call is shown as a collapsible 🔧 row with its arguments and result; **Stop** cancels the reply and the tools (a running generation is finished)
+  - It asks in the chat before replacing the open workflow and before running a workflow that contains ComfyUI's paid API nodes, or that could not be checked. Custom nodes that call an outside service themselves are not detected. There are no edit / rename / delete tools
+  - It uses the same tool definitions as the [MCP server](#mcp-server-ai-agents) but works with the MCP server off. File names and prompts that are found are sent to the AI backend you configured
+  - Needs a tool-capable model. Tested with `gemma4:e4b` on Ollama, natively and through its OpenAI-compatible API; LM Studio, Lemonade and Unsloth themselves are untested. Skills can limit the tools with `tools` (`[studio]` or tool names)
 - **TOOLS pane (VLM)** — drop an image into the 110px drop zone, select a task (Describe Image / Create Prompt / Create Tags), and click Run to analyze with a vision model; result shown in the output area with a Copy button
 - **TOOLS pane — shared Chat attachment** (v0.3.74) — an image dropped in the TOOLS drop zone is also usable as the Chat pane's attachment: it's sent to the LLM as vision input, and used as the base image when `generate_image` runs image-to-image; a ✕ button clears it (from either the TOOLS preview or the Chat attachment indicator); it stays attached across turns until explicitly cleared
 - **TOOLS pane (Wildcards)** (v0.3.40) — select "Create wildcards" from the task dropdown; enter a category name and count; click Run to generate plain-text wildcard entries one per line (no markdown, no numbering); result can be copied directly into wildcard `.txt` files
@@ -650,10 +655,10 @@ Sample for the Game tab: `ws_game_sdxl_t2i` (v0.10.0, SDXL text-to-image, 1216x8
 
 ## Manual
 
-A beginner-oriented manual (covers v0.10.7, text-only edition without screenshots) is available in [`docs/manual/`](docs/manual/):
+A beginner-oriented manual (covers v0.11.0, text-only edition without screenshots) is available in [`docs/manual/`](docs/manual/):
 
-- English: [`docs/manual/en/`](docs/manual/en/) — ZIP: `Workflow_Studio_Manual_v0.10.7_en.zip`
-- 日本語: [`docs/manual/`](docs/manual/) — ZIP: `Workflow_Studio_Manual_v0.10.7.zip`
+- English: [`docs/manual/en/`](docs/manual/en/) — ZIP: `Workflow_Studio_Manual_v0.11.0_en.zip`
+- 日本語: [`docs/manual/`](docs/manual/) — ZIP: `Workflow_Studio_Manual_v0.11.0.zip`
 
 An EPUB edition with screenshots (Japanese and English, v0.10.7) is available on [Google Drive](https://drive.google.com/drive/folders/14mOHcnLYrFgNrOo6fy7ELyFjjWrAoU-_?usp=sharing).
 
