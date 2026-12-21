@@ -426,6 +426,50 @@ function _syncRawJson() {
     }
 }
 
+// ── Model / Settings 欄の自動反映 ───────────────────────
+// 欄を変えた時点で、その欄だけをワークフローへ書き込む（触っていない欄は書かない）。
+// バッチ実行中は途中の画像に混ざらないよう溜めておき、終わってから書き込む。
+let _heldEdits = null; // バッチ中だけ Map（書き込む関数 → 変更時に開いていたワークフロー）
+
+function _autoApply(write) {
+    if (_heldEdits) {
+        _heldEdits.set(write, comfyUI.currentWorkflow);
+        return;
+    }
+    write();
+    _syncRawJson();
+}
+
+// Apply ボタン: バッチ中でもすぐ書き込む。バッチ後に入力が元へ戻されるので、そのあとにもう一度書き込む
+function _applyNow(write) {
+    write();
+    _syncRawJson();
+    _heldEdits?.set(write, comfyUI.currentWorkflow);
+}
+
+const _inputsOf = (nodeId) => (nodeId ? comfyUI.currentWorkflow?.[nodeId]?.inputs : null) || null;
+// 他のノードにつながっている入力（[nodeId, slot]）は欄に出せる値が無い
+const _literal = (v) => (v == null || Array.isArray(v) ? "" : v);
+
+// current が一覧や絞り込みに無くても必ず先頭に残す。欄に見えている値＝実際に使う値にするため
+function _optionsHtml(list, current, filter = "") {
+    const needle = filter.toLowerCase();
+    const shown = needle ? list.filter((m) => m.toLowerCase().includes(needle)) : list;
+    const option = (value, label) => `<option value="${escapeHtml(value)}" ${value === current ? "selected" : ""}>${escapeHtml(label)}</option>`;
+    const head = !current ? option("", "—")
+        : !list.includes(current) ? option(current, `⚠ ${current} (${t("modelNotFound")})`)
+            : !shown.includes(current) ? option(current, current) : "";
+    return head + shown.map((m) => option(m, m)).join("");
+}
+
+// 絞り込み欄: Enter で、絞り込んだ先頭の候補を選ぶ
+function _pickFirstMatch(select, list, filter) {
+    const match = list.find((m) => m.toLowerCase().includes(filter.toLowerCase()));
+    if (!filter || !match) return;
+    select.value = match;
+    select.dispatchEvent(new Event("change"));
+}
+
 // ── Inpaint: 画像+マスクのRGBA合成 ──────────────────────
 // mask は白=インペイント対象領域/黒=維持領域のグレースケール画像を想定（Image Editの
 // マスクレイヤーも、手動でドロップする白黒マスクファイルも同じ規約）。
@@ -803,38 +847,39 @@ export const comfyEditor = {
             },
         ];
 
+        // LoaderGGUF ノードは gguf_name キーを使う
+        const inputKeyOf = (s, nodeId) => (s.key === "diffusionModels"
+            && ["LoaderGGUF", "LoaderGGUFAdvanced"].includes(comfyUI.currentWorkflow?.[nodeId]?.class_type) ? "gguf_name" : s.inputKey);
+
         const renderSectionBody = (s) => {
-            const models = this.models[s.key] || [];
-            const currentVal = s.nodes?.[0]?.[s.inputKey] || "";
-            const isMissing = !!currentVal && !models.includes(currentVal);
             const targetOpts = s.nodes
                 .map((n) => `<option value="${n.id}">ID:${n.id} (${n.title})</option>`)
                 .join("");
             const extrasHtml = (s.extras || []).map((ex) => {
-                const curVal = s.nodes?.[0]?.[ex.inputKey] ?? ex.defaultVal;
                 return `<div style="display:flex;gap:6px;align-items:center;margin-top:4px;">
                     <label style="font-size:12px;white-space:nowrap;color:var(--wfm-text-secondary);">${ex.label}</label>
                     <input type="${ex.type}" class="wfm-input wfm-model-extra" id="wfm-model-${s.key}-${ex.inputKey}"
                         data-key="${s.key}" data-input-key="${ex.inputKey}"
-                        value="${curVal}" step="${ex.step}" min="${ex.min}" max="${ex.max}"
+                        step="${ex.step}" min="${ex.min}" max="${ex.max}"
                         style="width:80px;">
                 </div>`;
             }).join("");
 
+            const targetHtml = `<select class="wfm-select" id="wfm-model-${s.key}-target" style="flex:1;">${targetOpts}</select>`;
+            // 対象ノードが複数あるときは、先にノードを選んでからモデルを選ぶ並びにする
+            const multi = s.nodes.length > 1;
             return `
+                ${multi ? `<div style="display:flex;margin-bottom:4px;">${targetHtml}</div>` : ""}
                 <div class="wfm-search-wrap" style="margin-bottom:4px;width:100%;">
-                    <input type="text" class="wfm-input wfm-search-input wfm-model-filter" id="wfm-model-${s.key}-filter" placeholder="Filter..." data-target="wfm-model-${s.key}">
+                    <input type="text" class="wfm-input wfm-search-input wfm-model-filter" id="wfm-model-${s.key}-filter" placeholder="Filter..." data-key="${s.key}">
                     <button type="button" class="wfm-search-clear-btn" id="wfm-model-${s.key}-filter-clear" title="Clear search">✕</button>
                 </div>
-                <select class="wfm-select ${isMissing ? "wfm-select-missing" : ""}" id="wfm-model-${s.key}" style="margin-bottom:4px;">
-                    ${isMissing ? `<option value="${escapeHtml(currentVal)}" selected>⚠ ${escapeHtml(currentVal)} (${t("modelNotFound")})</option>` : ""}
-                    ${models.map((m) => `<option value="${m}" ${m === currentVal ? "selected" : ""}>${m}</option>`).join("")}
-                </select>
-                ${isMissing ? `<div class="wfm-model-missing-hint">${t("modelNotFoundHint")}</div>` : ""}
+                <select class="wfm-select" id="wfm-model-${s.key}" style="margin-bottom:4px;"></select>
+                <div class="wfm-model-missing-hint" id="wfm-model-${s.key}-missing" style="display:none;">${t("modelNotFoundHint")}</div>
                 ${extrasHtml}
-                <div style="display:flex;gap:8px;align-items:center;margin-top:4px;">
-                    <select class="wfm-select" id="wfm-model-${s.key}-target" style="flex:1;">${targetOpts}</select>
-                    <button class="wfm-btn wfm-btn-sm wfm-model-apply" data-key="${s.key}" data-input="${s.inputKey}" title="Apply (Alt+Click: Apply &amp; Generate)">Apply</button>
+                <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:4px;">
+                    ${multi ? "" : targetHtml}
+                    <button class="wfm-btn wfm-btn-sm wfm-model-apply" data-key="${s.key}" title="${escapeHtml(t("genApplyAutoTip"))}">Apply</button>
                 </div>
             `;
         };
@@ -863,52 +908,63 @@ export const comfyEditor = {
 
         el.innerHTML = mainHtml + teHtml + collapsibleHtml;
 
-        // Filter inputs
-        el.querySelectorAll(".wfm-model-filter").forEach((input) => {
-            const targetId = input.dataset.target;
-            const rebuild = () => {
-                const select = document.getElementById(targetId);
-                if (!select) return;
-                const filter = input.value.toLowerCase();
-                const key = targetId.replace("wfm-model-", "");
-                const models = this.models[key] || [];
-                select.innerHTML = models
-                    .filter((m) => m.toLowerCase().includes(filter))
-                    .map((m) => `<option value="${m}">${m}</option>`)
-                    .join("");
-            };
-            input.addEventListener("input", rebuild);
-            setupSearchClearBtn(input.id, `${input.id}-clear`, rebuild);
-        });
+        for (const s of [...mainSections, ...collapsibleSections]) {
+            const byId = (suffix = "") => document.getElementById(`wfm-model-${s.key}${suffix}`);
+            const select = byId();
+            const target = byId("-target");
+            const filter = byId("-filter");
+            const models = this.models[s.key] || [];
+            const extras = [...el.querySelectorAll(`.wfm-model-extra[data-key="${s.key}"]`)];
 
-        // Apply buttons
-        el.querySelectorAll(".wfm-model-apply").forEach((btn) => {
-            btn.addEventListener("click", (e) => {
-                const key = btn.dataset.key;
-                let inputKey = btn.dataset.input;
-                const select = document.getElementById(`wfm-model-${key}`);
-                const targetSelect = document.getElementById(`wfm-model-${key}-target`);
-                if (!select || !targetSelect) return;
-                const value = select.value;
-                const nodeId = targetSelect.value;
-                if (nodeId && comfyUI.currentWorkflow?.[nodeId]) {
-                    // LoaderGGUF ノードは gguf_name キーを使う
-                    const ct = comfyUI.currentWorkflow[nodeId].class_type;
-                    if (key === "diffusionModels" && (ct === "LoaderGGUF" || ct === "LoaderGGUFAdvanced")) {
-                        inputKey = "gguf_name";
-                    }
-                    comfyUI.currentWorkflow[nodeId].inputs[inputKey] = value;
-                    // Apply extras (e.g. strength for Hypernetwork)
-                    el.querySelectorAll(`.wfm-model-extra[data-key="${key}"]`).forEach((ex) => {
-                        const exInputKey = ex.dataset.inputKey;
-                        const exVal = parseFloat(ex.value);
-                        if (!isNaN(exVal)) comfyUI.currentWorkflow[nodeId].inputs[exInputKey] = exVal;
-                    });
-                    _syncRawJson();
-                    if (e.altKey) document.dispatchEvent(new CustomEvent("wfm:apply-and-generate"));
-                }
+            // 欄の表示を、対象ノードの今の値に合わせる
+            const show = () => {
+                const inputs = _inputsOf(target.value);
+                const current = String(_literal(inputs?.[inputKeyOf(s, target.value)]));
+                const missing = !!current && !models.includes(current);
+                select.innerHTML = _optionsHtml(models, current, filter.value);
+                select.classList.toggle("wfm-select-missing", missing);
+                byId("-missing").style.display = missing ? "" : "none";
+                extras.forEach((ex, i) => { ex.value = _literal(inputs?.[ex.dataset.inputKey]) || (inputs?.[ex.dataset.inputKey] === 0 ? 0 : s.extras[i].defaultVal); });
+            };
+            const writeModel = (nodeId, value) => {
+                const inputs = _inputsOf(nodeId);
+                if (inputs && value) inputs[inputKeyOf(s, nodeId)] = value;
+            };
+            const writeExtra = (nodeId, ex) => {
+                const inputs = _inputsOf(nodeId);
+                const value = parseFloat(ex.value);
+                if (inputs && !isNaN(value)) inputs[ex.dataset.inputKey] = value;
+            };
+
+            select.addEventListener("change", () => {
+                const nodeId = target.value;
+                const { value } = select;
+                _autoApply(() => { writeModel(nodeId, value); if (nodeId && target.value === nodeId) show(); });
             });
-        });
+            extras.forEach((ex) => ex.addEventListener("change", () => {
+                const nodeId = target.value;
+                _autoApply(() => writeExtra(nodeId, ex));
+            }));
+            target.addEventListener("change", show);
+            filter.addEventListener("input", show);
+            filter.addEventListener("keydown", (e) => {
+                if (e.key === "Enter" && !e.isComposing) _pickFirstMatch(select, models, filter.value);
+            });
+            setupSearchClearBtn(filter.id, `${filter.id}-clear`, show);
+            show();
+
+            el.querySelector(`.wfm-model-apply[data-key="${s.key}"]`).addEventListener("click", (e) => {
+                if (!_inputsOf(target.value)) return;
+                const nodeId = target.value;
+                const { value } = select;
+                _applyNow(() => {
+                    writeModel(nodeId, value);
+                    extras.forEach((ex) => writeExtra(nodeId, ex));
+                    if (target.value === nodeId) show();
+                });
+                if (e.altKey) document.dispatchEvent(new CustomEvent("wfm:apply-and-generate"));
+            });
+        }
 
         // Text Encoder セクションの非同期初期化
         _initTextEncoderSection(analysis, this.models.textEncoders || [], el).catch(() => {});
@@ -1600,7 +1656,7 @@ export const comfyEditor = {
                         <label>Sampler</label>
                         <select class="wfm-select" id="wfm-settings-sampler-name" ${samplerNameAvailable ? "" : "disabled"}>
                             ${samplerNameAvailable
-                                ? this.models.samplers.map((s) => `<option value="${s}" ${s === sampler.sampler_name ? "selected" : ""}>${s}</option>`).join("")
+                                ? _optionsHtml(this.models.samplers, _literal(sampler.sampler_name))
                                 : `<option value="">N/A</option>`}
                         </select>
                     </div>
@@ -1608,7 +1664,7 @@ export const comfyEditor = {
                         <label>Scheduler</label>
                         <select class="wfm-select" id="wfm-settings-scheduler" ${schedulerAvailable ? "" : "disabled"}>
                             ${schedulerAvailable
-                                ? this.models.schedulers.map((s) => `<option value="${s}" ${s === sampler.scheduler ? "selected" : ""}>${s}</option>`).join("")
+                                ? _optionsHtml(this.models.schedulers, _literal(sampler.scheduler))
                                 : `<option value="">N/A</option>`}
                         </select>
                     </div>
@@ -1616,7 +1672,7 @@ export const comfyEditor = {
                         <label>Denoise</label>
                         <input type="number" class="wfm-input" id="wfm-settings-denoise" value="${sampler.denoise ?? ""}" placeholder="${denoiseAvailable && sampler.denoise === undefined ? "linked" : ""}" step="0.05" min="0" max="1" ${denoiseAvailable ? "" : "disabled"}>
                     </div>
-                    <button class="wfm-btn wfm-btn-sm" id="wfm-settings-sampler-apply" title="Apply (Alt+Click: Apply &amp; Generate)">Apply</button>
+                    <button class="wfm-btn wfm-btn-sm" id="wfm-settings-sampler-apply" title="${escapeHtml(t("genApplyAutoTip"))}">Apply</button>
                     ` : "<p class='wfm-placeholder'>No KSampler node found</p>"}
                 </div>
                 <div style="flex:1;min-width:0;padding:0 14px;border-right:1px solid var(--wfm-border);">
@@ -1641,7 +1697,7 @@ export const comfyEditor = {
                         <input type="number" class="wfm-input" id="wfm-settings-latent-length" value="${latent.length ?? ""}" placeholder="${latent.length === undefined ? "linked" : ""}" step="1" min="1">
                     </div>
                     ` : ""}
-                    <button class="wfm-btn wfm-btn-sm" id="wfm-settings-latent-apply">Apply</button>
+                    <button class="wfm-btn wfm-btn-sm" id="wfm-settings-latent-apply" title="${escapeHtml(t("genApplyAutoTip"))}">Apply</button>
                     ${latent.width === undefined || latent.height === undefined ? `<p class="wfm-placeholder" style="margin-top:6px;">Width/Height is linked to another node (e.g. auto-follows the input image) — leave blank to keep it linked.</p>` : ""}
                     <div style="margin-top:10px;border-top:1px solid var(--wfm-border);padding-top:10px;">
                         <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;">
@@ -1673,49 +1729,72 @@ export const comfyEditor = {
 
         _renderSwitchColumn(document.getElementById("wfm-settings-switches-col"));
 
+        // [入力欄の id, 書き込むノード, 入力名]
+        const ds = document.getElementById("wfm-settings-sampler-id")?.dataset || {};
+        const field = ([id, nodeId, key]) => ({ el: document.getElementById(id), nodeId, key, link: _inputsOf(nodeId)?.[key] });
+        const usable = (f) => f.el && !f.el.disabled && _inputsOf(f.nodeId);
+        const samplerFields = [
+            ["wfm-settings-seed", ds.seedNodeId, ds.seedKey || "seed"],
+            ["wfm-settings-steps", ds.stepsNodeId, "steps"],
+            ["wfm-settings-cfg", ds.cfgNodeId, ds.cfgKey || "cfg"],
+            ["wfm-settings-sampler-name", ds.samplerNodeId, "sampler_name"],
+            ["wfm-settings-scheduler", ds.schedulerNodeId, "scheduler"],
+            ["wfm-settings-denoise", ds.denoiseNodeId, "denoise"],
+        ].map(field).filter(usable);
+        const latentFields = !latent ? [] : [
+            ["wfm-settings-width", latent.id, "width"],
+            ["wfm-settings-height", latent.id, "height"],
+            ["wfm-settings-batch", latent.id, "batch_size"],
+            ["wfm-settings-latent-length", latent.id, "length"],
+        ].map(field).filter(usable);
+
+        const writeField = ({ el: input, nodeId, key, link }) => {
+            const inputs = _inputsOf(nodeId);
+            if (!inputs) return;
+            if (input.tagName === "SELECT") {
+                if (input.value) inputs[key] = input.value;
+                return;
+            }
+            let value = Number(input.value);
+            if (input.value.trim() === "" || !Number.isFinite(value)) {
+                // 空欄にしたら: 元がつながっていた入力はつなぎ直し、それ以外は今の値の表示へ戻す
+                if (Array.isArray(link)) inputs[key] = link;
+                input.value = _literal(inputs[key]);
+                return;
+            }
+            if (!["cfg", "denoise", ds.cfgKey].includes(key)) value = Math.trunc(value);
+            if (input.min !== "" && value < Number(input.min)) value = Number(input.min);
+            input.value = value;
+            inputs[key] = value;
+        };
+        for (const f of [...samplerFields, ...latentFields]) f.el.addEventListener("change", () => _autoApply(f.write ||= () => writeField(f)));
+
+        const applyAll = (fields) => _applyNow(() => {
+            for (const f of fields) {
+                // 触っていない欄（つながったままの入力）は、つながりを壊さない
+                if (f.el.value === "" || (f.el.tagName === "SELECT" && Array.isArray(_inputsOf(f.nodeId)?.[f.key]))) continue;
+                writeField(f);
+            }
+        });
         document.getElementById("wfm-settings-sampler-apply")?.addEventListener("click", (e) => {
-            const ds = document.getElementById("wfm-settings-sampler-id")?.dataset || {};
-            const write = (nodeId, key, value) => {
-                if (!nodeId || !comfyUI.currentWorkflow?.[nodeId]) return;
-                comfyUI.currentWorkflow[nodeId].inputs[key] = value;
-            };
-            const seedEl = document.getElementById("wfm-settings-seed");
-            if (seedEl?.value !== "") write(ds.seedNodeId, ds.seedKey || "seed", parseInt(seedEl.value) || -1);
-            const stepsEl = document.getElementById("wfm-settings-steps");
-            if (stepsEl?.value !== "") write(ds.stepsNodeId, "steps", parseInt(stepsEl.value) || 20);
-            const cfgEl = document.getElementById("wfm-settings-cfg");
-            if (cfgEl?.value !== "") write(ds.cfgNodeId, ds.cfgKey || "cfg", parseFloat(cfgEl.value) || 7);
-            if (ds.samplerNodeId) write(ds.samplerNodeId, "sampler_name", document.getElementById("wfm-settings-sampler-name")?.value);
-            if (ds.schedulerNodeId) write(ds.schedulerNodeId, "scheduler", document.getElementById("wfm-settings-scheduler")?.value);
-            const denoiseEl = document.getElementById("wfm-settings-denoise");
-            if (ds.denoiseNodeId && denoiseEl?.value !== "") write(ds.denoiseNodeId, "denoise", parseFloat(denoiseEl.value) || 1.0);
-            _syncRawJson();
+            applyAll(samplerFields);
             if (e.altKey) document.dispatchEvent(new CustomEvent("wfm:apply-and-generate"));
         });
+        document.getElementById("wfm-settings-latent-apply")?.addEventListener("click", () => applyAll(latentFields));
 
-        document.getElementById("wfm-settings-latent-apply")?.addEventListener("click", () => {
-            const nodeId = document.getElementById("wfm-settings-latent-id")?.value;
-            if (!nodeId || !comfyUI.currentWorkflow?.[nodeId]) return;
-            const inputs = comfyUI.currentWorkflow[nodeId].inputs;
-            const wEl = document.getElementById("wfm-settings-width");
-            const hEl = document.getElementById("wfm-settings-height");
-            // Blank = leave the (linked) width/height alone instead of clobbering it with a default
-            if (wEl?.value !== "") inputs.width = parseInt(wEl.value) || 512;
-            if (hEl?.value !== "") inputs.height = parseInt(hEl.value) || 512;
-            inputs.batch_size = parseInt(document.getElementById("wfm-settings-batch")?.value) || 1;
-            const lenEl = document.getElementById("wfm-settings-latent-length");
-            if (lenEl && lenEl.value !== "") inputs.length = parseInt(lenEl.value) || 1;
-            _syncRawJson();
-        });
+        const setSize = (width, height) => {
+            const [w, h] = latentFields;
+            if (w?.key !== "width" || h?.key !== "height") return;
+            w.el.value = width;
+            h.el.value = height;
+            for (const f of [w, h]) f.el.dispatchEvent(new Event("change"));
+        };
 
         // 正方形プリセットボタン
         document.querySelectorAll(".wfm-latent-sq-btn").forEach((btn) => {
             btn.addEventListener("click", () => {
                 const size = parseInt(btn.dataset.size);
-                const w = document.getElementById("wfm-settings-width");
-                const h = document.getElementById("wfm-settings-height");
-                if (w) w.value = size;
-                if (h) h.value = size;
+                setSize(size, size);
             });
         });
 
@@ -1724,20 +1803,14 @@ export const comfyEditor = {
             const val = document.getElementById("wfm-latent-preset-select")?.value;
             if (!val) return;
             const [pw, ph] = val.split("x").map(Number);
-            const w = document.getElementById("wfm-settings-width");
-            const h = document.getElementById("wfm-settings-height");
-            if (w) w.value = pw;
-            if (h) h.value = ph;
+            setSize(pw, ph);
         });
 
         document.getElementById("wfm-latent-hw-set")?.addEventListener("click", () => {
             const val = document.getElementById("wfm-latent-preset-select")?.value;
             if (!val) return;
             const [pw, ph] = val.split("x").map(Number);
-            const w = document.getElementById("wfm-settings-width");
-            const h = document.getElementById("wfm-settings-height");
-            if (w) w.value = ph;
-            if (h) h.value = pw;
+            setSize(ph, pw);
         });
 
         // + ボタン: 現在のW/Hをカスタムプリセットの先頭に追加
@@ -2353,22 +2426,26 @@ export const comfyEditor = {
         return { seed: seed ?? null };
     },
 
+    /** バッチ実行中の変更を溜める。releaseEdits() で、画面に見えている値をワークフローへ書き込む */
+    holdEdits() { _heldEdits ||= new Map(); },
+    releaseEdits() {
+        const held = _heldEdits;
+        _heldEdits = null;
+        if (!held?.size) return;
+        for (const [write, workflow] of held) if (workflow === comfyUI.currentWorkflow) write();
+        _syncRawJson();
+    },
+
     syncToWorkflow() {
         // Sync prompt texts before generation
-        const posSelect = document.getElementById("wfm-prompt-pos-target");
-        const posTarget = posSelect?.value;
-        const posText = document.getElementById("wfm-prompt-pos-text")?.value;
-        if (posTarget && comfyUI.currentWorkflow?.[posTarget]) {
-            const posTextKey = posSelect.selectedOptions[0]?.dataset?.textKey || "text";
-            comfyUI.currentWorkflow[posTarget].inputs[posTextKey] = posText;
-        }
-
-        const negSelect = document.getElementById("wfm-prompt-neg-target");
-        const negTarget = negSelect?.value;
-        const negText = document.getElementById("wfm-prompt-neg-text")?.value;
-        if (negTarget && comfyUI.currentWorkflow?.[negTarget]) {
-            const negTextKey = negSelect.selectedOptions[0]?.dataset?.textKey || "text";
-            comfyUI.currentWorkflow[negTarget].inputs[negTextKey] = negText;
+        for (const part of ["pos", "neg"]) {
+            const option = document.getElementById(`wfm-prompt-${part}-target`)?.selectedOptions[0];
+            const text = document.getElementById(`wfm-prompt-${part}-text`)?.value ?? "";
+            const inputs = _inputsOf(option?.value);
+            // No prompt node of this role: the list falls back to the first node of the workflow,
+            // so an empty text would be written into an unrelated node.
+            if (!inputs || (!text && !option.dataset.textKey)) continue;
+            inputs[option.dataset.textKey || "text"] = text;
         }
     },
 
@@ -2451,9 +2528,6 @@ async function _initTextEncoderSection(analysis, textEncoders, containerEl) {
     const ct = firstNode.type;
     const isDual = ct === "DualCLIPLoader" || ct === "DualClipLoaderGGUF";
     const hasDevice = ct === "ClipLoaderGGUF" || ct === "DualClipLoaderGGUF";
-    // CLIPLoader は clip_name、DualCLIPLoader は clip_name1 キーを使う
-    const clip1Key = (ct === "CLIPLoader" || ct === "ClipLoaderGGUF") ? "clip_name" : "clip_name1";
-
     // object_info から type 選択肢を取得
     let typeOptions = [];
     try {
@@ -2467,69 +2541,74 @@ async function _initTextEncoderSection(analysis, textEncoders, containerEl) {
         }
     } catch {}
 
-    const currentClip1 = firstNode.clip_name1 || "";
-    const currentClip2 = firstNode.clip_name2 || "";
-    const currentType = firstNode.clip_type || typeOptions[0] || "";
-    const currentDevice = firstNode.device || "default";
-
     const targetOpts = nodes.map(n => `<option value="${n.id}">ID:${n.id} (${n.title})</option>`).join("");
-    const clip1Opts = textEncoders.map(m => `<option value="${m}" ${m === currentClip1 ? "selected" : ""}>${m}</option>`).join("");
-    const clip2Opts = textEncoders.map(m => `<option value="${m}" ${m === currentClip2 ? "selected" : ""}>${m}</option>`).join("");
-    const typeOpts = typeOptions.map(t => `<option value="${t}" ${t === currentType ? "selected" : ""}>${t}</option>`).join("");
-    const deviceOpts = ["default", "cpu"].map(d => `<option value="${d}" ${d === currentDevice ? "selected" : ""}>${d}</option>`).join("");
+    const targetHtml = `<select class="wfm-select" id="wfm-te-target" style="flex:1;">${targetOpts}</select>`;
+    const multi = nodes.length > 1; // 複数あるときは、先にノードを選ぶ並びにする（Model 欄と同じ）
 
     section.innerHTML = `
         <label class="wfm-model-label-active">Text Encoder</label>
+        ${multi ? `<div style="display:flex;margin-bottom:4px;">${targetHtml}</div>` : ""}
         <input type="text" class="wfm-input" id="wfm-te-filter" placeholder="Filter..." style="margin-bottom:4px;">
-        <select class="wfm-select" id="wfm-te-clip1" style="margin-bottom:4px;">${clip1Opts}</select>
-        ${isDual ? `<select class="wfm-select" id="wfm-te-clip2" style="margin-bottom:4px;">${clip2Opts}</select>` : ""}
+        <select class="wfm-select" id="wfm-te-clip1" style="margin-bottom:4px;"></select>
+        ${isDual ? `<select class="wfm-select" id="wfm-te-clip2" style="margin-bottom:4px;"></select>` : ""}
         ${typeOptions.length > 0 ? `
         <div style="display:flex;gap:6px;align-items:center;margin-bottom:4px;">
             <label style="font-size:12px;white-space:nowrap;color:var(--wfm-text-secondary);width:50px;">Type</label>
-            <select class="wfm-select" id="wfm-te-type">${typeOpts}</select>
+            <select class="wfm-select" id="wfm-te-type"></select>
         </div>` : ""}
         ${hasDevice ? `
         <div style="display:flex;gap:6px;align-items:center;margin-bottom:4px;">
             <label style="font-size:12px;white-space:nowrap;color:var(--wfm-text-secondary);width:50px;">Device</label>
-            <select class="wfm-select" id="wfm-te-device">${deviceOpts}</select>
+            <select class="wfm-select" id="wfm-te-device"></select>
         </div>` : ""}
-        <div style="display:flex;gap:8px;align-items:center;margin-top:4px;">
-            <select class="wfm-select" id="wfm-te-target" style="flex:1;">${targetOpts}</select>
-            <button class="wfm-btn wfm-btn-sm" id="wfm-te-apply">Apply</button>
+        <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:4px;">
+            ${multi ? "" : targetHtml}
+            <button class="wfm-btn wfm-btn-sm" id="wfm-te-apply" title="${escapeHtml(t("genApplyAutoTip"))}">Apply</button>
         </div>
     `;
 
-    // フィルター（clip1 のみ）
-    document.getElementById("wfm-te-filter")?.addEventListener("input", (e) => {
-        const filter = e.target.value.toLowerCase();
-        const sel = document.getElementById("wfm-te-clip1");
-        if (!sel) return;
-        const filtered = textEncoders.filter(m => m.toLowerCase().includes(filter));
-        sel.innerHTML = filtered.map(m => `<option value="${m}">${m}</option>`).join("");
+    const target = document.getElementById("wfm-te-target");
+    const filter = document.getElementById("wfm-te-filter");
+    // [選択欄, 選択肢, 入力名（clip 1つのローダーは clip_name、2つのローダーは clip_name1 を使う）]
+    const fields = [
+        ["wfm-te-clip1", textEncoders, (inputs) => ("clip_name" in inputs ? "clip_name" : "clip_name1")],
+        ["wfm-te-clip2", textEncoders, () => "clip_name2"],
+        ["wfm-te-type", typeOptions, () => "type"],
+        ["wfm-te-device", ["default", "cpu"], () => "device"],
+    ].map(([id, options, keyOf]) => ({ select: document.getElementById(id), options, keyOf })).filter((f) => f.select);
+
+    const show = () => {
+        const inputs = _inputsOf(target.value) || {};
+        for (const f of fields) {
+            const isClip1 = f.select.id === "wfm-te-clip1";
+            f.select.innerHTML = _optionsHtml(f.options, String(_literal(inputs[f.keyOf(inputs)])), isClip1 ? filter.value : "");
+        }
+    };
+    const write = (f, nodeId, value) => {
+        const inputs = _inputsOf(nodeId);
+        if (inputs && value && f.keyOf(inputs) in inputs) inputs[f.keyOf(inputs)] = value;
+    };
+
+    for (const f of fields) {
+        f.select.addEventListener("change", () => {
+            const nodeId = target.value;
+            const { value } = f.select;
+            _autoApply(() => { write(f, nodeId, value); if (target.value === nodeId) show(); });
+        });
+    }
+    target.addEventListener("change", show);
+    filter.addEventListener("input", show);
+    filter.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.isComposing) _pickFirstMatch(fields[0].select, textEncoders, filter.value);
     });
+    show();
 
-    // Apply
     document.getElementById("wfm-te-apply")?.addEventListener("click", () => {
-        const nodeId = document.getElementById("wfm-te-target")?.value;
-        if (!nodeId || !comfyUI.currentWorkflow?.[nodeId]) return;
-        const inputs = comfyUI.currentWorkflow[nodeId].inputs;
-
-        const clip1Val = document.getElementById("wfm-te-clip1")?.value;
-        if (clip1Val) inputs[clip1Key] = clip1Val;
-
-        if (isDual) {
-            const clip2Val = document.getElementById("wfm-te-clip2")?.value;
-            if (clip2Val) inputs.clip_name2 = clip2Val;
-        }
-
-        const typeVal = document.getElementById("wfm-te-type")?.value;
-        if (typeVal) inputs.type = typeVal;
-
-        if (hasDevice) {
-            const deviceVal = document.getElementById("wfm-te-device")?.value;
-            if (deviceVal) inputs.device = deviceVal;
-        }
-
-        _syncRawJson();
+        const nodeId = target.value;
+        const values = fields.map((f) => f.select.value);
+        _applyNow(() => {
+            fields.forEach((f, i) => write(f, nodeId, values[i]));
+            if (target.value === nodeId) show();
+        });
     });
 }

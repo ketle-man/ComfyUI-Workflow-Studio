@@ -112,6 +112,12 @@ export function applyToGenUI(modelName, modelType) {
 
         comfyUI.currentWorkflow[nodeId].inputs[actualInputKey] = modelName;
         selectEl = document.getElementById(`wfm-model-${key}`);
+        // Redraw the Model tab section from the workflow (clears a stale "not found" mark too)
+        const target = document.getElementById(modelType === "textencoder" ? "wfm-te-target" : `wfm-model-${key}-target`);
+        if (target) {
+            if ([...target.options].some((o) => o.value === String(nodeId))) target.value = nodeId;
+            target.dispatchEvent(new Event("change"));
+        }
     }
 
     if (selectEl) {

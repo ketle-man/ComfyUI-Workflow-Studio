@@ -1825,6 +1825,20 @@ async function _runCatalogCreate(list, destFolder, skipOutput) {
     }
 }
 
+// バッチで差し替えた入力を、終わったら元の値に戻す（最後の値が残ると、Model/Settings 欄の表示と食い違う）
+async function _withInputRestored(nodes, key, run) {
+    const before = nodes.map((n) => comfyUI.currentWorkflow?.[n.id]?.inputs).filter(Boolean)
+        .map((inputs) => [inputs, key in inputs, inputs[key]]);
+    try {
+        await run();
+    } finally {
+        for (const [inputs, had, value] of before) {
+            if (had) inputs[key] = value;
+            else delete inputs[key];
+        }
+    }
+}
+
 // アクティブなバッチタイプに応じてバッチを実行するディスパッチャ
 async function _runBatchGenerate() {
     switch (_activeBatchType) {
@@ -1833,12 +1847,12 @@ async function _runBatchGenerate() {
             if (ckptNodes.length === 0) { showToast(t("modelsGenUINoNode", "checkpoint"), "error"); return; }
             const list = _getSelectedCheckpoints();
             if (list.length === 0) { showToast(t("batchNoneSelected", "checkpoints"), "error"); return; }
-            await _runBatchLoop(list, (model) => {
+            await _withInputRestored(ckptNodes, "ckpt_name", () => _runBatchLoop(list, (model) => {
                 for (const node of ckptNodes) {
                     if (comfyUI.currentWorkflow?.[node.id])
                         comfyUI.currentWorkflow[node.id].inputs.ckpt_name = model;
                 }
-            });
+            }));
             break;
         }
         case "lora": {
@@ -1979,12 +1993,12 @@ async function _runBatchGenerate() {
             if (samplerNodes.length === 0) { showToast(t("modelsGenUINoNode", "KSampler"), "error"); return; }
             const list = [..._samplerSelected].sort();
             if (list.length === 0) { showToast(t("batchNoneSelected", "samplers"), "error"); return; }
-            await _runBatchLoop(list, (samplerName) => {
+            await _withInputRestored(samplerNodes, "sampler_name", () => _runBatchLoop(list, (samplerName) => {
                 for (const node of samplerNodes) {
                     if (comfyUI.currentWorkflow?.[node.id])
                         comfyUI.currentWorkflow[node.id].inputs.sampler_name = samplerName;
                 }
-            });
+            }));
             break;
         }
         case "scheduler": {
@@ -1992,12 +2006,12 @@ async function _runBatchGenerate() {
             if (samplerNodes.length === 0) { showToast(t("modelsGenUINoNode", "KSampler"), "error"); return; }
             const list = [..._schedulerSelected].sort();
             if (list.length === 0) { showToast(t("batchNoneSelected", "schedulers"), "error"); return; }
-            await _runBatchLoop(list, (schedulerName) => {
+            await _withInputRestored(samplerNodes, "scheduler", () => _runBatchLoop(list, (schedulerName) => {
                 for (const node of samplerNodes) {
                     if (comfyUI.currentWorkflow?.[node.id])
                         comfyUI.currentWorkflow[node.id].inputs.scheduler = schedulerName;
                 }
-            });
+            }));
             break;
         }
         case "style": {
@@ -2066,7 +2080,12 @@ async function handleGenerate(workflowOverride = null, genOptions = {}) {
 
     try {
         if (batchEnabled) {
-            await _runBatchGenerate();
+            comfyEditor.holdEdits();
+            try {
+                await _runBatchGenerate();
+            } finally {
+                comfyEditor.releaseEdits();
+            }
         } else {
             try {
                 return await _coreGenerate(false, workflowOverride, genOptions);
@@ -2107,6 +2126,9 @@ export async function initGenerateTab() {
     document.getElementById("wfm-gen-model-refresh-btn")?.addEventListener("click", async () => {
         await comfyEditor.loadModelLists();
         if (comfyUI.currentAnalysis) {
+            // 読み込み後に変えた値で描き直す（読み込み時の解析結果のままだと、欄だけ元の値に戻って見える）
+            comfyEditor.syncToWorkflow();
+            comfyUI.currentAnalysis = comfyWorkflow.analyzeWorkflow(comfyUI.currentWorkflow);
             comfyEditor.renderAll(comfyUI.currentAnalysis, comfyUI.currentWorkflow);
         }
         showToast(t("modelListsRefreshed"), "success");
