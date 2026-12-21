@@ -4,7 +4,7 @@
  */
 
 import { showToast } from "./app.js";
-import { t } from "./i18n.js";
+import { t, getLang } from "./i18n.js";
 import { readJsonStorage, getAiBackendDefaultUrl, escapeHtml, unloadAiModel } from "./util.js";
 import { unloadAllOllamaModels } from "./vram-prepare.js";
 import { comfyUI } from "./comfyui-client.js";
@@ -18,8 +18,9 @@ import { renderMarkdown } from "./chat-markdown.js";
 import { isPlamoModel, buildPlamoMessages, cleanPlamoOutput } from "./plamo-chat.js";
 import { buildWorkflowDetailContext, buildLogsContext } from "./chat-context.js";
 import { openLabPlanData } from "./lab-tab.js";
+import { loadWorkflowIntoEditor } from "./generate-tab.js";
 import {
-    loadStudioTools, callStudioTool, selectStudioTools, toFunctionTool, buildToolRules, compactOldResults, runToolLoop,
+    OPEN_WORKFLOW_TOOL, loadStudioTools, callStudioTool, selectStudioTools, toFunctionTool, buildToolRules, detectLanguage, compactOldResults, runToolLoop,
 } from "./chat-tools.js";
 import { listOcrModels, supportsBoxes, runOcr, renderOcrOverlay } from "./ocr-tools.js";
 
@@ -729,22 +730,107 @@ async function _loadDedicatedChatGenWorkflow(filename) {
     return { workflow, analysis: comfyWorkflow.analyzeWorkflow(workflow) };
 }
 
-async function generateImageFromChat(prompt, negativePrompt, params = {}) {
+const _isDeclined = (e) => e?.isDeclined === true;
+const _currentWorkflowName = () => {
+    const el = document.getElementById("wfm-gen-wf-name");
+    return el?.dataset?.filename || el?.textContent?.trim() || "";
+};
+
+// 会話内に「実行 / やめる」の確認カードを出し、押された結果を返す。
+// signal の中止・Clear では false で終わる（呼び出し側は signal.throwIfAborted() で見分ける）
+function _confirmInChat(text, okLabel, signal) {
+    return new Promise((resolve) => {
+        const card = document.createElement("div");
+        card.className = "wfm-ai-chat-msg wfm-ai-chat-msg-confirm";
+        const body = document.createElement("div");
+        body.textContent = text;
+        const row = document.createElement("div");
+        row.className = "wfm-ai-chat-msg-actions";
+        const prevStatus = _chat.statusEl?.textContent || "";
+        const settle = (accepted) => {
+            if (_chat.cancelConfirm !== cancel) return;
+            _chat.cancelConfirm = null;
+            signal?.removeEventListener("abort", cancel);
+            row.textContent = `→ ${accepted ? okLabel : t("aiChatConfirmNo")}`;
+            _setChatStatus(prevStatus);
+            resolve(accepted);
+        };
+        const cancel = () => settle(false);
+        for (const [label, accepted] of [[okLabel, true], [t("aiChatConfirmNo"), false]]) {
+            const btn = document.createElement("button");
+            btn.className = `wfm-btn wfm-btn-sm${accepted ? " wfm-btn-primary" : ""}`;
+            btn.textContent = label;
+            btn.addEventListener("click", () => settle(accepted));
+            row.appendChild(btn);
+        }
+        card.append(body, row);
+        _chat.messagesEl.appendChild(card);
+        _chat.messagesEl.scrollTop = _chat.messagesEl.scrollHeight;
+        _chat.cancelConfirm = cancel;
+        signal?.addEventListener("abort", cancel);
+        _setChatStatus(t("aiChatConfirmWaiting"));
+        if (signal?.aborted) cancel();
+    });
+}
+
+// ComfyUI の有料APIノードが含まれるか、調べられなかったときは、実行前に確認する
+async function _confirmPaidNodes(workflow, signal) {
+    let paid = [];
+    let unknown = true;
+    try {
+        const res = await fetch("/api/wfm/partner/check", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ class_types: [...new Set(Object.values(workflow).map((n) => n?.class_type).filter(Boolean))] }),
+            signal,
+        });
+        if (res.ok) {
+            const data = await res.json();
+            paid = data.api_nodes;
+            unknown = data.unknown.length > 0;
+        }
+    } catch { /* 調べられなかった扱いにして確認を出す */ }
+    signal?.throwIfAborted();
+    if (!paid.length && !unknown) return;
+    const text = paid.length ? t("aiChatConfirmPaid", paid.join(", ")) : t("aiChatConfirmPaidUnknown");
+    const accepted = await _confirmInChat(text, t("aiChatConfirmPaidBtn"), signal);
+    signal?.throwIfAborted();
+    if (!accepted) throw Object.assign(new Error(t("aiChatPaidDeclined")), { isDeclined: true });
+}
+
+// 縦横比を、いまの画素数を保った幅・高さ（64の倍数）に直す
+function _sizeForAspect(aspect, width, height) {
+    const [a, b] = String(aspect).split(":").map(Number);
+    if (!(a > 0 && b > 0 && width > 0 && height > 0)) return null;
+    const snap = (v) => Math.max(64, Math.round(v / 64) * 64);
+    return { width: snap(Math.sqrt(width * height * a / b)), height: snap(Math.sqrt(width * height * b / a)) };
+}
+
+// opts（WFSツール経由のとき）: confirmPaid = 有料ノードを確認 / fitAspect = Resolution Selector がなければ
+// 縦横比を幅・高さへ換算 / signal = 確認待ちの中止
+async function generateImageFromChat(prompt, negativePrompt, params = {}, opts = {}) {
     if (!window._wfmGenerateTab?.generate) throw new Error(t("aiChatGenerateNotReady"));
 
     const settings = loadAiSettings();
     const isI2I = !!_toolsImage;
+    // チャットの open_workflow で開いたものが今も開いていれば、専用ワークフローの設定より優先する
+    const useOpened = !!_chat.openedWorkflow && _chat.openedWorkflow === comfyUI.currentWorkflow;
     let workflow, analysis;
+    let workflowName = _currentWorkflowName();
 
-    if (isI2I && settings.chatGenI2IDedicatedEnabled && settings.chatGenI2IDedicatedFilename) {
-        ({ workflow, analysis } = await _loadDedicatedChatGenWorkflow(settings.chatGenI2IDedicatedFilename));
-    } else if (!isI2I && settings.chatGenDedicatedEnabled && settings.chatGenDedicatedFilename) {
-        ({ workflow, analysis } = await _loadDedicatedChatGenWorkflow(settings.chatGenDedicatedFilename));
+    if (!useOpened && isI2I && settings.chatGenI2IDedicatedEnabled && settings.chatGenI2IDedicatedFilename) {
+        workflowName = settings.chatGenI2IDedicatedFilename;
+        ({ workflow, analysis } = await _loadDedicatedChatGenWorkflow(workflowName));
+    } else if (!useOpened && !isI2I && settings.chatGenDedicatedEnabled && settings.chatGenDedicatedFilename) {
+        workflowName = settings.chatGenDedicatedFilename;
+        ({ workflow, analysis } = await _loadDedicatedChatGenWorkflow(workflowName));
     } else {
         if (!comfyUI.currentWorkflow || !comfyUI.currentAnalysis) throw new Error(t("aiChatNoWorkflowLoaded"));
         workflow = JSON.parse(JSON.stringify(comfyUI.currentWorkflow));
         analysis = comfyUI.currentAnalysis;
     }
+
+    if (opts.confirmPaid || useOpened) await _confirmPaidNodes(workflow, opts.signal);
 
     if (isI2I) {
         if (!(analysis.load_image_nodes?.length > 0)) throw new Error(t("aiChatNoLoadImageNode"));
@@ -754,11 +840,21 @@ async function generateImageFromChat(prompt, negativePrompt, params = {}) {
     comfyEditor.setPromptText("positive", prompt || "", { workflow, analysis });
     if (negativePrompt) comfyEditor.setPromptText("negative", negativePrompt, { workflow, analysis });
 
-    const { steps, cfg, sampler_name, scheduler, denoise, seed, width, height, batch_size, aspect_ratio } = params;
+    const { steps, cfg, sampler_name, scheduler, denoise, seed, batch_size, aspect_ratio } = params;
+    let { width, height } = params;
     let resolvedAspectRatio = null;
     const resSelector = analysis.resolution_selector_nodes?.[0];
     if (aspect_ratio && resSelector) {
         resolvedAspectRatio = await comfyEditor.resolveAspectRatioOption(resSelector.type, aspect_ratio);
+    }
+    let aspectIgnored = !!aspect_ratio && !resolvedAspectRatio && width == null && height == null;
+    if (aspectIgnored && opts.fitAspect && !resSelector) {
+        const latentInputs = workflow[analysis.latent_nodes?.[0]?.id]?.inputs;
+        const size = _sizeForAspect(aspect_ratio, latentInputs?.width, latentInputs?.height);
+        if (size) {
+            ({ width, height } = size);
+            aspectIgnored = false;
+        }
     }
     comfyEditor.setGenerationParams({
         steps, cfg, sampler_name, scheduler, denoise, seed, width, height, batch_size,
@@ -769,9 +865,10 @@ async function generateImageFromChat(prompt, negativePrompt, params = {}) {
     const images = result?.images || [];
     if (images.length === 0) throw new Error(t("aiChatNoImageProduced"));
 
-    return images.map((img) =>
+    const imageUrls = images.map((img) =>
         `/view?filename=${encodeURIComponent(img.filename)}&subfolder=${encodeURIComponent(img.subfolder || "")}&type=${encodeURIComponent(img.type || "output")}`
     );
+    return { imageUrls, images, workflowName, aspectIgnored };
 }
 
 // アシスタント応答からSVGコードを抽出する（```svg フェンス or 生の <svg>...</svg>）
@@ -1182,6 +1279,9 @@ const _chat = {
     messagesEl: null,
     statusEl: null,
     sendBtn: null,
+    openedWorkflow: null, // open_workflow で読み込んだワークフロー（comfyUI.currentWorkflow と同じ物の間だけ有効）
+    cancelConfirm: null,  // 確認カードの表示中だけ入る取り消し関数（Clear 用）
+    generating: false,    // チャットからの画像生成中（停止を押しても生成は続くことを伝える）
     abort: null,        // 応答待ち・ツール実行中の AbortController（停止ボタンと Clear が使う）
     busy: 0,            // 実行中の処理数（送信・修正ループ）。0 になるまで送信ボタンを無効にする
 };
@@ -1240,11 +1340,11 @@ async function _prepareChatCall({ studio = false, canGenerate = false } = {}) {
     let studioTools = [];
     if (studio) {
         try {
-            studioTools = selectStudioTools(await loadStudioTools(), meta.tools);
+            studioTools = selectStudioTools([...await loadStudioTools(), OPEN_WORKFLOW_TOOL], meta.tools);
         } catch (e) {
             appendChatBubble(_chat.messagesEl, "notice", t("aiChatToolsLoadFailed", e.message));
         }
-        if (studioTools.length) systemPrompt += `\n\n${buildToolRules(studioTools.map((d) => d.name), { canGenerate })}`;
+        if (studioTools.length) systemPrompt += `\n\n${buildToolRules(studioTools.map((d) => d.name), { canGenerate, language: detectLanguage(_chat.lastRequest, getLang()) })}`;
     }
     const buildMessages = () => systemPrompt.trim()
         ? [{ role: "system", content: systemPrompt.trim() }, ..._chat.history]
@@ -1330,17 +1430,89 @@ async function _askWithTools(call, tools) {
     }
 }
 
-// 画像を生成してチャットに表示し、チェックが有効なら判定まで行う。
-// ctx: { prompt, negative, params, round?, items? }（items はラウンド間で使い回すチェックリスト）
-async function _generateWithCheck(ctx) {
-    _setChatStatus(t("aiStatusGeneratingImage"));
-    let imageUrls;
+// open_workflow ツール: 保存済みワークフローを GenerateUI に読み込む。開いているものがあれば必ず確認する。
+// state.openBlocked は、この送信で最後に頼まれたワークフローを開けていない間 true（別のもので生成させない）
+async function _openWorkflowTool(args, signal, state) {
+    const filename = String(args.filename || "").trim();
+    state.openBlocked = true;
+    const current = comfyUI.currentWorkflow ? _currentWorkflowName() : "";
+    if (current && current === filename) {
+        state.openBlocked = false;
+        _chat.openedWorkflow = comfyUI.currentWorkflow;
+        return { ok: true, text: `"${filename}" is already open, including any unsaved edits. It was not reloaded.\n${_buildWorkflowContext()}` };
+    }
+    const res = await fetch(`/api/wfm/workflows/raw?filename=${encodeURIComponent(filename)}`, { signal });
+    if (!res.ok) {
+        return { ok: false, text: `Could not read "${filename}" (HTTP ${res.status}). Use list_workflows to get the exact filename.` };
+    }
+    const workflow = await res.json();
+    const format = comfyWorkflow.detectFormat(workflow, filename);
+    if (format !== "ui" && format !== "api") {
+        return { ok: false, text: `"${filename}" cannot be opened in GenerateUI (format: ${format}).` };
+    }
+    if (comfyUI.currentWorkflow) {
+        const accepted = await _confirmInChat(t("aiChatConfirmOpen", filename, current || "?"), t("aiChatConfirmOpenBtn"), signal);
+        signal.throwIfAborted();
+        if (!accepted) return { ok: false, text: `The user declined to open "${filename}". Nothing was changed. Do not try again; ask what they want instead.` };
+    }
+    if (!await loadWorkflowIntoEditor(workflow, filename)) return { ok: false, text: `"${filename}" could not be opened.` };
+    state.openBlocked = false;
+    _chat.openedWorkflow = comfyUI.currentWorkflow;
+    const missing = format === "ui" ? [...new Set(comfyWorkflow.getLastCheckpointSubstitutions().map((s) => s.original))] : [];
+    const warning = missing.length ? `\nWarning: checkpoint not installed: ${missing.join(", ")}. It was replaced with another one. Tell the user.` : "";
+    return { ok: true, text: `Opened "${filename}" in GenerateUI.${warning}\n${_buildWorkflowContext()}` };
+}
+
+// 生成したファイルの場所。output のものは get_image_metadata にそのまま渡せる絶対パスにする
+async function _generatedFilePaths(images) {
+    let dir = "";
     try {
-        imageUrls = await generateImageFromChat(ctx.prompt, ctx.negative, ctx.params || {});
+        const res = await fetch("/api/wfm/settings/output-dir");
+        if (res.ok) dir = ((await res.json()).current || "").replace(/\\/g, "/").replace(/\/$/, "");
+    } catch { /* 分からなければファイル名だけ返す */ }
+    return images.map((i) => [i.type === "output" ? dir : "", i.subfolder, i.filename].filter(Boolean).join("/"));
+}
+
+// generate_image ツール（WFSツールがオンのとき）: 生成して結果を LLM に返す。
+// 画像チェックは会話履歴に書き込むので、往復が終わってから行う（state.pendingCheck）
+async function _generateImageTool(args, signal, state) {
+    if (state.openBlocked) return { ok: false, text: "Not generated: the requested workflow was not opened. Tell the user and ask how to go on." };
+    if (!args.prompt) return { ok: false, text: "Not generated: prompt is required." };
+    if (comfyUI.generating) return { ok: false, text: "Not generated: another generation is still running in GenerateUI." };
+    const ctx = { prompt: args.prompt, negative: args.negative_prompt, params: args, confirmPaid: true, fitAspect: true };
+    try {
+        const { imageUrls, images, workflowName, aspectIgnored } = await _generateAndShow({ ...ctx, signal });
+        state.generated = true;
+        state.pendingCheck = { ...ctx, imageUrls };
+        const result = { status: "generated and shown to the user", workflow: workflowName, files: await _generatedFilePaths(images) };
+        if (aspectIgnored) result.note = "aspect_ratio could not be applied; the workflow's own size was used.";
+        return { ok: true, text: JSON.stringify(result), count: images.length };
+    } catch (e) {
+        if (_isDeclined(e)) return { ok: false, text: "The user declined to run this workflow because it may cost money. Nothing was generated. Do not try again." };
+        throw e;
+    }
+}
+
+// 画像を生成してチャットに表示する。ctx は _generateWithCheck と同じ
+async function _generateAndShow(ctx) {
+    _setChatStatus(t("aiStatusGeneratingImage"));
+    _chat.generating = true;
+    let result;
+    try {
+        result = await generateImageFromChat(ctx.prompt, ctx.negative, ctx.params || {}, ctx);
     } finally {
+        _chat.generating = false;
         _setChatStatus("");
     }
-    appendChatBubble(_chat.messagesEl, "assistant", "", { imageUrls });
+    if (ctx.signal?.reason === "clear") ctx.signal.throwIfAborted(); // 消去済みの会話には出さない
+    appendChatBubble(_chat.messagesEl, "assistant", "", { imageUrls: result.imageUrls });
+    return result;
+}
+
+// 画像を生成してチャットに表示し、チェックが有効なら判定まで行う。
+// ctx: { prompt, negative, params, round?, items?, confirmPaid?, fitAspect? }（items はラウンド間で使い回すチェックリスト）
+async function _generateWithCheck(ctx) {
+    const { imageUrls } = await _generateAndShow(ctx);
     if (_isImageCheckEnabled() && imageUrls?.length) {
         await _runImageCheck({ ...ctx, imageUrl: imageUrls[0] });
     }
@@ -1434,7 +1606,7 @@ async function _refineAndRegenerate(ctx, result, round) {
         });
     } catch (e) {
         _setChatStatus("");
-        appendChatBubble(_chat.messagesEl, "notice", t("aiChatCheckError", e.message));
+        appendChatBubble(_chat.messagesEl, "notice", _isDeclined(e) ? e.message : t("aiChatCheckError", e.message));
     }
 }
 
@@ -1834,7 +2006,10 @@ function initChatTab() {
         toolsToggle.addEventListener("change", () => saveAiSettings({ chatStudioToolsEnabled: toolsToggle.checked }));
     }
     const stopBtn = document.getElementById("wfm-ai-chat-stop-btn");
-    stopBtn?.addEventListener("click", () => _chat.abort?.abort());
+    stopBtn?.addEventListener("click", () => {
+        _chat.abort?.abort();
+        if (_chat.generating) _setChatStatus(t("aiChatStopAfterGen")); // 実行中の生成は中断しない
+    });
 
     initSkillManager();
 
@@ -1909,19 +2084,34 @@ function initChatTab() {
             if (call.skillTools.length) {
                 handlers.read_skill_file = { maxCalls: MAX_SKILL_FILE_READS, run: (args) => _readSkillFile(call.skill, args) };
             }
+            // WFSツールがオンなら generate_image の結果も LLM に返す。オフなら従来どおり、生成して終わり
+            const agentMode = call.studioTools.length > 0;
+            const state = { openBlocked: false, generated: false, pendingCheck: null };
             for (const { name } of call.studioTools) {
                 handlers[name] = { studio: true, run: (args, signal) => callStudioTool(name, args, signal) };
             }
+            if (handlers.open_workflow) handlers.open_workflow = { studio: true, maxCalls: 3, run: (args, signal) => _openWorkflowTool(args, signal, state) };
+            if (agentMode && canGenerate(meta)) handlers.generate_image = { studio: true, maxCalls: 1, run: (args, signal) => _generateImageTool(args, signal, state) };
             let reply = await runToolLoop({
                 reply: await _askWithTools(call, tools),
-                ask: (useTools) => {
+                ask: async (useTools) => {
                     _setChatStatus(t("aiStatusChatting"));
-                    return _askWithTools(call, useTools ? tools : undefined);
+                    try {
+                        const next = await _askWithTools(call, useTools ? tools : undefined);
+                        // ツールの後に空の返答で終わるモデルがあるので、1回だけツールなしで聞き直す
+                        const empty = !next.content?.trim() && !next.toolCalls?.length;
+                        return empty && !state.generated ? await _askWithTools(call, undefined) : next;
+                    } catch (e) {
+                        // 画像はもうできているので、続きの返答が失敗しても送信全体は取り消さない
+                        if (!state.generated || abort.signal.aborted) throw e;
+                        appendChatBubble(messagesEl, "notice", t("aiChatReplyAfterGenFailed", e.message));
+                        return { content: "", toolCalls: null };
+                    }
                 },
                 history: chatHistory,
                 backend,
                 handlers,
-                terminal: ["generate_image"],
+                terminal: agentMode ? [] : ["generate_image"],
                 signal: abort.signal,
                 onStart: (name) => _setChatStatus(t("aiChatToolRunning", name)),
                 onTool: (info) => {
@@ -1966,8 +2156,13 @@ function initChatTab() {
                     showToast(t("aiToastImageGenFailed") + genErr.message, "error");
                 }
             } else {
-                chatHistory.push({ role: "assistant", content: reply.content });
-                appendChatBubble(messagesEl, "assistant", reply.content);
+                const noReply = ranStudioTool && !reply.content?.trim();
+                chatHistory.push({ role: "assistant", content: noReply ? "(See the tool results.)" : reply.content });
+                if (!noReply) appendChatBubble(messagesEl, "assistant", reply.content);
+                else if (!state.generated) appendChatBubble(messagesEl, "notice", t("aiChatNoReply"));
+                if (state.pendingCheck && _isImageCheckEnabled()) {
+                    await _runImageCheck({ ...state.pendingCheck, imageUrl: state.pendingCheck.imageUrls[0] });
+                }
                 // SVGスキル: 構造チェックに通ったSVGを画像にして、判定モデルで見た目をチェック
                 if (outputType === "svg" && _isImageCheckEnabled()) {
                     const svgCode = _extractSvgCode(reply.content);
@@ -2011,6 +2206,8 @@ function initChatTab() {
 
     clearBtn.addEventListener("click", () => {
         _chat.abort?.abort("clear");
+        _chat.cancelConfirm?.();
+        _chat.openedWorkflow = null;
         chatHistory.length = 0;
         _chat.lastRequest = "";
         messagesEl.innerHTML = "";

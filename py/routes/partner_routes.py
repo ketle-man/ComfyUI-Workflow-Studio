@@ -45,7 +45,8 @@ def _local_base_url() -> str:
     return f"http://{host}:{port}"
 
 
-async def _is_api_node(sess: aiohttp.ClientSession, base: str, class_type: str) -> bool:
+async def _is_api_node(sess: aiohttp.ClientSession, base: str, class_type: str) -> bool | None:
+    """Whether a node is a paid API node; None when the lookup failed, so callers can tell it from "no"."""
     if class_type in _api_node_cache:
         return _api_node_cache[class_type]
     for attempt in range(2):   # /object_info occasionally drops the connection; one retry is enough
@@ -60,17 +61,40 @@ async def _is_api_node(sess: aiohttp.ClientSession, base: str, class_type: str) 
         except Exception:
             if attempt == 1:
                 logger.warning("object_info lookup failed for %s", class_type)
-    return False
+    return None
 
 
 def setup_routes(app: web.Application):
     app.router.add_get("/api/wfm/partner/status", handle_status)
+    app.router.add_post("/api/wfm/partner/check", handle_check)
     app.router.add_post("/api/wfm/partner/prompt", handle_prompt)
 
 
 async def handle_status(request: web.Request) -> web.Response:
     """GET /api/wfm/partner/status - whether a Comfy API key is configured (the key itself is never returned)."""
     return web.json_response({"configured": _get_comfy_key() is not None})
+
+
+async def handle_check(request: web.Request) -> web.Response:
+    """POST /api/wfm/partner/check {class_types: [...]} -> {api_nodes: [...], unknown: [...]}.
+
+    Finds ComfyUI's paid API nodes. ``unknown`` lists nodes whose lookup failed."""
+    try:
+        body = await request.json()
+        classes = body["class_types"]
+        if not isinstance(classes, list) or len(classes) > 1000 or not all(isinstance(c, str) for c in classes):
+            raise ValueError
+    except (ValueError, KeyError, TypeError):
+        return web.json_response({"error": "class_types must be a list of node names"}, status=400)
+    out = {"api_nodes": [], "unknown": []}
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20, connect=5)) as sess:
+        for cls in sorted({c for c in classes if c}):
+            flag = await _is_api_node(sess, _local_base_url(), cls)
+            if flag is None:
+                out["unknown"].append(cls)
+            elif flag:
+                out["api_nodes"].append(cls)
+    return web.json_response(out)
 
 
 async def handle_prompt(request: web.Request) -> web.Response:

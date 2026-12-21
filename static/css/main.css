@@ -6207,6 +6207,14 @@ body {
     word-break: break-all;
 }
 
+/* "Run / don't" question shown before a Studio tool changes something */
+.wfm-ai-chat-msg-confirm {
+    align-self: flex-start;
+    max-width: 95%;
+    border: 1px solid #e5a00d;
+    word-break: break-word;
+}
+
 /* Action buttons under a ```prompt block */
 .wfm-ai-chat-msg-actions {
     margin-top: 6px;
