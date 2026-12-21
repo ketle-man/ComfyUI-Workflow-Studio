@@ -151,7 +151,7 @@ A beginner-oriented manual (covers v0.11.0, text-only edition without screenshot
 - English: [`docs/manual/en/`](docs/manual/en/) — ZIP: `Workflow_Studio_Manual_v0.11.0_en.zip`
 - 日本語: [`docs/manual/`](docs/manual/) — ZIP: `Workflow_Studio_Manual_v0.11.0.zip`
 
-An EPUB edition with screenshots (Japanese and English, v0.10.7) is available on [Google Drive](https://drive.google.com/drive/folders/14mOHcnLYrFgNrOo6fy7ELyFjjWrAoU-_?usp=sharing).
+An EPUB edition with screenshots (Japanese and English, v0.11.0) is available on [Google Drive](https://drive.google.com/drive/folders/14mOHcnLYrFgNrOo6fy7ELyFjjWrAoU-_?usp=sharing).
 
 ---
 
