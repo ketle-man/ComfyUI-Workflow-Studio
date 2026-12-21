@@ -3573,6 +3573,7 @@
                         <textarea id="wfm-ai-chat-input" class="wfm-ai-chat-input" placeholder="Type a message... (Enter to send, Shift+Enter for newline)"></textarea>
                         <div class="wfm-ai-chat-actions">
                             <button id="wfm-ai-chat-send-btn" class="wfm-btn wfm-btn-primary">Send</button>
+                            <button id="wfm-ai-chat-stop-btn" class="wfm-btn wfm-btn-danger" style="display:none;">Stop</button>
                             <button id="wfm-ai-chat-clear-btn" class="wfm-btn">Clear</button>
                             <span id="wfm-ai-chat-status" class="wfm-ai-trans-status"></span>
                             <label class="wfm-ai-chat-toggle-label" for="wfm-ai-chat-imggen-toggle">
@@ -3582,6 +3583,10 @@
                             <label class="wfm-ai-chat-toggle-label" for="wfm-ai-chat-check-toggle" id="wfm-ai-chat-check-label" title="Check generated images and SVGs with a vision decision model">
                                 <input type="checkbox" id="wfm-ai-chat-check-toggle">
                                 <span id="wfm-ai-chat-check-label-text">Check images</span>
+                            </label>
+                            <label class="wfm-ai-chat-toggle-label" for="wfm-ai-chat-tools-toggle" id="wfm-ai-chat-tools-label" title="Let the model search workflows, models, prompts and the Gallery (read-only)">
+                                <input type="checkbox" id="wfm-ai-chat-tools-toggle">
+                                <span id="wfm-ai-chat-tools-label-text">Studio tools</span>
                             </label>
                         </div>
                     </div>

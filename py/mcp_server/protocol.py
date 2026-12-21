@@ -5,14 +5,10 @@ no Mcp-Session-Id). The 2026-07-28 stateless revision is not implemented yet: it
 server/discover probe gets a "method not found" so dual-era clients fall back to initialize.
 """
 
-import logging
 import re
-import time
 
 from ..config import PLUGIN_DIR
 from . import tools as T
-
-logger = logging.getLogger(__name__)
 
 SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"]
 LATEST = SUPPORTED_VERSIONS[0]
@@ -120,21 +116,8 @@ async def _call_tool(id_, params, api, allow_write):
     if t["group"] == "write" and not allow_write:
         return _tool_result(id_, f"'{name}' is a write tool. Turn on 'Allow write tools' in the Workflow Studio "
                                  "Settings tab (MCP Server section) to use it.", True)
-    args = params.get("arguments") or {}
-    problem = T.validate(t["inputSchema"], args)
-    if problem:
-        return _tool_result(id_, f"Invalid arguments: {problem}", True)
-    t0 = time.monotonic()
-    try:
-        data = await t["handler"](api, args)
-        logger.info("[WFS MCP] %s ok (%.0f ms)", name, (time.monotonic() - t0) * 1000)
-        return _tool_result(id_, T.to_text(data), False)
-    except T.ToolError as e:
-        logger.info("[WFS MCP] %s failed: %s", name, str(e)[:200])
-        return _tool_result(id_, str(e), True)
-    except Exception as e:  # pragma: no cover - unexpected bug
-        logger.exception("[WFS MCP] %s crashed", name)
-        return _tool_result(id_, f"Internal error: {e}", True)
+    text, is_error = await T.run_tool(t, params.get("arguments") or {}, api)
+    return _tool_result(id_, text, is_error)
 
 
 def _tool_result(id_, text, is_error):

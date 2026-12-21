@@ -9,9 +9,11 @@ Groups:
   write - edits, renames or deletes user data (listed only when "Allow write tools" is on)
 """
 
+import asyncio
 import json
 import logging
 import re
+import time
 from urllib.parse import quote, urlencode
 
 import aiohttp
@@ -633,6 +635,28 @@ def to_text(result) -> str:
     if len(text) > MAX_TEXT:
         text = text[:MAX_TEXT] + f"\n... [truncated: {len(text) - MAX_TEXT} more characters. Narrow the request with search/limit.]"
     return text
+
+
+async def run_tool(tool, args, api, *, fmt=to_text, timeout=None, log_tag="WFS MCP"):
+    """Validate, run and format one tool call. Returns (text, is_error); never raises for tool failures."""
+    problem = validate(tool["inputSchema"], args)
+    if problem:
+        return f"Invalid arguments: {problem}", True
+    name = tool["name"]
+    t0 = time.monotonic()
+    try:
+        data = await asyncio.wait_for(tool["handler"](api, args), timeout)
+        logger.info("[%s] %s ok (%.0f ms)", log_tag, name, (time.monotonic() - t0) * 1000)
+        return fmt(data), False
+    except ToolError as e:
+        logger.info("[%s] %s failed: %s", log_tag, name, str(e)[:200])
+        return str(e), True
+    except asyncio.TimeoutError:
+        logger.info("[%s] %s timed out after %ss", log_tag, name, timeout)
+        return f"Timed out after {timeout}s: {name}", True
+    except Exception as e:  # pragma: no cover - unexpected bug
+        logger.exception("[%s] %s crashed", log_tag, name)
+        return f"Internal error: {e}", True
 
 
 # ── resources ──────────────────────────────────────────────────────────────

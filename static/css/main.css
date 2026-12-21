@@ -6186,6 +6186,27 @@ body {
     opacity: 0.85;
 }
 
+/* Studio tool call: one collapsed row (chat-tools.js) */
+.wfm-ai-chat-msg-tool {
+    align-self: flex-start;
+    max-width: 95%;
+    padding: 4px 10px;
+    border: 1px dashed var(--wfm-border);
+    color: var(--wfm-text-secondary, var(--wfm-text));
+    font-size: 11px;
+    white-space: normal;
+}
+.wfm-ai-chat-msg-tool summary { cursor: pointer; }
+.wfm-ai-chat-msg-tool.is-error summary { color: #e5a00d; }
+.wfm-ai-chat-tool-label { margin-top: 6px; font-weight: 600; }
+.wfm-ai-chat-msg-tool pre {
+    margin: 2px 0 4px;
+    max-height: 200px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
 /* Action buttons under a ```prompt block */
 .wfm-ai-chat-msg-actions {
     margin-top: 6px;

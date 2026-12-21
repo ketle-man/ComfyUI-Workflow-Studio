@@ -18,6 +18,9 @@ import { renderMarkdown } from "./chat-markdown.js";
 import { isPlamoModel, buildPlamoMessages, cleanPlamoOutput } from "./plamo-chat.js";
 import { buildWorkflowDetailContext, buildLogsContext } from "./chat-context.js";
 import { openLabPlanData } from "./lab-tab.js";
+import {
+    loadStudioTools, callStudioTool, selectStudioTools, toFunctionTool, buildToolRules, compactOldResults, runToolLoop,
+} from "./chat-tools.js";
 import { listOcrModels, supportsBoxes, runOcr, renderOcrOverlay } from "./ocr-tools.js";
 
 const SETTINGS_KEY = "wfm_ai_settings";
@@ -138,11 +141,12 @@ async function callVLM(url, backend, model, prompt, base64Image, mimeType, setti
 // so it never reaches the frontend — see py/routes/unsloth_routes.py)
 // ============================================
 
-async function unslothProxy(baseUrl, path, method, payload) {
+async function unslothProxy(baseUrl, path, method, payload, signal) {
     const res = await fetch("/api/wfm/unsloth/proxy", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ baseUrl, path, method, payload }),
+        signal,
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
@@ -658,7 +662,15 @@ function _formatMessagesForBackend(messages, backend) {
     });
 }
 
+async function _chatHttpError(res) {
+    const data = await res.json().catch(() => null);
+    const detail = data?.error?.message || data?.error;
+    return new Error(`HTTP ${res.status}${typeof detail === "string" && detail ? `: ${detail}` : ""}`);
+}
+
+// settings.signal（AbortSignal）を渡すと途中で中止できる
 async function callChat(url, backend, model, messages, tools, settings = {}) {
+    const { signal } = settings;
     const formattedMessages = _formatMessagesForBackend(messages, backend);
     if (backend === "ollama") {
         const body = _applyGenOptions({ model, messages: formattedMessages, stream: false }, backend, settings);
@@ -667,15 +679,16 @@ async function callChat(url, backend, model, messages, tools, settings = {}) {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
+            signal,
         });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) throw await _chatHttpError(res);
         const message = (await res.json()).message || {};
         const content = message.content || "";
         return { content: settings.thinkingMode ? content : stripThinkingTags(content), toolCalls: message.tool_calls || null };
     } else if (backend === "unsloth") {
         const body = _applyGenOptions({ model, messages: formattedMessages, stream: false }, backend, settings);
         if (tools) { body.tools = tools; body.tool_choice = "auto"; }
-        const data = await unslothProxy(url, "/v1/chat/completions", "POST", body);
+        const data = await unslothProxy(url, "/v1/chat/completions", "POST", body, signal);
         const message = data.choices?.[0]?.message || {};
         const content = _unslothContent(message);
         return { content: settings.thinkingMode ? content : stripThinkingTags(content), toolCalls: message.tool_calls || null };
@@ -686,8 +699,9 @@ async function callChat(url, backend, model, messages, tools, settings = {}) {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
+            signal,
         });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) throw await _chatHttpError(res);
         const message = (await res.json()).choices?.[0]?.message || {};
         const content = message.content || "";
         return { content: settings.thinkingMode ? content : stripThinkingTags(content), toolCalls: message.tool_calls || null };
@@ -1168,6 +1182,7 @@ const _chat = {
     messagesEl: null,
     statusEl: null,
     sendBtn: null,
+    abort: null,        // 応答待ち・ツール実行中の AbortController（停止ボタンと Clear が使う）
     busy: 0,            // 実行中の処理数（送信・修正ループ）。0 になるまで送信ボタンを無効にする
 };
 
@@ -1194,7 +1209,8 @@ function _isImageCheckEnabled() {
 }
 
 // 選択中スキル・バックエンド設定を反映した callChat 呼び出しの準備
-async function _prepareChatCall() {
+// studio: true なら WFS ツールの定義と使い方の規則を加える（通常送信だけ。修正ループはツールを渡さない）
+async function _prepareChatCall({ studio = false, canGenerate = false } = {}) {
     const settings = loadAiSettings();
     const { backend = "ollama", backendUrl, model } = settings;
     const url = backendUrl || getAiBackendDefaultUrl(backend);
@@ -1221,6 +1237,15 @@ async function _prepareChatCall() {
     if (skillTools.length) {
         systemPrompt += `\n\n## Skill reference files\nThis skill comes with these files. When the instructions point to one, or you need its details, call the read_skill_file tool with its path instead of guessing its content:\n${skill.resources.map((r) => `- ${r}`).join("\n")}`;
     }
+    let studioTools = [];
+    if (studio) {
+        try {
+            studioTools = selectStudioTools(await loadStudioTools(), meta.tools);
+        } catch (e) {
+            appendChatBubble(_chat.messagesEl, "notice", t("aiChatToolsLoadFailed", e.message));
+        }
+        if (studioTools.length) systemPrompt += `\n\n${buildToolRules(studioTools.map((d) => d.name), { canGenerate })}`;
+    }
     const buildMessages = () => systemPrompt.trim()
         ? [{ role: "system", content: systemPrompt.trim() }, ..._chat.history]
         : _chat.history;
@@ -1230,7 +1255,7 @@ async function _prepareChatCall() {
         const reply = await callChat(url, backend, model, messages, undefined, { ...settings, ...extra });
         return reply.content || "";
     };
-    return { url, backend, model, settings, chatSettings, meta, buildMessages, rawChat, skill, skillTools };
+    return { url, backend, model, settings, chatSettings, meta, buildMessages, rawChat, skill, skillTools, studioTools };
 }
 
 function _readSkillFileTool(resources) {
@@ -1253,34 +1278,56 @@ function _readSkillFileTool(resources) {
 const MAX_SKILL_FILE_READS = 3;
 const MAX_TOOL_RESULT_CHARS = 12000;
 
-// read_skill_file の呼び出しを処理して会話を続ける（最大 MAX_SKILL_FILE_READS 回）。
-// 他のツール（generate_image）が呼ばれた応答や、ツール無しの応答になった時点で返す。
-async function _resolveSkillFileReads(reply, call, tools) {
-    let reads = 0;
-    while (reads < MAX_SKILL_FILE_READS) {
-        const calls = (reply.toolCalls || []).filter((tc) => (tc.function?.name || tc.name) === "read_skill_file");
-        if (!calls.length || !call.skill?.folder) return reply;
-        _chat.history.push({ role: "assistant", content: reply.content || "", tool_calls: reply.toolCalls });
-        for (const tc of calls) {
-            const path = String(_parseToolArgs(tc).path || "");
-            let content;
-            try {
-                const res = await fetch(`/api/wfm/skills/resource?skill=${encodeURIComponent(call.skill.folder)}&path=${encodeURIComponent(path)}`);
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-                content = String(data.content || "").slice(0, MAX_TOOL_RESULT_CHARS);
-                appendChatBubble(_chat.messagesEl, "notice", t("aiChatSkillFileRead", path));
-            } catch (e) {
-                content = `Error: could not read "${path}": ${e.message}`;
-            }
-            _chat.history.push(call.backend === "ollama"
-                ? { role: "tool", content, tool_name: "read_skill_file" }
-                : { role: "tool", content, tool_call_id: tc.id });
-        }
-        reads++;
-        reply = await callChat(call.url, call.backend, call.model, call.buildMessages(), tools, call.chatSettings);
+async function _readSkillFile(skill, args) {
+    const path = String(args.path || "");
+    try {
+        const res = await fetch(`/api/wfm/skills/resource?skill=${encodeURIComponent(skill.folder)}&path=${encodeURIComponent(path)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        appendChatBubble(_chat.messagesEl, "notice", t("aiChatSkillFileRead", path));
+        return { ok: true, text: String(data.content || "").slice(0, MAX_TOOL_RESULT_CHARS) };
+    } catch (e) {
+        return { ok: false, text: `Error: could not read "${path}": ${e.message}` };
     }
-    return reply;
+}
+
+// 実行した WFS ツールを折りたたみの1行で会話に出す。結果は外部由来の文字列を含むので必ず textContent で入れる
+function _appendToolRow({ name, args, ok, text, count }) {
+    const box = document.createElement("details");
+    box.className = `wfm-ai-chat-msg wfm-ai-chat-msg-tool${ok ? "" : " is-error"}`;
+    const summary = document.createElement("summary");
+    const note = !ok ? t("aiChatToolFailed") : count != null ? t("aiChatToolCount", count) : t("aiChatToolDone");
+    summary.textContent = `🔧 ${name} — ${note}`;
+    box.appendChild(summary);
+    for (const [label, value] of [[t("aiChatToolArgs"), JSON.stringify(args ?? {}, null, 1)], [t("aiChatToolResult"), text]]) {
+        const head = document.createElement("div");
+        head.className = "wfm-ai-chat-tool-label";
+        head.textContent = label;
+        const pre = document.createElement("pre");
+        pre.textContent = value;
+        box.append(head, pre);
+    }
+    _chat.messagesEl.appendChild(box);
+    _chat.messagesEl.scrollTop = _chat.messagesEl.scrollHeight;
+}
+
+// ツール付きの問い合わせ。引数の JSON が壊れて届いたときは1回だけやり直す
+async function _askWithTools(call, tools) {
+    const ask = () => callChat(call.url, call.backend, call.model, call.buildMessages(), tools, call.chatSettings);
+    const toolError = (message) => Object.assign(new Error(message), { isToolError: true }); // 接続エラーと区別して表示する
+    const broken = (e) => /invalid tool call arguments/i.test(e.message);
+    try {
+        return await ask();
+    } catch (e) {
+        if (tools && /does not support tools/i.test(e.message)) throw toolError(t("aiChatToolsUnsupported", call.model));
+        if (!tools || !broken(e)) throw e;
+    }
+    try {
+        return await ask();
+    } catch (e) {
+        if (!broken(e)) throw e;
+        throw toolError(t(parseInt(call.settings.maxTokens, 10) > 0 ? "aiChatToolArgsBrokenMax" : "aiChatToolArgsBroken"));
+    }
 }
 
 // 画像を生成してチャットに表示し、チェックが有効なら判定まで行う。
@@ -1781,6 +1828,14 @@ function initChatTab() {
         _clearToolsImage();
     });
 
+    const toolsToggle = document.getElementById("wfm-ai-chat-tools-toggle");
+    if (toolsToggle) {
+        toolsToggle.checked = loadAiSettings().chatStudioToolsEnabled === true;
+        toolsToggle.addEventListener("change", () => saveAiSettings({ chatStudioToolsEnabled: toolsToggle.checked }));
+    }
+    const stopBtn = document.getElementById("wfm-ai-chat-stop-btn");
+    stopBtn?.addEventListener("click", () => _chat.abort?.abort());
+
     initSkillManager();
 
     // 会話履歴は吹き出し内ボタン（画像チェックの修正など）からも使うのでモジュール共有の _chat に置く
@@ -1814,6 +1869,7 @@ function initChatTab() {
 
         inputEl.value = "";
         inputEl.style.height = "";
+        compactOldResults(chatHistory);
         const userEntry = { role: "user", content: text };
         if (_toolsImage) userEntry.images = [{ base64: _toolsImage.base64, mimeType: _toolsImage.mimeType }];
         chatHistory.push(userEntry);
@@ -1828,19 +1884,52 @@ function initChatTab() {
         // 失敗時にこの送信で追加した履歴・吹き出しをまとめて取り消すための位置
         const historyMark = chatHistory.length - 1;
         const domMark = messagesEl.children.length - 1;
+        const abort = new AbortController();
+        _chat.abort = abort;
+        if (stopBtn) stopBtn.style.display = "";
+        const endStoppable = () => {
+            if (_chat.abort === abort) _chat.abort = null;
+            if (stopBtn) stopBtn.style.display = "none";
+        };
+        let ranStudioTool = false;
 
         try {
-            const call = await _prepareChatCall();
+            const imgGenOn = imgGenToggle?.checked !== false;
+            const canGenerate = (m) => imgGenOn && (Array.isArray(m.tools) ? m.tools.includes("generate_image") : true);
+            const activeMeta = (await _getActiveSkill())?.meta || {};
+            const call = await _prepareChatCall({ studio: !!toolsToggle?.checked, canGenerate: canGenerate(activeMeta) });
             const { meta, chatSettings, buildMessages } = call;
+            chatSettings.signal = abort.signal;
             // metadata.tools が配列なら、その中に generate_image がある場合だけツールを渡す
             // （トグルがオフなら常に渡さない）。未指定のスキルは従来どおりトグルに従う。
-            const imgGenOn = imgGenToggle?.checked !== false;
-            const toolsAllowed = Array.isArray(meta.tools) ? meta.tools.includes("generate_image") : true;
-            const toolList = [...(imgGenOn && toolsAllowed ? IMAGE_GEN_TOOLS : []), ...call.skillTools];
+            const toolList = [...(canGenerate(meta) ? IMAGE_GEN_TOOLS : []), ...call.skillTools, ...call.studioTools.map(toFunctionTool)];
             const tools = toolList.length ? toolList : undefined;
 
-            let reply = await callChat(url, backend, model, buildMessages(), tools, chatSettings);
-            reply = await _resolveSkillFileReads(reply, call, tools);
+            const handlers = {};
+            if (call.skillTools.length) {
+                handlers.read_skill_file = { maxCalls: MAX_SKILL_FILE_READS, run: (args) => _readSkillFile(call.skill, args) };
+            }
+            for (const { name } of call.studioTools) {
+                handlers[name] = { studio: true, run: (args, signal) => callStudioTool(name, args, signal) };
+            }
+            let reply = await runToolLoop({
+                reply: await _askWithTools(call, tools),
+                ask: (useTools) => {
+                    _setChatStatus(t("aiStatusChatting"));
+                    return _askWithTools(call, useTools ? tools : undefined);
+                },
+                history: chatHistory,
+                backend,
+                handlers,
+                terminal: ["generate_image"],
+                signal: abort.signal,
+                onStart: (name) => _setChatStatus(t("aiChatToolRunning", name)),
+                onTool: (info) => {
+                    if (info.name === "read_skill_file") return; // 読み込みの通知は _readSkillFile が出す
+                    ranStudioTool = true;
+                    _appendToolRow(info);
+                },
+            });
 
             // metadata.output があれば応答を検証し、問題があれば具体的なエラーを添えて1回だけ再依頼する
             const outputType = typeof meta.output === "string" ? meta.output.toLowerCase() : "";
@@ -1860,6 +1949,7 @@ function initChatTab() {
                     }
                 }
             }
+            endStoppable(); // ここから先（画像生成とチェック）は停止ボタンの対象外
             const toolCall = reply.toolCalls?.find(
                 (tc) => (tc.function?.name || tc.name) === "generate_image"
             );
@@ -1887,13 +1977,24 @@ function initChatTab() {
             statusEl.textContent = "";
             statusEl.className = "wfm-ai-trans-status";
         } catch (err) {
-            chatHistory.length = Math.max(0, historyMark);
-            while (messagesEl.children.length > Math.max(0, domMark)) messagesEl.removeChild(messagesEl.lastChild);
-            inputEl.value = text;
-            statusEl.textContent = `${t("aiStatusConnectFail")}${err.message}`;
+            const stopped = abort.signal.aborted;
+            if (stopped && abort.signal.reason === "clear") return; // Clear で会話ごと消えている
+            chatHistory.length = Math.min(chatHistory.length, Math.max(0, historyMark));
+            // WFS ツールを実行済みなら、何をしたか分かるように吹き出しは残す（LLM に送る履歴だけ戻す）
+            if (!ranStudioTool) {
+                while (messagesEl.children.length > Math.max(0, domMark)) messagesEl.removeChild(messagesEl.lastChild);
+            }
+            inputEl.value ||= text;
+            if (stopped) {
+                if (ranStudioTool) appendChatBubble(messagesEl, "notice", t("aiChatStopped"));
+                _setChatStatus(t("aiChatStopped"));
+                return;
+            }
+            statusEl.textContent = err.isToolError ? err.message : `${t("aiStatusConnectFail")}${err.message}`;
             statusEl.className = "wfm-ai-trans-status wfm-ai-status-error";
             showToast(t("aiToastChatFailed") + err.message, "error");
         } finally {
+            endStoppable();
             _chat.busy = Math.max(0, _chat.busy - 1);
             sendBtn.disabled = _chat.busy > 0;
         }
@@ -1909,6 +2010,7 @@ function initChatTab() {
     });
 
     clearBtn.addEventListener("click", () => {
+        _chat.abort?.abort("clear");
         chatHistory.length = 0;
         _chat.lastRequest = "";
         messagesEl.innerHTML = "";

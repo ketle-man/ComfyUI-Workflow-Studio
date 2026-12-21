@@ -432,6 +432,12 @@ function applyI18nToHtml() {
     if (aiChatCheckLabelText) aiChatCheckLabelText.textContent = t("aiChatCheckToggle");
     const aiChatCheckLabel = document.getElementById("wfm-ai-chat-check-label");
     if (aiChatCheckLabel) aiChatCheckLabel.title = t("aiChatCheckToggleTip");
+    const aiChatToolsLabelText = document.getElementById("wfm-ai-chat-tools-label-text");
+    if (aiChatToolsLabelText) aiChatToolsLabelText.textContent = t("aiChatToolsToggle");
+    const aiChatToolsLabel = document.getElementById("wfm-ai-chat-tools-label");
+    if (aiChatToolsLabel) aiChatToolsLabel.title = t("aiChatToolsToggleTip");
+    const aiChatStopBtn = document.getElementById("wfm-ai-chat-stop-btn");
+    if (aiChatStopBtn) aiChatStopBtn.textContent = t("aiChatStopBtn");
     const aiCheckTitle = document.getElementById("wfm-ai-settings-check-title");
     if (aiCheckTitle) aiCheckTitle.textContent = t("aiSettingsCheckTitle");
     const aiJudgeLabel = document.getElementById("wfm-ai-judge-model-label");
