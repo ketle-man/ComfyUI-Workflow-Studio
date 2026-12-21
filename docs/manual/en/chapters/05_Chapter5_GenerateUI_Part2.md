@@ -122,7 +122,7 @@ You do not need to place nodes yourself: a **Gallery Feeder (WFS)** node is alre
 1. Import the sample in the Workflow tab and press **Load in GenerateUI**.
 2. In the Gallery, press the **F** button at the top left of the thumbnail of each image you want to process, to put it into the `__Feeder__` group.
 3. In the **Feeder** subtab, choose **[Gallery]**, choose the Gallery Feeder Node and the group, and press **Apply**.
-4. In the Model subtab, choose again the Checkpoint and VAE you have, and press **Apply** (the model names in the sample are those of the author's environment).
+4. In the Model subtab, choose again the Checkpoint and VAE you have (the model names in the sample are those of the author's environment).
 5. Set **After gen** to **Increment** and press **Run**.
 
 ---
@@ -199,7 +199,7 @@ If you run without a key, a message says that partner API authentication failed 
 
 ### How to use
 1. In the Workflow tab, load the Nano Banana sample (`ws_nano_banana_2_1_t2i`) into GenerateUI.
-2. Edit the prompt on the left side (Prompt) of the **Input** subtab and press **Apply**.
+2. Edit the prompt on the left side (Prompt) of the **Input** subtab.
 3. To use reference images, specify them on the image cards on the right side (Image) of the **Input** subtab.
 4. Press **Generate**.
 

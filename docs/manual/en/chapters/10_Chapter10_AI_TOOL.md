@@ -77,16 +77,18 @@ The screen is divided into four parts, all shown at the same time.
 | TOOLS | Reading images (VLM), reading text (OCR), making wildcards |
 | Settings | Settings for which AI software and model to use |
 
-> **Tip: Translate and Settings can be collapsed (v0.9.5+)**
-> Press the arrow (◀ / ▶) at the right end of the Translate or Settings header to collapse that part into a thin strip, giving Chat and TOOLS more room.
+> **Tip: Translate, TOOLS and Settings can be collapsed (v0.9.5+; TOOLS: v0.12.0+)**
+> Press the arrow (◀ / ▶) at the right end of the Translate, TOOLS or Settings header to collapse that part into a thin strip, giving Chat and the others more room.
 > Click anywhere on the strip to open it again. The collapsed state is kept the next time you open the tab.
 
 ### First: connect to the AI software in the settings
 1. In **Backend** under the settings, choose the software to use (for example Ollama).
 2. Check the address under **Connection**. If you use Ollama with its defaults, no change is needed.
 3. Press **Test Connection**. If it shows success, it is OK.
-4. Press **Refresh** next to **Model** and choose the model to use from the list.
-5. Press **Save Settings**.
+4. Choose the model to use from the list under **Model**.
+   The list is loaded when you open the tab. If you add a model later, press **Refresh**.
+
+Every change in the settings is saved automatically (v0.12.0+; before that you had to press **Save Settings**).
 
 > **Tip**
 > The settings here are shared with the **A (AI TOOL)** tab of the WS Library on the ComfyUI side.
@@ -119,7 +121,20 @@ The screen is divided into four parts, all shown at the same time.
 ### Chat
 Talk in the input box and send with **Enter** (**Shift + Enter** for a line break).
 It remembers the flow of the conversation, so follow-up requests such as "make it a brighter mood" also work.
-**Clear** resets the conversation.
+
+Conversations are saved automatically, so you can continue after reopening the page (v0.12.0+).
+
+| Operation | What happens |
+| --- | --- |
+| The list at the top of Chat | Opens a saved conversation (the latest 100) |
+| + New chat | Starts another conversation. The current one stays in the list |
+| The trash button | Deletes the open conversation. Generated image files are kept |
+| **Copy** under a reply | Copies the text of that reply |
+| Clicking an image | Shows it larger |
+
+> **Caution**
+> Conversations are saved in ComfyUI's `user/default/Workflow-Studio/ai_chats/` folder.
+> Beyond 100, the oldest ones are removed, so use **Copy** to keep anything important somewhere else.
 
 > **Tip: generating images from chat (advanced)**
 > If you use a model that supports "Tool Calling",
@@ -311,8 +326,7 @@ Get one that can read images with `ollama pull` (the author confirmed `d3:4b`, `
 > A decision model returns the probability of "yes" as a number, so uncertain answers can be told apart.
 
 1. In AI TOOL's **Settings**, under **Chat Image Check**, choose the **Judge model (Ollama decision model)** (press **Refresh** if the list is empty).
-2. Choose **Automatic fix rounds**. **0 (fix by button)** is recommended at first.
-3. Press **Save Settings**.
+2. Choose **Automatic fix rounds**. **0 (fix by button)** is recommended at first. The settings are saved automatically.
 
 ### How to use it
 1. Tick **Check images** below the chat input.
@@ -457,7 +471,7 @@ You do not need to enable the MCP server in the Settings tab (Chapter 11, 11-9).
 
 It can also search prompt presets, styles and wildcards, and check the generation queue, the history and the free VRAM.
 
-Each time the AI uses a tool, a line such as "🔧 list_workflows - 20 item(s)" appears in the conversation.
+Each time the AI uses a tool, a line such as "🔧 Search workflows - 20 item(s)" appears in the conversation.
 Click it to see what the AI asked for and what it got back.
 
 ### When it asks you first
@@ -488,7 +502,8 @@ In these cases buttons appear in the conversation, and nothing happens until you
 
 > **Summary of this chapter**
 > - If you prepare local AI (Ollama and so on), you can translate, chat and read images. What you type is not sent outside
-> - In the AI TOOL tab's settings, choose the backend, address and model, and test the connection
+> - In the AI TOOL tab's settings, choose the backend, address and model, and test the connection (changes are saved automatically)
+> - Chat conversations are saved automatically and can be reopened from the list at the top (the latest 100)
 > - The Prompt tab and Tagger tab have separate gear-button settings
 > - AI and image generation compete for VRAM. Free it with "Unload Model" or "VRAM Management (Ollama)"
 > - By default it connects only to AI on your own computer. Use `--listen` only on a trusted network

@@ -2,6 +2,7 @@
 
 Condensed version-by-version index of DEVLOG.md (each line: version + one-line summary of what changed and why). Full rationale, code details, and "How to apply" lessons live in the excluded DEVLOG.md itself; this index exists so graphify can extract a queryable semantic node per release without feeding the full log to the local Ollama model. Regenerate with `python tools/generate_doc_index.py devlog` whenever DEVLOG.md changes.
 
+- **v0.12.0（未リリース）** — 生成UI: Model / Settings の変更を自動で反映
 - **v0.11.0（2026-12-21）** — AI チャットから Workflow Studio のツールを使う（WFS ツール）
 - **v0.10.10（2026-12-20）** — G'MIC-Qt の起動パスの制限・コマンドプロンプトの使用をやめる
 - **v0.10.9（2026-12-05）** — MCP サーバーのセキュリティ修正（v0.10.8 の自動レビューの指摘）

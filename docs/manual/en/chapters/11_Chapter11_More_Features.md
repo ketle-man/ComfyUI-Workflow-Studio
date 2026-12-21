@@ -389,7 +389,7 @@ The Game tab generates images with the workflow chosen in its settings. The defa
 The Checkpoint saved in the sample is often not on your computer, so set it to your own model:
 
 1. Import `ws_game_sdxl_t2i.png` from the `workflows` folder into the Workflow tab, as in Chapter 4, section 4-8.
-2. Load the imported workflow into GenerateUI, choose one of your SDXL Checkpoints under **Model** and press **Apply** (Chapter 5).
+2. Load the imported workflow into GenerateUI, choose one of your SDXL Checkpoints under **Model** (Chapter 5).
 3. Save it under a name with **Save** (Chapter 5, "Saving the workflow you generated with").
 4. In the **Settings** tab on the right of the Game tab, choose the saved workflow under **Workflow**.
    If it is not in the list, press the **Reload workflow list** button next to it.

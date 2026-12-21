@@ -70,9 +70,13 @@ This means **the custom nodes the workflow needs are not installed**.
 ## 12-3 Generation troubles
 
 ### You changed a setting but the result did not change
-The most common cause is **forgetting to press Apply**.
-In GenerateUI, after changing the model or Settings values (steps, size and so on), the change is not reflected in the workflow unless you press **Apply** (Chapter 5, section 5-3).
-The Switches column at the right of the Settings tab is the exception: it takes effect the moment you click (Chapter 5, section 5-4).
+Model and Settings values (steps, size and so on) take effect as soon as you change them (v0.12.0+; Chapter 5, section 5-3). Check the following.
+
+- **You changed a LoRA** - only LoRA is not reflected until you press **Apply**.
+- **You changed it while a batch was running** - the new value takes effect after the batch ends.
+- **The item name is not green** - the loaded workflow has no node for that model, so changing it has no effect.
+- **You use v0.11.0 or earlier** - you need to press **Apply** after every change.
+
 Looking at the **Raw JSON** on the right lets you check the values actually reflected.
 
 ### It generates something different from the loaded workflow
@@ -84,7 +88,7 @@ Open the Batch subtab and turn off all the Batch Queue column checkboxes.
 If the model saved in the workflow is not on your computer, it may be replaced automatically with another model.
 In that case a message says the Checkpoint "..." was not found and was replaced with another model without warning.
 (From v0.8.7, if you have exactly one model with the same name that differs only in its folder, it is replaced with that one.)
-In the **Model** subtab of GenerateUI, choose the model you want to use again and press **Apply**.
+In the **Model** subtab of GenerateUI, choose the model you want to use again.
 
 If you always want to use the same model, the **Default Checkpoint** in the Settings tab is handy (Chapter 11, section 11-5).
 
@@ -264,6 +268,6 @@ When reporting, attaching the following information makes the cause easier to fi
 > **Summary of this chapter**
 > - When in trouble, first try "reload", "Refresh buttons" and "restarting ComfyUI"
 > - Red nodes mean missing custom nodes. Solve with ComfyUI Manager's Install Missing Custom Nodes
-> - When settings are not reflected, check for a forgotten Apply and a leftover Batch check
+> - When settings are not reflected, check for a forgotten Apply for LoRA and a leftover Batch check
 > - For out-of-memory, deal with it by unloading local AI and reviewing the image size
 > - When not solved, make use of the Help tab and GitHub Issues

@@ -2,12 +2,12 @@
 
 Don't Be Afraid of Nodes - Generate Images More Easily and Keep Them Organized
 
-- Covers: Workflow Studio v0.11.0
+- Covers: Workflow Studio v0.12.0
 - Author: ketle-man
 - (c) 2026 ketle-man
 
 This is the **text-only edition** (without screenshots) of the Kindle book.
-Chapter files are in the `chapters/` folder; the whole book in one file is `Workflow_Studio_Manual_v0.11.0_en.md`.
+Chapter files are in the `chapters/` folder; the whole book in one file is `Workflow_Studio_Manual_v0.12.0_en.md`.
 Screen examples are omitted, so please use the book together with Workflow Studio's Help tab.
 
 ---
@@ -144,7 +144,7 @@ It is written so that you can follow it if you know basic computer operations (c
 
 ## Version and environment covered
 
-- **Workflow Studio**: v0.11.0 (game pack ComfyUI-WFS-Games for the Game tab: v0.9.0)
+- **Workflow Studio**: v0.12.0 (game pack ComfyUI-WFS-Games for the Game tab: v0.9.0)
 - **ComfyUI**: the latest version at the time of writing
 - **OS**: Windows (screen examples are from Windows)
 
@@ -604,6 +604,7 @@ and check the roles of the buttons and the side panel added to the ComfyUI side.
 ## 3-1 The tabs and their roles
 
 When you open Workflow Studio, tabs are lined up in a row across the top of the screen.
+When the window is too narrow for all of them, turn the mouse wheel over the tab row to move it sideways (v0.12.0+; the side with more tabs is faded).
 
 From the left, there are the following tabs.
 It is enough to learn the tabs marked with a star under "Often used" first.
@@ -1144,8 +1145,9 @@ Now, to generate. At minimum, you check and set these three things.
 ### Step 1: Choose a model (Model)
 1. Open the **Model** subtab.
 2. In the **Checkpoint** field, choose a model you have.
-   If the list is long, typing characters in the box above the field narrows it down.
-3. Press the **Apply** button below the field.
+   If the list is long, typing characters in the box above the field narrows it down. Press Enter to pick the first match.
+
+The model you choose is written to the workflow right away (v0.12.0+).
 
 > **Tip: when a model cannot be found**
 > The model saved in a workflow may not be on your computer.
@@ -1157,14 +1159,20 @@ Now, to generate. At minimum, you check and set these three things.
 > From v0.8.7, if you have exactly one model with the same file name that differs only in its folder, it is replaced with that model instead of the first one.
 > (Official templates often save model names without a folder, and the old behavior could swap in an unrelated model.)
 >
-> In either case, choose the model you want to use from the list and press Apply.
+> In either case, choose the model you want to use from the list.
 > If choosing again each time is a nuisance, the **Default Checkpoint** in the Settings tab (Chapter 11) is handy.
 
-> **Caution: Don't forget Apply**
-> In GenerateUI, after changing a model or the Settings values (5-4), you must press **Apply** for them to be reflected in the workflow.
-> If you Generate without pressing Apply, the image is generated **with the values from before the change**.
-> When "I changed a setting but the result didn't change", suspect a forgotten Apply first.
-> (Only the prompt input fields are reflected automatically when you press Generate)
+> **Tip: changes are applied automatically (v0.12.0+)**
+> Models and Settings values (5-4) are written to the workflow as soon as you change them. You don't need to press **Apply**.
+> Up to v0.11.0, the image was generated with the old values unless you pressed Apply. If you use an older version, press Apply or update Workflow Studio.
+
+> **Caution: LoRA still needs Apply**
+> Only the LoRA fields still take effect when you press **Apply**.
+> This is because Apply for LoRA may also rewrite the prompt text, not just the workflow.
+
+> **Caution: when you edit the Raw JSON yourself**
+> If you edit the Raw JSON on the right by hand, press the Raw JSON's **Apply** first.
+> If you change another field without pressing it, your edits are lost.
 
 > **Tip**
 > Item names shown in bright green are items for which the loaded workflow contains a node for that model.
@@ -1180,15 +1188,15 @@ Now, to generate. At minimum, you check and set these three things.
    a cute cat sitting on a windowsill, sunlight, soft colors, high quality
    ```
 
-3. Press **Apply** for the **Positive Prompt**.
-4. If needed, enter in the **Negative Prompt** field what you do not want drawn, and press **Apply** for that too.
-
-> Even if you forget Apply, the prompt is reflected automatically when you press Generate.
-> However, you can check the reflected result in the Raw JSON (right side), so it is reassuring to get into the habit of pressing Apply.
+3. If needed, enter in the **Negative Prompt** field what you do not want drawn.
 
    ```
    low quality, blurry, bad anatomy
    ```
+
+> **Tip**
+> The prompt is reflected automatically when you press Generate.
+> To check it in the Raw JSON (right side) first, press **Apply** and it is reflected on the spot.
 
 > **Tip**
 > Pressing the **reset arrow** button next to Apply returns the contents of the field to the value currently reflected in the workflow.
@@ -1230,7 +1238,7 @@ The Settings tab is divided into three columns.
 - **Latent Image (middle)** - settings for the size and number of images
 - **Switches (right, v0.9.6+)** - the on/off settings inside the workflow
 
-Here too, for KSampler and Latent Image, don't forget to press **Apply** on each block after changing values (the Switches column needs no Apply).
+In every column, a change is written to the workflow right away (KSampler and Latent Image: v0.12.0+).
 
 ### KSampler items
 | Item | Meaning | Rule of thumb for beginners |
@@ -1306,7 +1314,7 @@ This is the shortest path to getting used to image generation.
 > **Summary of this chapter (first half)**
 > - Select in the Workflow tab and press "Load in GenerateUI" to edit in GenerateUI
 > - The basics are the three subtabs Input (prompt), Model (model) and Settings (detailed settings)
-> - After changing the model or Settings values, always press **Apply**. If you forget, it generates with the values from before the change (prompts and the Settings Switches column are reflected automatically)
+> - Model and Settings values are applied as soon as you change them (v0.12.0+). **Apply** is needed only for LoRA and after editing the Raw JSON by hand
 > - Generate to produce. Alt + Apply reflects and generates in one go
 > - If you set the seed to Fixed, you can keep a picture you like and compare by changing conditions. To use the workflow's seed as it is, use Workflow
 
@@ -1436,7 +1444,7 @@ You do not need to place nodes yourself: a **Gallery Feeder (WFS)** node is alre
 1. Import the sample in the Workflow tab and press **Load in GenerateUI**.
 2. In the Gallery, press the **F** button at the top left of the thumbnail of each image you want to process, to put it into the `__Feeder__` group.
 3. In the **Feeder** subtab, choose **[Gallery]**, choose the Gallery Feeder Node and the group, and press **Apply**.
-4. In the Model subtab, choose again the Checkpoint and VAE you have, and press **Apply** (the model names in the sample are those of the author's environment).
+4. In the Model subtab, choose again the Checkpoint and VAE you have (the model names in the sample are those of the author's environment).
 5. Set **After gen** to **Increment** and press **Run**.
 
 ---
@@ -1513,7 +1521,7 @@ If you run without a key, a message says that partner API authentication failed 
 
 ### How to use
 1. In the Workflow tab, load the Nano Banana sample (`ws_nano_banana_2_1_t2i`) into GenerateUI.
-2. Edit the prompt on the left side (Prompt) of the **Input** subtab and press **Apply**.
+2. Edit the prompt on the left side (Prompt) of the **Input** subtab.
 3. To use reference images, specify them on the image cards on the right side (Image) of the **Input** subtab.
 4. Press **Generate**.
 
@@ -2699,16 +2707,18 @@ The screen is divided into four parts, all shown at the same time.
 | TOOLS | Reading images (VLM), reading text (OCR), making wildcards |
 | Settings | Settings for which AI software and model to use |
 
-> **Tip: Translate and Settings can be collapsed (v0.9.5+)**
-> Press the arrow (◀ / ▶) at the right end of the Translate or Settings header to collapse that part into a thin strip, giving Chat and TOOLS more room.
+> **Tip: Translate, TOOLS and Settings can be collapsed (v0.9.5+; TOOLS: v0.12.0+)**
+> Press the arrow (◀ / ▶) at the right end of the Translate, TOOLS or Settings header to collapse that part into a thin strip, giving Chat and the others more room.
 > Click anywhere on the strip to open it again. The collapsed state is kept the next time you open the tab.
 
 ### First: connect to the AI software in the settings
 1. In **Backend** under the settings, choose the software to use (for example Ollama).
 2. Check the address under **Connection**. If you use Ollama with its defaults, no change is needed.
 3. Press **Test Connection**. If it shows success, it is OK.
-4. Press **Refresh** next to **Model** and choose the model to use from the list.
-5. Press **Save Settings**.
+4. Choose the model to use from the list under **Model**.
+   The list is loaded when you open the tab. If you add a model later, press **Refresh**.
+
+Every change in the settings is saved automatically (v0.12.0+; before that you had to press **Save Settings**).
 
 > **Tip**
 > The settings here are shared with the **A (AI TOOL)** tab of the WS Library on the ComfyUI side.
@@ -2741,7 +2751,20 @@ The screen is divided into four parts, all shown at the same time.
 ### Chat
 Talk in the input box and send with **Enter** (**Shift + Enter** for a line break).
 It remembers the flow of the conversation, so follow-up requests such as "make it a brighter mood" also work.
-**Clear** resets the conversation.
+
+Conversations are saved automatically, so you can continue after reopening the page (v0.12.0+).
+
+| Operation | What happens |
+| --- | --- |
+| The list at the top of Chat | Opens a saved conversation (the latest 100) |
+| + New chat | Starts another conversation. The current one stays in the list |
+| The trash button | Deletes the open conversation. Generated image files are kept |
+| **Copy** under a reply | Copies the text of that reply |
+| Clicking an image | Shows it larger |
+
+> **Caution**
+> Conversations are saved in ComfyUI's `user/default/Workflow-Studio/ai_chats/` folder.
+> Beyond 100, the oldest ones are removed, so use **Copy** to keep anything important somewhere else.
 
 > **Tip: generating images from chat (advanced)**
 > If you use a model that supports "Tool Calling",
@@ -2933,8 +2956,7 @@ Get one that can read images with `ollama pull` (the author confirmed `d3:4b`, `
 > A decision model returns the probability of "yes" as a number, so uncertain answers can be told apart.
 
 1. In AI TOOL's **Settings**, under **Chat Image Check**, choose the **Judge model (Ollama decision model)** (press **Refresh** if the list is empty).
-2. Choose **Automatic fix rounds**. **0 (fix by button)** is recommended at first.
-3. Press **Save Settings**.
+2. Choose **Automatic fix rounds**. **0 (fix by button)** is recommended at first. The settings are saved automatically.
 
 ### How to use it
 1. Tick **Check images** below the chat input.
@@ -3079,7 +3101,7 @@ You do not need to enable the MCP server in the Settings tab (Chapter 11, 11-9).
 
 It can also search prompt presets, styles and wildcards, and check the generation queue, the history and the free VRAM.
 
-Each time the AI uses a tool, a line such as "🔧 list_workflows - 20 item(s)" appears in the conversation.
+Each time the AI uses a tool, a line such as "🔧 Search workflows - 20 item(s)" appears in the conversation.
 Click it to see what the AI asked for and what it got back.
 
 ### When it asks you first
@@ -3110,7 +3132,8 @@ In these cases buttons appear in the conversation, and nothing happens until you
 
 > **Summary of this chapter**
 > - If you prepare local AI (Ollama and so on), you can translate, chat and read images. What you type is not sent outside
-> - In the AI TOOL tab's settings, choose the backend, address and model, and test the connection
+> - In the AI TOOL tab's settings, choose the backend, address and model, and test the connection (changes are saved automatically)
+> - Chat conversations are saved automatically and can be reopened from the list at the top (the latest 100)
 > - The Prompt tab and Tagger tab have separate gear-button settings
 > - AI and image generation compete for VRAM. Free it with "Unload Model" or "VRAM Management (Ollama)"
 > - By default it connects only to AI on your own computer. Use `--listen` only on a trusted network
@@ -3513,7 +3536,7 @@ The Game tab generates images with the workflow chosen in its settings. The defa
 The Checkpoint saved in the sample is often not on your computer, so set it to your own model:
 
 1. Import `ws_game_sdxl_t2i.png` from the `workflows` folder into the Workflow tab, as in Chapter 4, section 4-8.
-2. Load the imported workflow into GenerateUI, choose one of your SDXL Checkpoints under **Model** and press **Apply** (Chapter 5).
+2. Load the imported workflow into GenerateUI, choose one of your SDXL Checkpoints under **Model** (Chapter 5).
 3. Save it under a name with **Save** (Chapter 5, "Saving the workflow you generated with").
 4. In the **Settings** tab on the right of the Game tab, choose the saved workflow under **Workflow**.
    If it is not in the list, press the **Reload workflow list** button next to it.
@@ -3804,9 +3827,13 @@ This means **the custom nodes the workflow needs are not installed**.
 ## 12-3 Generation troubles
 
 ### You changed a setting but the result did not change
-The most common cause is **forgetting to press Apply**.
-In GenerateUI, after changing the model or Settings values (steps, size and so on), the change is not reflected in the workflow unless you press **Apply** (Chapter 5, section 5-3).
-The Switches column at the right of the Settings tab is the exception: it takes effect the moment you click (Chapter 5, section 5-4).
+Model and Settings values (steps, size and so on) take effect as soon as you change them (v0.12.0+; Chapter 5, section 5-3). Check the following.
+
+- **You changed a LoRA** - only LoRA is not reflected until you press **Apply**.
+- **You changed it while a batch was running** - the new value takes effect after the batch ends.
+- **The item name is not green** - the loaded workflow has no node for that model, so changing it has no effect.
+- **You use v0.11.0 or earlier** - you need to press **Apply** after every change.
+
 Looking at the **Raw JSON** on the right lets you check the values actually reflected.
 
 ### It generates something different from the loaded workflow
@@ -3818,7 +3845,7 @@ Open the Batch subtab and turn off all the Batch Queue column checkboxes.
 If the model saved in the workflow is not on your computer, it may be replaced automatically with another model.
 In that case a message says the Checkpoint "..." was not found and was replaced with another model without warning.
 (From v0.8.7, if you have exactly one model with the same name that differs only in its folder, it is replaced with that one.)
-In the **Model** subtab of GenerateUI, choose the model you want to use again and press **Apply**.
+In the **Model** subtab of GenerateUI, choose the model you want to use again.
 
 If you always want to use the same model, the **Default Checkpoint** in the Settings tab is handy (Chapter 11, section 11-5).
 
@@ -3998,7 +4025,7 @@ When reporting, attaching the following information makes the cause easier to fi
 > **Summary of this chapter**
 > - When in trouble, first try "reload", "Refresh buttons" and "restarting ComfyUI"
 > - Red nodes mean missing custom nodes. Solve with ComfyUI Manager's Install Missing Custom Nodes
-> - When settings are not reflected, check for a forgotten Apply and a leftover Batch check
+> - When settings are not reflected, check for a forgotten Apply for LoRA and a leftover Batch check
 > - For out-of-memory, deal with it by unloading local AI and reviewing the image size
 > - When not solved, make use of the Help tab and GitHub Issues
 
@@ -4013,7 +4040,7 @@ The main terms that appear in this book, in alphabetical order.
 | Term | Meaning | In this book |
 | --- | --- | --- |
 | API format / UI format | The save format of a workflow. UI format includes things such as node positions; API format contains only the processing content | Chapter 4 |
-| Apply | The button in GenerateUI that reflects changed values into the workflow | Chapter 5 |
+| Apply | The button in GenerateUI that reflects changed values into the workflow. Needed for LoRA and the Raw JSON; model and Settings values are applied automatically (v0.12.0+) | Chapter 5 |
 | Badge | A colored label attached to a workflow or model | Chapter 4 |
 | Batch generation | Automatically generating in bulk while changing conditions | Chapter 5 |
 | Canvas | The work space where nodes are laid out on ComfyUI's node screen | Chapter 3 |

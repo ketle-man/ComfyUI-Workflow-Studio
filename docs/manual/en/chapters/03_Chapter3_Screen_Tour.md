@@ -9,6 +9,7 @@ and check the roles of the buttons and the side panel added to the ComfyUI side.
 ## 3-1 The tabs and their roles
 
 When you open Workflow Studio, tabs are lined up in a row across the top of the screen.
+When the window is too narrow for all of them, turn the mouse wheel over the tab row to move it sideways (v0.12.0+; the side with more tabs is faded).
 
 From the left, there are the following tabs.
 It is enough to learn the tabs marked with a star under "Often used" first.

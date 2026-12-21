@@ -7,7 +7,7 @@ The main terms that appear in this book, in alphabetical order.
 | Term | Meaning | In this book |
 | --- | --- | --- |
 | API format / UI format | The save format of a workflow. UI format includes things such as node positions; API format contains only the processing content | Chapter 4 |
-| Apply | The button in GenerateUI that reflects changed values into the workflow | Chapter 5 |
+| Apply | The button in GenerateUI that reflects changed values into the workflow. Needed for LoRA and the Raw JSON; model and Settings values are applied automatically (v0.12.0+) | Chapter 5 |
 | Badge | A colored label attached to a workflow or model | Chapter 4 |
 | Batch generation | Automatically generating in bulk while changing conditions | Chapter 5 |
 | Canvas | The work space where nodes are laid out on ComfyUI's node screen | Chapter 3 |

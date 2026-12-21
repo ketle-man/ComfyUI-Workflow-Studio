@@ -88,8 +88,9 @@ Now, to generate. At minimum, you check and set these three things.
 ### Step 1: Choose a model (Model)
 1. Open the **Model** subtab.
 2. In the **Checkpoint** field, choose a model you have.
-   If the list is long, typing characters in the box above the field narrows it down.
-3. Press the **Apply** button below the field.
+   If the list is long, typing characters in the box above the field narrows it down. Press Enter to pick the first match.
+
+The model you choose is written to the workflow right away (v0.12.0+).
 
 > **Tip: when a model cannot be found**
 > The model saved in a workflow may not be on your computer.
@@ -101,14 +102,20 @@ Now, to generate. At minimum, you check and set these three things.
 > From v0.8.7, if you have exactly one model with the same file name that differs only in its folder, it is replaced with that model instead of the first one.
 > (Official templates often save model names without a folder, and the old behavior could swap in an unrelated model.)
 >
-> In either case, choose the model you want to use from the list and press Apply.
+> In either case, choose the model you want to use from the list.
 > If choosing again each time is a nuisance, the **Default Checkpoint** in the Settings tab (Chapter 11) is handy.
 
-> **Caution: Don't forget Apply**
-> In GenerateUI, after changing a model or the Settings values (5-4), you must press **Apply** for them to be reflected in the workflow.
-> If you Generate without pressing Apply, the image is generated **with the values from before the change**.
-> When "I changed a setting but the result didn't change", suspect a forgotten Apply first.
-> (Only the prompt input fields are reflected automatically when you press Generate)
+> **Tip: changes are applied automatically (v0.12.0+)**
+> Models and Settings values (5-4) are written to the workflow as soon as you change them. You don't need to press **Apply**.
+> Up to v0.11.0, the image was generated with the old values unless you pressed Apply. If you use an older version, press Apply or update Workflow Studio.
+
+> **Caution: LoRA still needs Apply**
+> Only the LoRA fields still take effect when you press **Apply**.
+> This is because Apply for LoRA may also rewrite the prompt text, not just the workflow.
+
+> **Caution: when you edit the Raw JSON yourself**
+> If you edit the Raw JSON on the right by hand, press the Raw JSON's **Apply** first.
+> If you change another field without pressing it, your edits are lost.
 
 > **Tip**
 > Item names shown in bright green are items for which the loaded workflow contains a node for that model.
@@ -124,15 +131,15 @@ Now, to generate. At minimum, you check and set these three things.
    a cute cat sitting on a windowsill, sunlight, soft colors, high quality
    ```
 
-3. Press **Apply** for the **Positive Prompt**.
-4. If needed, enter in the **Negative Prompt** field what you do not want drawn, and press **Apply** for that too.
-
-> Even if you forget Apply, the prompt is reflected automatically when you press Generate.
-> However, you can check the reflected result in the Raw JSON (right side), so it is reassuring to get into the habit of pressing Apply.
+3. If needed, enter in the **Negative Prompt** field what you do not want drawn.
 
    ```
    low quality, blurry, bad anatomy
    ```
+
+> **Tip**
+> The prompt is reflected automatically when you press Generate.
+> To check it in the Raw JSON (right side) first, press **Apply** and it is reflected on the spot.
 
 > **Tip**
 > Pressing the **reset arrow** button next to Apply returns the contents of the field to the value currently reflected in the workflow.
@@ -174,7 +181,7 @@ The Settings tab is divided into three columns.
 - **Latent Image (middle)** - settings for the size and number of images
 - **Switches (right, v0.9.6+)** - the on/off settings inside the workflow
 
-Here too, for KSampler and Latent Image, don't forget to press **Apply** on each block after changing values (the Switches column needs no Apply).
+In every column, a change is written to the workflow right away (KSampler and Latent Image: v0.12.0+).
 
 ### KSampler items
 | Item | Meaning | Rule of thumb for beginners |
@@ -250,6 +257,6 @@ This is the shortest path to getting used to image generation.
 > **Summary of this chapter (first half)**
 > - Select in the Workflow tab and press "Load in GenerateUI" to edit in GenerateUI
 > - The basics are the three subtabs Input (prompt), Model (model) and Settings (detailed settings)
-> - After changing the model or Settings values, always press **Apply**. If you forget, it generates with the values from before the change (prompts and the Settings Switches column are reflected automatically)
+> - Model and Settings values are applied as soon as you change them (v0.12.0+). **Apply** is needed only for LoRA and after editing the Raw JSON by hand
 > - Generate to produce. Alt + Apply reflects and generates in one go
 > - If you set the seed to Fixed, you can keep a picture you like and compare by changing conditions. To use the workflow's seed as it is, use Workflow
