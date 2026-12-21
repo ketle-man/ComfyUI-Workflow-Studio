@@ -1,6 +1,6 @@
 # AI チャットから WFS のツールを使う 計画書
 
-作成: 2026-12-21 / 対象: ComfyUI-Workflow-Studio v0.10.10 / 状態: 段階0〜2 完了（ブランチ `feature/chat-tools`）、未リリース
+作成: 2026-12-21 / 対象: ComfyUI-Workflow-Studio v0.10.10 / 状態: 段階0〜2・4 完了、v0.11.0 でリリース（段階3は未着手）
 
 `MCP_INTEGRATION_PLAN.md` §7 の「将来の候補」にある「AI TOOL タブの Chat から、この MCP のツールを使えるようにする」の具体化。
 
@@ -214,7 +214,7 @@ Chat (ai-tab.js)
 | 1（完了） | サーバー側 API、`runToolLoop()`、トグル、実行表示、停止 | 例1・3 が動く。`read_skill_file` と `generate_image` の従来動作が変わらない |
 | 2（完了） | `open_workflow`、`generate_image` の結果返し、確認ボタン | 例2・4 が動く。確認で「やめる」と何も変わらない |
 | 3 | write 系の一部（`create_prompt` `save_workflow_metadata` `toggle_gallery_favorite`）。毎回確認 | テスト用データで追加と変更を確認 |
-| 4 | ヘルプ（日英中）・README・マニュアル（日英）は更新済み。リリースは未実施 | 既存のリリース手順に従う |
+| 4 | ヘルプ（日英中）・README・マニュアル（日英）は更新済み。v0.11.0 でリリース（2026-12-21） | 既存のリリース手順に従う |
 
 段階2まででいったんリリースし、段階3は使ってみて必要なら進める。
 
