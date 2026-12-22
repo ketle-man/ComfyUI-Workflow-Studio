@@ -72,8 +72,8 @@ To the right of Input, Model and Settings, the contents of the workflow are show
 When you change values in the form, they are reflected here too.
 Until you are used to it, treat this as "view only".
 
-On the Input subtab, the **>>** button at the top of the Raw JSON folds it into a thin strip at the right edge (v0.8.12 and later),
-which gives the prompt and image areas more room. Press it again to unfold it; the folded state is remembered.
+On the Input subtab, the Raw JSON starts folded into a thin strip at the right edge (v0.12.1 and later), which gives the prompt and image areas more room.
+The **<<** button on the strip opens it, and the **>>** button at the top of the Raw JSON folds it again. Whether it is open or folded is remembered.
 
 ---
 

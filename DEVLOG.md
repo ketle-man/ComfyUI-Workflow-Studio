@@ -2,6 +2,43 @@
 
 ---
 
+## v0.12.1（未リリース）
+
+### 生成UI: 5MB 級のワークフローが開けない不具合の修正
+
+- **原因**: Raw JSON の色付け（`static/js/json-highlight.js`）の文字列の正規表現 `"(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"` が、1文字ごとに正規表現エンジンのスタックを使う形だった。埋め込み画像などで1つの文字列が数 MB あると、スタックを使い切って読み込みが止まった
+- **修正**: ループ展開形 `"[^"\\]*(?:\\.[^"\\]*)*"` に変更。手持ちのワークフロー198件で色付けの結果が以前と同じ、約540万文字の文字列を含むワークフローがワークフロータブ→生成UIで開けることを確認
+
+### 「中」の改善: 英語の残り・青ボタン・Raw JSON・バッチの表示
+
+- **英語の残りの翻訳**: 新規 `static/js/i18n-phrases.js`。英文と完全に一致する案内・状態・空表示・title・placeholder・aria-label だけを日中に置き換える対応表で、後から描かれる要素も MutationObserver で訳す（`pre`・`code`・`textarea` の中は対象外、英語表示では何もしない）。ボタン名とサブタブ名（Generate / Apply / Input / Model / Batch など）はマニュアルに合わせて英語のまま（ユーザー決定）。接続表示とワイルドカードの挿入ツールチップは `t()` に変更
+- **青ボタンのコントラスト**: 既定テーマだけ、白文字のボタンの背景を `--wfm-primary-fill: #2672d6`（コントラスト 2.8→4.7）にした。ほかのテーマと、色をカスタマイズしたときは従来の色
+- **Raw JSON**: Input タブの Raw JSON を最初はたたんだ状態にした（`wfm_gen_rawjson_collapsed` が `"0"` のときだけ開く）
+- **バッチ有効時の Generate**: バッチの種類をオンにしている間、Generate ボタンに「バッチ: 種類」と黄色の枠を出す。チェックの消し忘れで、1枚のつもりがバッチ生成になるのを防ぐ
+- ヘルプ（helpGen4・helpGen11）を日英中で更新
+
+### セキュリティ: 属性に入る値のエスケープ
+
+- `static/js/prompt-presets.js` の `esc()` が `"` と `'` をエスケープしていなかった。ワイルドカード名などを `title`・`value` 属性に入れる箇所で、名前に `"` を含むと属性の外に出られた（コミット時の自動レビューの指摘）。`&quot;`・`&#39;` に変換するようにした
+
+### AI チャット: generate_image のプロンプトを英語で書かせる
+
+- **症状**: WFS ツールで「chat_t2i_sdxl.json を開いて、夕暮れの海辺の灯台を生成して。人物のいない風景で」と頼むと、LM Studio の `gemma-4-12b` は英語のプロンプトを渡したが、Lemonade・Unsloth の `Qwen3.5-4B` は日本語をそのまま渡し、Illustrious では少女の絵になった
+- **原因**: ツールの説明に言語の指示が無かったうえ、システムプロンプト末尾の「返答は Japanese で」が生成プロンプトにも効いていた。ワークフローを開くツールの結果をはさむ会話でだけ起き、1往復の再現では起きない
+- **修正**: `generate_image` の `prompt` の説明に「多くの画像モデル（SD1.5・SDXL・Illustrious・Pony・Flux・Anima）は英語しか分からないので訳す。アニメ系はカンマ区切りのタグ。Qwen-Image・MOSS-Image など日本語が分かるモデルのときだけそのまま」と書いた（`static/js/ai-tab.js`）。返答の言語の行に「これは返答の文だけ。generate_image のプロンプトは英語のまま」を足した（`static/js/chat-tools.js`、画像生成が使えるときだけ）
+- 確認: 実際の会話を再現して Unsloth で 0/4→4/4 が英語。画面から Unsloth・Lemonade で各2回、英語のプロンプトで灯台が描けた（チェックポイントは Illustrious のまま）
+
+### AI チャット: 同梱スキルの見直し
+
+- **Skill Creator v4**: `tools` を書かないと、オンにしているツールが全部渡ることを明記し、必ず指定させる（文章・プロンプト・SVG・プランだけのスキルは `[]`）。`[studio]` とツール名での指定、出力の種類 `labplan`、`auto-check: false` を説明に追加。ツールを使うかを聞く質問を追加。スキルの中の例のコードブロックには必ずラベルを付けさせる
+- **Workflow Doctor v2**: `tools: [list_model_files, get_system_stats, get_queue_status]`。WFS ツールがオンなら、代わりのファイルを勧める前に実在するファイルを調べ、メモリ不足では VRAM を、止まったときはキューを確かめる
+- **T2I Prompt Enhancer・Image to Prompt・Storyboard to Lab v3**: 3本でモデルの一覧をそろえ（Ernie Image・LongCat・MOSS-Image・Ming・Boogu・Lumina）、Pony のネガティブ（`score_4, score_5, score_6`）を足した。Anima 用に HYBRID 形式（タグと英文を混ぜる、推奨の先頭 `masterpiece, best quality, score_7, safe,` とネガティブ、Turbo は CFG 1 でネガティブ空、Aesthetic は score タグなし）を追加。Anima は Qwen3 0.6B のテキストエンコーダーを使うため「Qwen 系のエンコーダーなら文章」の規則に当てはまってしまっていた。名前に anima を含む Animagine などの SDXL は TAG のまま
+- **「スキルとして保存」が途中で切れる不具合**: `_extractSkillBlock` が ```` ```skill ```` から最初の ```` ``` ```` までを取っていたので、例のコードブロックを含むスキルは最初の例の手前で切れていた。入れ子を数える方式に変更（ラベル付きの ```` ``` ```` は入れ子の開始、ラベルなしは終わり。外側を4つ以上のバッククォートで始めた場合は同じ長さ以上で閉じる）。チャットの吹き出しの表示は、入れ子があると今も崩れる
+- ヘルプ（helpAi10・helpAi12）を日英中で更新
+- 確認: Unsloth の `Qwen3.5-4B` で、Anima のワークフローに HYBRID 形式を選ぶ、Workflow Doctor が `list_model_files` で VAE を調べる、`tools: []` のスキルがツールを呼ばない、Skill Creator が `tools: []` とラベル付きの例を書き、保存の切り出しで最後の行まで取れる
+
+---
+
 ## v0.12.0（2026-12-21）
 
 ### 生成UI: Model / Settings の変更を自動で反映

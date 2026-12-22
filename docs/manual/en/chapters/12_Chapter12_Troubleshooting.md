@@ -81,7 +81,7 @@ Looking at the **Raw JSON** on the right lets you check the values actually refl
 
 ### It generates something different from the loaded workflow
 If a batch kind's checkbox in the **Batch** subtab stays on,
-a batch generation runs when you press Generate (Chapter 5, section 5-5).
+a batch generation runs when you press Generate (Chapter 5, section 5-5). From v0.12.1 the Generate button then shows "Batch: <kind>" with an amber outline.
 Open the Batch subtab and turn off all the Batch Queue column checkboxes.
 
 ### It generates with a different model than you expected

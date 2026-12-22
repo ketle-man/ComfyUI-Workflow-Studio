@@ -272,6 +272,7 @@ The writing style depends on the model:
 | --- | --- |
 | Qwen-Image, FLUX, Z-Image, etc. | English sentences (the negative is left empty when CFG is about 1) |
 | Illustrious, NoobAI, Pony, etc. (SDXL anime models) | Danbooru tags (starting with quality tags) |
+| Anima | Tags and English sentences mixed (starting with Anima's recommended quality tags, v0.12.1+) |
 | Realistic SDXL, SD1.5 | Short phrases separated by commas |
 
 > **Tip**
@@ -380,6 +381,10 @@ Instead of relying only on the AI's knowledge, every time you send a message Wor
 > **Tip**
 > The checked facts are rebuilt every time you send a message. After fixing something, just ask again.
 
+> **Tip: using it with Studio tools (v0.12.1+)**
+> With **Studio tools** (10-10) on, it looks up the model files you really have before suggesting a replacement.
+> For out-of-memory errors it also checks the free VRAM, and when a generation does not start it checks the queue.
+
 ---
 
 ## 10-8 Reading text in images (OCR, v0.9.5+)
@@ -427,8 +432,8 @@ Under `metadata:` in the top part you can also write these settings (all optiona
 
 | Setting | Meaning |
 | --- | --- |
-| `output` | `prompt` or `svg`. Checks the shape of the reply automatically and adds the buttons |
-| `tools` | `[]` stops the AI from using image generation or Studio tools (10-10) on its own. `[generate_image]` allows only image generation, `[studio]` only Studio tools (both only while the check on the screen is on) |
+| `output` | `prompt`, `svg` or `labplan`. Checks the shape of the reply automatically and adds the buttons |
+| `tools` | `[]` stops the AI from using image generation or Studio tools (10-10) on its own. `[generate_image]` allows only image generation, `[studio]` only Studio tools (both only while the check on the screen is on). A list of tool names such as `[list_model_files, get_system_stats]` allows only those. **If you leave it out, the AI can use every tool that is switched on** |
 | `temperature` | How varied the answers are (0.3 stable, 0.9 free) |
 | `think` | Turns Thinking mode on or off just for this skill |
 | `context` | Information passed to the AI: `workflow` (workflow summary), `current-prompt` (the current prompt), `workflow-detail` / `logs` (the same checks as Workflow Doctor) |
@@ -454,7 +459,7 @@ Turn on **Studio tools** and the AI can look things up inside Workflow Studio, a
 Instead of searching the lists for "which workflow was that?", you can ask in the chat.
 
 ### Preparation
-- Choose a model that supports **Tool Calling** (the author confirmed Ollama's `gemma4:e4b`).
+- Choose a model that supports **Tool Calling** (the author confirmed Ollama's `gemma4:e4b`, LM Studio's `gemma-4-12b`, and `Qwen3.5-4B` on Lemonade and Unsloth).
 - Tick **Studio tools** below the chat input (off at first).
 - To have it make images as well, also turn on **Allow image generation**.
 
@@ -492,6 +497,7 @@ In these cases buttons appear in the conversation, and nothing happens until you
 - **Dedicated workflow**: even if you set one under **Chat Image Generation** in the settings, a workflow opened from the chat is used first.
 - **Portrait and landscape**: this also works for workflows without a Resolution Selector node; the image keeps about the same number of pixels.
 - With **Check images (10-6)**, the check runs after the AI's reply.
+- **Prompts are in English**: even when you ask in another language, the AI translates the image prompt into English (v0.12.1+), because SDXL and most other models cannot read other languages. With models that can, such as Qwen-Image or MOSS-Image, it may keep your language.
 
 > **Tip**
 > Small models sometimes misread a result, for example looking up one image and answering "there is 1 image".

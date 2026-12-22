@@ -63,6 +63,7 @@ The **Batch** area of the generate panel shows which one is being generated now,
 > **Caution**
 > If a Batch Queue column's checkbox stays on, the next time you press Generate it will run as a batch again.
 > If you want to generate just one image, turn the column's checkbox off.
+> While a batch kind is on, the Generate button shows "**Batch: <kind>**" with an amber outline (v0.12.1 and later).
 
 > **Tip: LoRA batches**
 > In a Lora batch, the format of the chosen LoRA (`<lora:name:strength>`) and the trigger words obtained from Civitai
