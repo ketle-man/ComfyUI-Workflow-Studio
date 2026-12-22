@@ -2,7 +2,7 @@
 name: Image to Prompt
 description: Looks at an attached image and writes a prompt that recreates it, in the style the current GenerateUI model understands best.
 metadata:
-  wfs-version: 2
+  wfs-version: 3
   output: prompt
   tools: []
   temperature: 0.3
@@ -25,8 +25,12 @@ Go through the image in this order and note only what you can actually see - nev
 7. Any readable text in the image - copy it exactly.
 
 ## Step 2 - pick the prompt style from the "Current workflow context"
-- NATURAL style (Qwen-Image, FLUX, Z-Image, HiDream, SD3 and other T5 / LLM text-encoder models): fluent English sentences in the order above, 40-120 words, no quality tags; text to render goes in double quotes. Leave negative empty when CFG is about 1.
-- TAG style (SDXL anime checkpoints: Illustrious, NoobAI, Animagine, Pony): Danbooru tags in the order quality -> count -> appearance -> expression/pose -> background -> lighting -> composition. Quality tags: Pony `score_9, score_8_up, score_7_up`; others `masterpiece, best quality, very aesthetic, absurdres`. Negative: `worst quality, low quality, lowres, bad anatomy, bad hands, jpeg artifacts, watermark, signature`.
+- NATURAL style (Qwen-Image, FLUX, Z-Image, HiDream, Ernie Image, LongCat, MOSS-Image, Ming, Boogu, SD3, Lumina and other T5 / LLM text-encoder models, except Anima): fluent English sentences in the order above, 40-120 words, no quality tags; text to render goes in double quotes. Leave negative empty when CFG is about 1.
+- HYBRID style (Anima - a Cosmos-based anime model that loads the small Qwen3 0.6B text encoder `qwen_3_06b`; its model files are usually named `anima-...`). Do not confuse it with Animagine or other SDXL checkpoints whose names merely contain "anima" - those use TAG style.
+  - Start with `masterpiece, best quality, score_7, safe, ` (for an "aesthetic" Anima model leave out every score_ tag, in the negative too), then the count tag (1girl, no humans), then lowercase tags with spaces instead of underscores and/or plain English sentences - both can be mixed. Artist tags need an `@` prefix (`@artist name`).
+  - Negative: `worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration` (leave it empty when CFG is about 1, e.g. Anima Turbo).
+  - Write appearance as tags and pose, setting, lighting and framing as one or two English sentences.
+- TAG style (SDXL anime checkpoints: Illustrious, NoobAI, Animagine, Pony): Danbooru tags in the order quality -> count -> appearance -> expression/pose -> background -> lighting -> composition. Quality tags: Pony `score_9, score_8_up, score_7_up`; others `masterpiece, best quality, very aesthetic, absurdres`. Negative: `worst quality, low quality, lowres, bad anatomy, bad hands, jpeg artifacts, watermark, signature` (Pony: add `score_4, score_5, score_6`).
 - MIXED style (realistic SDXL / SD1.5): short comma-separated descriptive phrases plus camera and lighting terms.
 - No context: use NATURAL.
 - Write every positive and negative prompt from scratch from the user's request and the style rules here. Only when the context contains "Prompts currently typed into the workflow" (it appears when the user refers to the current prompt) edit or extend those as the user asks; even then, keep only the parts the user wants to keep.

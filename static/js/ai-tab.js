@@ -949,10 +949,30 @@ function _appendSvgPreview(container, svgCode) {
 }
 
 // アシスタント応答から ```skill フェンスを抽出する（Skill Creator用スキルが出力する完成品ブロック）
+// スキルの中に例のコードブロック（```prompt … ```）があっても途中で切らないよう、入れ子を数える。
+// ラベル付きの ``` は入れ子の開始、ラベルなしの ``` は入れ子の終わり（入れ子が無ければ外側の終わり）。
+// 外側を ````skill（4つ以上）で始めた場合は、同じ長さ以上のラベルなしの行だけが閉じる。
 function _extractSkillBlock(text) {
     if (!text) return null;
-    const m = text.match(/```skill\s*([\s\S]*?)```/i);
-    return m ? m[1].trim() : null;
+    const lines = text.split(/\r?\n/);
+    const start = lines.findIndex((l) => /^\s*`{3,}skill\b/i.test(l));
+    if (start < 0) return null;
+    const fence = lines[start].match(/`{3,}/)[0].length;
+    const body = [];
+    let depth = 0;
+    for (const line of lines.slice(start + 1)) {
+        const m = line.match(/^\s*(`{3,})(.*)$/);
+        if (m) {
+            const label = m[2].trim();
+            if (fence > 3) {
+                if (!label && m[1].length >= fence) return body.join("\n").trim() || null;
+            } else if (label) depth++;
+            else if (depth > 0) depth--;
+            else return body.join("\n").trim() || null;
+        }
+        body.push(line);
+    }
+    return null; // 閉じていない（途中で切れた応答）
 }
 
 // frontmatterの name から保存用ファイル名を推測する（未設定時は my-skill.md）
