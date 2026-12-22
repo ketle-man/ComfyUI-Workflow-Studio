@@ -184,7 +184,9 @@ function selectPresetInEditor(preset) {
 // ============================================
 
 export function esc(s) {
-    return s ? String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") : "";
+    // Quotes too: callers put the result inside title="..." / value="..." attributes
+    return s ? String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;").replace(/'/g, "&#39;") : "";
 }
 
 export function renderPresetManager() {
