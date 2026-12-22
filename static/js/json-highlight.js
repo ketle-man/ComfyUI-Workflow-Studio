@@ -18,8 +18,10 @@ export function highlightJSON(json) {
     let currentCategory = "";
 
     // Tokenize and wrap with spans
+    // Strings use the unrolled form "[^"\\]*(?:\\.[^"\\]*)*": the old (a|b|c)* form overflowed the
+    // regex stack on one very long string (a 5 MB workflow with an embedded image).
     return json.replace(
-        /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
+        /("[^"\\]*(?:\\.[^"\\]*)*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
         (match) => {
             let type = "";
             if (/^"/.test(match)) {
