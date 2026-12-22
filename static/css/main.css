@@ -22,6 +22,17 @@
     --wfm-shadow: 0 2px 8px rgba(0,0,0,0.3);
     --wfm-header-height: 56px;
     --wfm-toolbar-height: 48px;
+    /* Fill for buttons and active tabs with white text. #4a9eff gave 2.8:1 with white;
+       #2672d6 gives 4.7:1 (WCAG AA). Text in the primary color keeps --wfm-primary. */
+    --wfm-primary-fill: #2672d6;
+    --wfm-primary-fill-hover: #1f63bd;
+}
+
+/* Other themes and a custom primary color (set inline on <html>) keep their own color. */
+[data-theme],
+:root[style*="--wfm-primary:"] {
+    --wfm-primary-fill: var(--wfm-primary);
+    --wfm-primary-fill-hover: var(--wfm-primary-hover);
 }
 
 * {
@@ -112,7 +123,7 @@ body {
 }
 
 .wfm-tab.active {
-    background: var(--wfm-primary);
+    background: var(--wfm-primary-fill);
     color: #fff;
 }
 
@@ -189,13 +200,25 @@ body {
 }
 
 .wfm-btn-primary {
-    background: var(--wfm-primary);
-    border-color: var(--wfm-primary);
+    background: var(--wfm-primary-fill);
+    border-color: var(--wfm-primary-fill);
     color: #fff;
 }
 
+/* Generate while a batch is on (generate-tab.js _updateBatchTypeLabel) */
+.wfm-gen-generate-btn--batch {
+    box-shadow: 0 0 0 2px var(--wfm-warning);
+}
+.wfm-gen-batch-badge {
+    display: block;
+    font-size: 11px;
+    font-weight: 400;
+    opacity: 0.9;
+}
+
 .wfm-btn-primary:hover {
-    background: var(--wfm-primary-hover);
+    background: var(--wfm-primary-fill-hover);
+    border-color: var(--wfm-primary-fill-hover);
 }
 
 .wfm-btn-danger {
@@ -238,8 +261,8 @@ body {
 }
 
 .wfm-filter-btn.active {
-    background: var(--wfm-primary);
-    border-color: var(--wfm-primary);
+    background: var(--wfm-primary-fill);
+    border-color: var(--wfm-primary-fill);
     color: #fff;
 }
 
@@ -620,7 +643,7 @@ body {
 }
 
 .wfm-gen-subtab-btn.active {
-    background: var(--wfm-primary);
+    background: var(--wfm-primary-fill);
     color: #fff;
 }
 
@@ -1541,9 +1564,9 @@ body {
 }
 
 .wfm-view-btn.active {
-    background: var(--wfm-primary);
+    background: var(--wfm-primary-fill);
     color: #fff;
-    border-color: var(--wfm-primary);
+    border-color: var(--wfm-primary-fill);
 }
 
 /* ============================================
@@ -2742,7 +2765,7 @@ body {
     border-radius: 3px;
 }
 .wfm-prompt-edit-inline-add-btn { color: var(--wfm-primary); }
-.wfm-prompt-edit-inline-add-btn:hover { background: var(--wfm-primary); color: #fff; }
+.wfm-prompt-edit-inline-add-btn:hover { background: var(--wfm-primary-fill); color: #fff; }
 .wfm-prompt-edit-inline-cancel-btn { color: var(--wfm-text-secondary); }
 .wfm-prompt-edit-inline-cancel-btn:hover { color: var(--wfm-danger); }
 
@@ -6192,7 +6215,7 @@ body {
 
 .wfm-ai-chat-msg-user {
     align-self: flex-end;
-    background: var(--wfm-primary);
+    background: var(--wfm-primary-fill);
     color: #fff;
 }
 

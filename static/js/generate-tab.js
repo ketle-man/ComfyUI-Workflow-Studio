@@ -58,10 +58,10 @@ function updateStatus(connected) {
     const label = document.getElementById("wfm-gen-status");
     if (!label) return;
     if (connected) {
-        label.textContent = "Connected";
+        label.textContent = t("connected");
         label.className = "wfm-gen-status connected";
     } else {
-        label.textContent = "Disconnected";
+        label.textContent = t("disconnected");
         label.className = "wfm-gen-status disconnected";
     }
 }
@@ -339,6 +339,24 @@ function _updateBatchTypeLabel(running = false) {
     } else {
         el.textContent = "—";
         el.style.color = "";
+    }
+    // Show on the Generate button itself that it will run the batch, not a single image
+    const genBtn = document.getElementById("wfm-gen-generate-btn");
+    if (genBtn) {
+        let badge = genBtn.querySelector(".wfm-gen-batch-badge");
+        if (_activeBatchType) {
+            if (!badge) {
+                badge = document.createElement("span");
+                badge.className = "wfm-gen-batch-badge";
+                genBtn.appendChild(badge);
+            }
+            badge.textContent = t("genBatchBadge", labels[_activeBatchType]);
+            genBtn.title = t("genBatchTitle");
+        } else {
+            badge?.remove();
+            genBtn.removeAttribute("title");
+        }
+        genBtn.classList.toggle("wfm-gen-generate-btn--batch", !!_activeBatchType);
     }
 }
 
@@ -2267,7 +2285,8 @@ export async function initGenerateTab() {
             if (icon) icon.textContent = collapsed ? "«" : "»";
         };
         let stored = false;
-        try { stored = localStorage.getItem(KEY) === "1"; } catch { /* ignore */ }
+        // Collapsed unless the user opened it: the JSON took the middle of the tab (v0.12.1)
+        try { stored = localStorage.getItem(KEY) !== "0"; } catch { /* ignore */ }
         apply(stored);
         btn?.addEventListener("click", () => {
             const next = !col.classList.contains("wfm-gen-rawjson-col--collapsed");

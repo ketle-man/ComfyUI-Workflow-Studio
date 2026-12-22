@@ -120,8 +120,8 @@ function wcRenderFileList() {
                 <span class="wfm-wc-file-ext">.${esc(f.ext)}</span>
             </div>
             <div class="wfm-wc-file-item-actions">
-                <button class="wfm-pm-action-btn wfm-wc-use-btn" title="Insert __${esc(f.wc_name)}__ at cursor">Use</button>
-                <button class="wfm-pm-action-btn wfm-wc-edit-btn" title="Edit file">&#9998;</button>
+                <button class="wfm-pm-action-btn wfm-wc-use-btn" title="${esc(t("wcInsertAtCursor", f.wc_name))}">Use</button>
+                <button class="wfm-pm-action-btn wfm-wc-edit-btn" title="${esc(t("wcEditFile"))}">&#9998;</button>
             </div>
         `;
         item.querySelector(".wfm-wc-use-btn").addEventListener("click", (e) => {

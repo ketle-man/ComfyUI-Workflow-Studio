@@ -308,7 +308,7 @@
 }
 
 .wfm-video-asset-view-btn.active {
-    background: var(--wfm-primary);
+    background: var(--wfm-primary-fill);
     color: #fff;
 }
 
@@ -853,7 +853,7 @@
 }
 
 #wfm-video-edit-crop-toggle.active {
-    background: var(--wfm-primary);
+    background: var(--wfm-primary-fill);
     color: #fff;
 }
 

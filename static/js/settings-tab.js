@@ -1029,7 +1029,7 @@ export async function initSettingsTab() {
         <!-- Wildcard Integration -->
         <details class="wfm-settings-section" id="wfm-wildcard-integration-section">
             <summary class="wfm-settings-summary">Wildcard Integration</summary>
-            <div id="wfm-wildcard-link-status" style="font-size:13px;color:var(--wfm-text-secondary);">Loading...</div>
+            <div id="wfm-wildcard-link-status" style="font-size:13px;color:var(--wfm-text-secondary);">${t("loading")}</div>
         </details>
 
         <!-- Save Button -->

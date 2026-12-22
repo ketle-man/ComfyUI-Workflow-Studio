@@ -939,6 +939,7 @@ import { initTagSpaceTab } from "./tagspace-tab.js";
 import { initGameTab } from "./game-tab.js";
 import { imageEditTab } from "./image-edit-tab.js";
 import { initVideoTab } from "./video-tab.js";
+import { initPhraseTranslation } from "./i18n-phrases.js";
 
 // Apply saved theme immediately to prevent flash of default theme
 applyTheme(getSavedTheme());
@@ -975,6 +976,7 @@ function initHelpTab() {
 
 document.addEventListener("DOMContentLoaded", () => {
     applyI18nToHtml();
+    initPhraseTranslation();
     initTabs();
     initModal();
     initHelpTab();

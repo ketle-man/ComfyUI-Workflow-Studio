@@ -1052,8 +1052,8 @@
 /* ── セマンティック検索 ─────────────────────────────────────── */
 
 .wfm-gallery-sem-toggle.active {
-    background: var(--wfm-primary);
-    border-color: var(--wfm-primary);
+    background: var(--wfm-primary-fill);
+    border-color: var(--wfm-primary-fill);
     color: #fff;
 }
 

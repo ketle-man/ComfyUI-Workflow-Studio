@@ -54,8 +54,8 @@
 }
 
 .ie-tool-btn.active {
-    background: var(--wfm-primary);
-    border-color: var(--wfm-primary);
+    background: var(--wfm-primary-fill);
+    border-color: var(--wfm-primary-fill);
     color: #fff;
 }
 
@@ -144,9 +144,9 @@
 }
 
 .ie-opt-active {
-    background: var(--wfm-primary) !important;
+    background: var(--wfm-primary-fill) !important;
     color: #fff !important;
-    border-color: var(--wfm-primary) !important;
+    border-color: var(--wfm-primary-fill) !important;
 }
 
 /* Canvas wrap */
