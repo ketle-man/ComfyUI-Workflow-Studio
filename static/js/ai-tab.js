@@ -646,12 +646,13 @@ const IMAGE_GEN_TOOLS = [{
     type: "function",
     function: {
         name: "generate_image",
-        description: "Generate an image using the currently loaded ComfyUI workflow. If an image is currently attached to the conversation, this performs image-to-image generation using that image as the base; otherwise it performs text-to-image. Call this when the user asks to create, draw, paint, edit, or transform an image. All parameters besides prompt are optional — omit any the user didn't specify and the workflow's own current setting is kept.",
+        description: "Generate an image using the currently loaded ComfyUI workflow. If an image is currently attached to the conversation, this performs image-to-image generation using that image as the base; otherwise it performs text-to-image. Call this when the user asks to create, draw, paint, edit, or transform an image. All parameters besides prompt are optional — omit any the user didn't specify and the workflow's own current setting is kept. Write prompt in English unless the loaded model reads the user's language (see the prompt parameter).",
         parameters: {
             type: "object",
             properties: {
-                prompt: { type: "string", description: "Positive prompt describing the desired image." },
-                negative_prompt: { type: "string", description: "What to avoid in the image. Optional." },
+                // Small models passed the user's Japanese straight through, and SDXL drew something else (2026-12-22)
+                prompt: { type: "string", description: "Positive prompt describing the desired image, written in a language the loaded image model understands. Most image models (SD1.5, SDXL, Illustrious, Pony, Flux, Anima) only understand English: translate the user's request into English and do not pass Japanese, Chinese or other non-English text through. For anime checkpoints (Illustrious, Pony) comma-separated English tags work best. Keep the user's language only when the workflow context shows a model that reads it (e.g. Qwen-Image, MOSS-Image, HunyuanImage)." },
+                negative_prompt: { type: "string", description: "What to avoid in the image, in the same language as prompt. Optional." },
                 steps: { type: "integer", description: "Sampling steps. Optional." },
                 cfg: { type: "number", description: "Classifier-free guidance scale. Optional." },
                 sampler_name: { type: "string", description: "ComfyUI sampler name (e.g. euler, dpmpp_2m, ddim). Optional." },
