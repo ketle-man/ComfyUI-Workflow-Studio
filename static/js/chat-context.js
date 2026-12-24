@@ -179,7 +179,7 @@ export function lastExecutionError(history) {
 export async function buildLogsContext() {
     const parts = ["## ComfyUI runtime facts"];
     try {
-        const res = await fetch(`${comfyUI.baseUrl || ""}/history?max_items=5`);
+        const res = await fetch(`${comfyUI.baseUrl || ""}/api/history?max_items=5`);
         const err = res.ok ? lastExecutionError(await res.json()) : null;
         if (err) {
             const tb = Array.isArray(err.traceback) ? err.traceback.join("").split("\n").filter(Boolean).slice(-8).join("\n") : "";

@@ -22,7 +22,7 @@ export class BgRemove {
 
     async checkAvailability() {
         try {
-            const resp = await fetch("/mask_editor/birefnet/status");
+            const resp = await fetch("/api/mask_editor/birefnet/status");
             if (!resp.ok) return;
             const json = await resp.json();
             this.birefnetAvailable = json.loaded === true || json.model_found === true;
@@ -146,7 +146,7 @@ export class BgRemove {
 
         // 1. アクティブレイヤー画像を Mask Editor One のキャッシュに登録
         onStatus("Sending image...");
-        const storeResp = await fetch("/mask_editor/store_image", {
+        const storeResp = await fetch("/api/mask_editor/store_image", {
             method:  "POST",
             headers: { "Content-Type": "application/json" },
             body:    JSON.stringify({ node_id: NODE_ID, image_b64: dataUrl }),
@@ -155,7 +155,7 @@ export class BgRemove {
 
         // 2. BiRefNet 推論実行
         onStatus("Running BiRefNet...");
-        const resp = await fetch("/mask_editor/birefnet/remove_bg", {
+        const resp = await fetch("/api/mask_editor/birefnet/remove_bg", {
             method:  "POST",
             headers: { "Content-Type": "application/json" },
             body:    JSON.stringify({ node_id: NODE_ID }),

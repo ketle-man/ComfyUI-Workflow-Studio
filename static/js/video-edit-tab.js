@@ -2116,7 +2116,7 @@ async function _exportTimeline() {
         }
 
         const params = new URLSearchParams({ filename: output.filename, subfolder: output.subfolder || "", type: "output" });
-        setResultPreview(`${comfyUI.baseUrl}/view?${params}`, { kind: "output", filename: output.filename, subfolder: output.subfolder || "", type: "output" });
+        setResultPreview(`${comfyUI.baseUrl}/api/view?${params}`, { kind: "output", filename: output.filename, subfolder: output.subfolder || "", type: "output" });
         showToast(t("videoEditExportDone", output.filename), "success");
         await _addOutputToVideoTemp(output.filename, output.subfolder);
     } catch (err) {
@@ -2841,7 +2841,7 @@ async function _restoreClipFromSaved(entry) {
             subfolder: entry.serverRef.subfolder || "",
             type: entry.serverRef.type || "input",
         });
-        const res = await fetch(`${comfyUI.baseUrl}/view?${params}`);
+        const res = await fetch(`${comfyUI.baseUrl}/api/view?${params}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const blob = await res.blob();
         const mime = entry.kind === "image" ? "image/png" : "video/mp4";
@@ -2888,7 +2888,7 @@ async function _restoreAudioFromSaved(saved) {
     if (ref?.filename) {
         try {
             const params = new URLSearchParams({ filename: ref.filename, subfolder: ref.subfolder || "", type: ref.type || "input" });
-            const res = await fetch(`${comfyUI.baseUrl}/view?${params}`);
+            const res = await fetch(`${comfyUI.baseUrl}/api/view?${params}`);
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const blob = await res.blob();
             const name = saved.bgm.name || ref.filename;
@@ -2908,7 +2908,7 @@ async function _restoreSoundsFromSaved(saved) {
         if (!ref?.filename) continue;
         try {
             const params = new URLSearchParams({ filename: ref.filename, subfolder: ref.subfolder || "", type: ref.type || "input" });
-            const res = await fetch(`${comfyUI.baseUrl}/view?${params}`);
+            const res = await fetch(`${comfyUI.baseUrl}/api/view?${params}`);
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const blob = await res.blob();
             await _addSound(new File([blob], ref.filename, { type: blob.type || "audio/mpeg" }), e.name || ref.filename, {
@@ -2931,7 +2931,7 @@ async function _restorePipsFromSaved(saved) {
         if (!ref?.filename) continue;
         try {
             const params = new URLSearchParams({ filename: ref.filename, subfolder: ref.subfolder || "", type: ref.type || "input" });
-            const res = await fetch(`${comfyUI.baseUrl}/view?${params}`);
+            const res = await fetch(`${comfyUI.baseUrl}/api/view?${params}`);
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const blob = await res.blob();
             const fallback = e.kind === "image" ? "image/png" : "video/mp4";

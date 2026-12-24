@@ -44,7 +44,7 @@ export const comfyUI = {
 
     async checkConnection() {
         try {
-            const res = await fetch(`${this.baseUrl}/system_stats`);
+            const res = await fetch(`${this.baseUrl}/api/system_stats`);
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             this.connected = true;
             return true;
@@ -90,13 +90,13 @@ export const comfyUI = {
 
     // Node info fetching
     async fetchObjectInfo(nodeClass) {
-        const res = await fetch(`${this.baseUrl}/object_info/${nodeClass}`);
+        const res = await fetch(`${this.baseUrl}/api/object_info/${nodeClass}`);
         if (!res.ok) return null;
         return await res.json();
     },
 
     async fetchAllObjectInfo() {
-        const res = await fetch(`${this.baseUrl}/object_info`);
+        const res = await fetch(`${this.baseUrl}/api/object_info`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return await res.json();
     },
@@ -222,7 +222,7 @@ export const comfyUI = {
         // 接続先が同一オリジン（このComfyUI）のときだけ中継を使う（別サーバーへキーを送らない）
         const sameOrigin = !this.baseUrl || this.baseUrl === location.origin;
         const viaProxy = sameOrigin && await this.isPartnerKeyConfigured();
-        const res = await fetch(viaProxy ? "/api/wfm/partner/prompt" : `${this.baseUrl}/prompt`, {
+        const res = await fetch(viaProxy ? "/api/wfm/partner/prompt" : `${this.baseUrl}/api/prompt`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
@@ -286,7 +286,7 @@ export const comfyUI = {
     },
 
     async getHistory(promptId) {
-        const res = await fetch(`${this.baseUrl}/history/${promptId}`);
+        const res = await fetch(`${this.baseUrl}/api/history/${promptId}`);
         if (!res.ok) return null;
         const data = await res.json();
         return data[promptId] || null;
@@ -298,7 +298,7 @@ export const comfyUI = {
             subfolder: imageData.subfolder || "",
             type: imageData.type || "output",
         });
-        const res = await fetch(`${this.baseUrl}/view?${params}`);
+        const res = await fetch(`${this.baseUrl}/api/view?${params}`);
         if (!res.ok) throw new Error(`Failed to fetch image: HTTP ${res.status}`);
         const blob = await res.blob();
         // /view はSVGをセキュリティ上application/octet-streamで返すため、
@@ -313,7 +313,7 @@ export const comfyUI = {
         const fd = new FormData();
         fd.append("image", file, filename || file.name);
         fd.append("overwrite", overwrite ? "true" : "false");
-        const res = await fetch(`${this.baseUrl}/upload/image`, {
+        const res = await fetch(`${this.baseUrl}/api/upload/image`, {
             method: "POST",
             body: fd,
         });
@@ -322,7 +322,7 @@ export const comfyUI = {
     },
 
     async interrupt() {
-        await fetch(`${this.baseUrl}/interrupt`, { method: "POST" });
+        await fetch(`${this.baseUrl}/api/interrupt`, { method: "POST" });
     },
 
     // Seed helpers

@@ -402,7 +402,7 @@ export function applyBlockToWorkflow(clone, nodes, params) {
     // instance's widget values (widgets_values_named), and convertUiToApi() prefers that
     // copy. Without mirroring the writes above into it, the template's own prompt /
     // duration / turbo values were sent instead of the Plan's (e.g. minimax_turbo.json).
-    new Set([instanceNode, promptNode, durationNode]).forEach(_syncNamedWidgetValues);
+    new Set([instanceNode, promptNode, durationNode, resolutionNode, loadImageNode, lastLoadImageNode]).forEach(_syncNamedWidgetValues);
 }
 
 function _syncNamedWidgetValues(node) {

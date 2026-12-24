@@ -210,7 +210,7 @@ export class FileExport {
         form.append("image", file);
         form.append("overwrite", "true");
         try {
-            const r    = await fetch("/upload/image", { method: "POST", body: form });
+            const r    = await fetch("/api/upload/image", { method: "POST", body: form });
             const data = await r.json();
             const filename = data.subfolder ? `${data.subfolder}/${data.name}` : data.name;
             window.opener.wfmSendImageToSelectedNode(filename);

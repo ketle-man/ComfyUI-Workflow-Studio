@@ -819,7 +819,9 @@ export async function extractAllMetadata(file) {
                 }
             } catch { /* 変換失敗時は元のUI形式のまま抽出（既存ロジックにフォールバック） */ }
         }
-        const base = { source, checkpoints: extractCheckpoints(wf), vaes: extractVAEs(wf), diffusionModels: extractDiffusionModels(wf), textEncoders: extractTextEncoders(wf), loras: extractLoRAs(wf), samplerSettings: extractSamplerSettings(apiWf), ...extractPrompts(wf) };
+        // LoRA stack rows (DynamicGroup) are only addressable by name after conversion
+        const hasLoraStack = Object.values(apiWf || {}).some((n) => /^LoadLora(Model|TextEncoder)$/.test(n?.class_type));
+        const base = { source, checkpoints: extractCheckpoints(wf), vaes: extractVAEs(wf), diffusionModels: extractDiffusionModels(wf), textEncoders: extractTextEncoders(wf), loras: extractLoRAs(hasLoraStack ? apiWf : wf), samplerSettings: extractSamplerSettings(apiWf), ...extractPrompts(wf) };
         // MarkdownNote からモデル情報を補完（subgraph形式の flux/qwen/z-image など）。
         // API変換後は nodes 情報が失われるため、常に元のUI形式ワークフローから抽出する。
         const mdm = extractMarkdownNoteModels(originalWf);

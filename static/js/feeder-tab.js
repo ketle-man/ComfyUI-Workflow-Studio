@@ -400,7 +400,7 @@ async function _loadTree() {
     if (!container) return;
     container.innerHTML = `<div class="wfm-feeder-tree-msg">Loading...</div>`;
     try {
-        const res = await fetch("/image_loop/tree");
+        const res = await fetch("/api/image_loop/tree");
         if (!res.ok) throw new Error(res.status);
         const data = await res.json();
         _renderTree(data.tree || [], container);
@@ -457,7 +457,7 @@ async function _loadImages(dir) {
     if (!grid) return;
     grid.innerHTML = `<div class="wfm-feeder-grid-msg">Loading...</div>`;
     try {
-        const url = "/image_loop/images" + (dir ? `?dir=${encodeURIComponent(dir)}` : "");
+        const url = "/api/image_loop/images" + (dir ? `?dir=${encodeURIComponent(dir)}` : "");
         const res = await fetch(url);
         if (!res.ok) throw new Error(res.status);
         const data = await res.json();
@@ -504,7 +504,7 @@ function _makeCard(fname) {
     const img = document.createElement("img");
     img.className = "wfm-feeder-card-img";
     img.loading = "lazy";
-    img.src = `/image_loop/thumbnail?path=${encodeURIComponent(relPath)}`;
+    img.src = `/api/image_loop/thumbnail?path=${encodeURIComponent(relPath)}`;
     img.onerror = () => { img.style.display = "none"; card.style.minHeight = "110px"; };
 
     const name = document.createElement("div");
@@ -654,14 +654,14 @@ async function _showPreview(relPath, fname) {
     const infoEl = document.getElementById("wfm-feeder-preview-info");
 
     if (imgEl) {
-        imgEl.src = `/image_loop/thumbnail?path=${encodeURIComponent(relPath)}`;
+        imgEl.src = `/api/image_loop/thumbnail?path=${encodeURIComponent(relPath)}`;
         imgEl.style.display = "block";
     }
     if (nameEl) nameEl.textContent = fname;
     if (infoEl) infoEl.textContent = "Loading...";
 
     try {
-        const res = await fetch(`/image_loop/image_info?path=${encodeURIComponent(relPath)}`);
+        const res = await fetch(`/api/image_loop/image_info?path=${encodeURIComponent(relPath)}`);
         if (res.ok && infoEl) {
             const d = await res.json();
             const kb = d.size_bytes ? (d.size_bytes / 1024).toFixed(1) + " KB" : "";
@@ -687,7 +687,7 @@ async function _showGalPreview(absPath, fname) {
 
 async function _loadPresets() {
     try {
-        const res = await fetch("/image_feeder/presets");
+        const res = await fetch("/api/image_feeder/presets");
         if (!res.ok) return;
         _s.presets = await res.json();
     } catch { _s.presets = {}; }
@@ -707,7 +707,7 @@ async function _savePreset() {
     if (!name) { showToast(t("enterPresetName"), "error"); return; }
     const sel = _s.images.filter(f => _s.selected.has(f));
     try {
-        const res = await fetch("/image_feeder/presets", {
+        const res = await fetch("/api/image_feeder/presets", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ name, directory: _s.dir, selected_files: sel }),
@@ -748,7 +748,7 @@ async function _deletePreset() {
     const name = document.getElementById("wfm-feeder-preset-sel")?.value;
     if (!name) return;
     try {
-        await fetch(`/image_feeder/presets/${encodeURIComponent(name)}`, { method: "DELETE" });
+        await fetch(`/api/image_feeder/presets/${encodeURIComponent(name)}`, { method: "DELETE" });
         showToast(t("presetDeleted", name), "info");
         await _loadPresets();
     } catch (err) { showToast(t("deleteFailed"), "error"); }

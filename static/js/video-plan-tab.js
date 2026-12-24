@@ -236,7 +236,7 @@ function _updateFieldHighlights() {
 
 function _frameFieldHtml(which, filename) {
     const previewStyle = filename ? "" : "display:none;";
-    const previewSrc = filename ? `${comfyUI.baseUrl}/view?filename=${encodeURIComponent(filename)}&type=input` : "";
+    const previewSrc = filename ? `${comfyUI.baseUrl}/api/view?filename=${encodeURIComponent(filename)}&type=input` : "";
     return `
         <div class="wfm-i2i-preview-wrap" id="wfm-video-block-${which}-wrap" style="${previewStyle}">
             <img class="wfm-i2i-preview-img" id="wfm-video-block-${which}-preview" src="${previewSrc}">
@@ -658,7 +658,7 @@ async function _saveGeneratedVideoMeta(images, workflow) {
 
 function _resultMediaUrl(media) {
     const params = new URLSearchParams({ filename: media.filename, subfolder: media.subfolder || "", type: media.type || "output" });
-    return `${comfyUI.baseUrl}/view?${params}`;
+    return `${comfyUI.baseUrl}/api/view?${params}`;
 }
 
 // ============================================

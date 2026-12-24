@@ -182,7 +182,7 @@ class ImageEditTab {
 
     async _checkAbrAvailability() {
         try {
-            const resp = await fetch("/mask_editor/brushes/list");
+            const resp = await fetch("/api/mask_editor/brushes/list");
             if (!resp.ok) return;
             const json = await resp.json();
             this._abrBrushTree = json.tree || [];
@@ -2850,7 +2850,7 @@ class ImageEditTab {
                     ctx.drawImage(tmp, x0, y0, cW, cH, Math.round((THUMB-Math.round(cW*s))/2), Math.round((THUMB-Math.round(cH*s))/2), Math.round(cW*s), Math.round(cH*s));
                 }
             };
-            img.src = `/mask_editor/brushes/raw?path=${encodeURIComponent(node.path)}`;
+            img.src = `/api/mask_editor/brushes/raw?path=${encodeURIComponent(node.path)}`;
             item.appendChild(canvas);
 
             const label = document.createElement("div");
@@ -2868,7 +2868,7 @@ class ImageEditTab {
                     this._renderToolOptions("mask");
                     overlay.remove();
                 };
-                loadImg.src = `/mask_editor/brushes/raw?path=${encodeURIComponent(node.path)}`;
+                loadImg.src = `/api/mask_editor/brushes/raw?path=${encodeURIComponent(node.path)}`;
             };
             return item;
         };
@@ -3105,7 +3105,7 @@ class ImageEditTab {
                     ctx.drawImage(tmp, x0, y0, cW, cH, Math.round((THUMB-Math.round(cW*s))/2), Math.round((THUMB-Math.round(cH*s))/2), Math.round(cW*s), Math.round(cH*s));
                 }
             };
-            img.src = `/mask_editor/brushes/raw?path=${encodeURIComponent(node.path)}`;
+            img.src = `/api/mask_editor/brushes/raw?path=${encodeURIComponent(node.path)}`;
             item.appendChild(canvas);
 
             const label = document.createElement("div");
@@ -3122,7 +3122,7 @@ class ImageEditTab {
                     this._renderDrawProps();
                     overlay.remove();
                 };
-                loadImg.src = `/mask_editor/brushes/raw?path=${encodeURIComponent(node.path)}`;
+                loadImg.src = `/api/mask_editor/brushes/raw?path=${encodeURIComponent(node.path)}`;
             };
             return item;
         };

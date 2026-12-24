@@ -894,7 +894,7 @@ async function generateImageFromChat(prompt, negativePrompt, params = {}, opts =
     if (images.length === 0) throw new Error(t("aiChatNoImageProduced"));
 
     const imageUrls = images.map((img) =>
-        `/view?filename=${encodeURIComponent(img.filename)}&subfolder=${encodeURIComponent(img.subfolder || "")}&type=${encodeURIComponent(img.type || "output")}`
+        `/api/view?filename=${encodeURIComponent(img.filename)}&subfolder=${encodeURIComponent(img.subfolder || "")}&type=${encodeURIComponent(img.type || "output")}`
     );
     return { imageUrls, images, workflowName, aspectIgnored };
 }

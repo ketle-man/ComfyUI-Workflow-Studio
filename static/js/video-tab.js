@@ -451,7 +451,7 @@ function _initGifTab() {
             if (progressText) progressText.textContent = t("videoGifDoneCount", json.frame_count ?? 0);
 
             const params = new URLSearchParams({ filename: json.filename, subfolder: json.subfolder || "", type: "output" });
-            if (previewImg) previewImg.src = `${comfyUI.baseUrl}/view?${params}`;
+            if (previewImg) previewImg.src = `${comfyUI.baseUrl}/api/view?${params}`;
             if (previewWrap) previewWrap.style.display = "";
             if (statusEl) { statusEl.textContent = `✓ ${json.filename}`; statusEl.style.color = "var(--wfm-success)"; }
             showToast(t("videoGifSaved", json.filename), "success");

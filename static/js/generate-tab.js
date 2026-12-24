@@ -1598,7 +1598,7 @@ async function _coreGenerate(silent = false, workflowOverride = null, genOptions
 
     if (getEagleSettings().autoSave && outputImages.length > 0) {
         for (const img of outputImages) {
-            const viewUrl = `/view?filename=${encodeURIComponent(img.filename)}&subfolder=${encodeURIComponent(img.subfolder || "")}&type=${encodeURIComponent(img.type || "output")}`;
+            const viewUrl = `/api/view?filename=${encodeURIComponent(img.filename)}&subfolder=${encodeURIComponent(img.subfolder || "")}&type=${encodeURIComponent(img.type || "output")}`;
             saveToEagle(viewUrl, img.filename, [], img);
         }
     }

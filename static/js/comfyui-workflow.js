@@ -25,6 +25,45 @@ let _lastComboSubstitutions = [];
 let _lastBypassedNodes = [];
 let _lastMutedNodes = [];
 
+// Same rule as litegraph: "*" connects to anything, "IMAGE,MASK" to either type.
+function _typesConnect(a, b) {
+    const split = (type) => String(type ?? "*").toLowerCase().split(",").map((s) => s.trim());
+    const [as, bs] = [split(a), split(b)];
+    return as.some((x) => bs.some((y) => x === y || !x || !y || x === "*" || y === "*"));
+}
+
+/** Input slot whose source replaces a bypassed node's output (the frontend's bypassInputIndex). */
+function _bypassInputIndex(inputs, outputType, slot, targetType) {
+    if (inputs.length === 0) return -1;
+    if (targetType === "*" || targetType === "") return inputs.length > slot ? slot : 0;
+    const accepts = (inp) => _typesConnect(inp.type, outputType) && _typesConnect(inp.type, targetType);
+    if (inputs[slot] && accepts(inputs[slot])) return slot;
+    const exact = inputs.findIndex((inp) => inp.type === targetType);
+    return exact !== -1 ? exact : inputs.findIndex(accepts);
+}
+
+// UI-only wire helpers: no backend node class, so they never go into the API payload
+const _WIRE_NODE_TYPES = new Set(["Reroute", "SetNode", "GetNode"]);
+const _RGTHREE_POWER_LORA = "Power Lora Loader (rgthree)";
+const _isLoraManagerNode = (node) => /\(LoraManager\)$/.test(node.type || "");
+
+/**
+ * The SetNode a GetNode (KJNodes) reads from: same name, in the same graph or, inside a subgraph
+ * (flattened ids look like "12:5"), the nearest enclosing one.
+ */
+function _findSetNodeId(nodeById, getNodeId, name) {
+    let scope = getNodeId;
+    while (true) {
+        const cut = scope.lastIndexOf(":");
+        const prefix = cut === -1 ? "" : scope.slice(0, cut + 1);
+        const found = Object.keys(nodeById).find((id) => nodeById[id].type === "SetNode"
+            && nodeById[id].widgets_values?.[0] === name
+            && id.startsWith(prefix) && !id.slice(prefix.length).includes(":"));
+        if (found || cut === -1) return found;
+        scope = scope.slice(0, cut);
+    }
+}
+
 /**
  * Trace a link's source through any Bypass-mode (mode 4) nodes AND Reroute nodes, matching each
  * one's output slot to an input slot of the same type and following the connection upstream
@@ -32,46 +71,47 @@ let _lastMutedNodes = [];
  * bypassed node is removed but its wires are reconnected end-to-end — Reroute needs the identical
  * treatment because it's a UI-only passthrough node with no backend node class at all: leaving it
  * in the API payload makes ComfyUI reject the whole prompt with "missing_node_type" (Reroute
- * always has to be resolved through, regardless of its mode).
+ * always has to be resolved through, regardless of its mode). SetNode/GetNode pairs are followed
+ * by name for the same reason.
  * Returns null when no pass-through source exists (the matching input is unconnected),
  * in which case the caller should treat the input as unlinked.
  */
-function _resolveBypassSource(nodeById, linkMap, nodeId, slot, visited) {
+function _resolveBypassSource(nodeById, linkMap, nodeId, slot, visited, targetType) {
     const idStr = String(nodeId);
     const node = nodeById[idStr];
-    if (!node || (node.mode !== 4 && node.type !== "Reroute")) return [idStr, slot];
+    if (node?.mode === 2) return null; // muted: the frontend treats the input as unlinked
+    if (!node || (node.mode !== 4 && !_WIRE_NODE_TYPES.has(node.type))) return [idStr, slot];
     if (visited.has(idStr)) return null; // circular bypass/reroute chain guard
 
     visited.add(idStr);
+    if (node.type === "GetNode") {
+        const setId = _findSetNodeId(nodeById, idStr, node.widgets_values?.[0]);
+        return setId ? _resolveBypassSource(nodeById, linkMap, setId, 0, visited, targetType) : null;
+    }
     const outputs = node.outputs || [];
     const inputs = node.inputs || [];
 
     let inIdx;
-    if (node.type === "Reroute") {
-        // Reroute is always exactly one input -> one output. Its stored input type is commonly
+    if (_WIRE_NODE_TYPES.has(node.type)) {
+        // Reroute (and SetNode) is always exactly one input -> one output. Its stored input type is commonly
         // the generic "*" even when the output shows the propagated concrete type (e.g. MODEL),
         // so the type-match search used for Bypass below would fail to find it — just take the
         // sole input.
         inIdx = 0;
     } else {
-        const outType = outputs[slot]?.type;
-        if (inputs[slot]?.type === outType && linkMap[idStr]?.[slot]) {
-            inIdx = slot;
-        } else {
-            inIdx = inputs.findIndex((inp, i) => inp.type === outType && linkMap[idStr]?.[i]);
-        }
+        inIdx = _bypassInputIndex(inputs, outputs[slot]?.type, slot, targetType ?? outputs[slot]?.type);
     }
     if (inIdx === -1 || inIdx === undefined) return null;
 
-    const upstream = linkMap[idStr][inIdx];
+    const upstream = linkMap[idStr]?.[inIdx];
     if (!upstream) return null;
-    return _resolveBypassSource(nodeById, linkMap, upstream[0], upstream[1], visited);
+    return _resolveBypassSource(nodeById, linkMap, upstream[0], upstream[1], visited, _WIRE_NODE_TYPES.has(node.type) ? targetType : inputs[inIdx]?.type);
 }
 
 async function _loadObjectInfo() {
     if (_objectInfoCache) return _objectInfoCache;
     try {
-        const res = await fetch("/object_info");
+        const res = await fetch("/api/object_info");
         if (res.ok) {
             _objectInfoCache = await res.json();
         }
@@ -92,7 +132,7 @@ async function _loadObjectInfoFor(types) {
     for (let i = 0; i < wanted.length; i += 16) {
         await Promise.all(wanted.slice(i, i + 16).map(async (ty) => {
             try {
-                const res = await fetch(`/object_info/${encodeURIComponent(ty)}`);
+                const res = await fetch(`/api/object_info/${encodeURIComponent(ty)}`);
                 if (!res.ok) { if (res.status === 404) _objectInfoByType.set(ty, null); else failed = true; return; }
                 const data = await res.json();
                 _objectInfoByType.set(ty, data?.[ty] || null);
@@ -117,13 +157,21 @@ function _collectNodeTypes(workflow) {
 }
 
 /**
- * Get ordered widget (non-link) input names for a node class from object_info.
- * These correspond to widgets_values in UI-format nodes.
+ * Widget values: UI-format nodes store them as a bare array (widgets_values) in the order the
+ * frontend created the widgets. Everything below turns that array into a name -> value Map once
+ * (_readWidgetValues) so the rest of the conversion never has to reason about indices.
  */
-// Scalar widget types object_info can declare for a required/optional input.
-// BOUNDING_BOXES: CreateBoundingBoxes' canvas widgets (editor_state / last_incoming) — array-valued
-// frontend widgets that occupy a widgets_values slot; sent to the API as {"__value__": [...]}.
-const _WIDGET_TYPE_SET = new Set(["INT", "FLOAT", "STRING", "BOOLEAN", "COMBO", "COMFY_DYNAMICCOMBO_V3", "BOUNDING_BOXES"]);
+// Widget types whose first MultiType segment decides (e.g. "FLOAT,INT": FLOAT widget that also
+// accepts an INT link).
+const _SCALAR_WIDGET_TYPES = new Set([
+    "INT", "FLOAT", "STRING", "BOOLEAN", "COMBO", "COMFY_DYNAMICCOMBO_V3", "COMFY_DYNAMICGROUP_V3", "BOUNDING_BOXES",
+]);
+// Canvas/DOM widgets. Exact match only: a union such as CreateBoundingBoxes.bboxes
+// ("BOUNDING_BOX,ARRAY,STRING") is a link-only socket.
+const _CUSTOM_WIDGET_TYPES = new Set([
+    "BOUNDING_BOX", "COLOR", "COLORS", "CURVE", "RANGE", "LOAD_3D", "AUDIO_RECORD", "COMPOSITOR", "PAINTER",
+    "VIDEO_EDIT", "VIDEO_CONCAT", "MARKDOWN", "TEXTAREA",
+]);
 
 // Required inputs backed by display-only frontend widgets (serialize=false, so no widgets_values
 // slot) -> the value the frontend sends for them in the API prompt.
@@ -131,297 +179,242 @@ const _DISPLAY_WIDGET_DEFAULTS = {
     IMAGECOMPARE: () => ({ __value__: ["", ""] }),
 };
 
-/**
- * Resolve a possibly-compound object_info type spec (e.g. LTXVEmptyLatentAudio's frame_rate:
- * "FLOAT,INT", a MultiType declaration meaning "widget defaults to FLOAT but also accepts an INT
- * link") down to the single scalar widget type it actually occupies a widgets_values slot as.
- * Preferring the explicit widgetType hint some MultiType specs carry, else the first comma-
- * separated segment. Returns null for link-only types (MODEL, CLIP, LATENT, etc.) or arrays that
- * aren't combo option lists.
- *
- * Without this, a plain `upper === "INT" || ...` exact-match check silently drops any
- * comma-joined MultiType widget from the name/type lists entirely — which corrupts every widget
- * declared after it in the node's schema order in _simulateWidgetValues (see its own docstring),
- * exactly the class of bug that produced e.g. LTXVEmptyLatentAudio's batch_size reading
- * frame_rate's stale value instead of its own.
- */
-function _resolveWidgetType(type, spec) {
+const _CONTROL_AFTER_GENERATE = new Set(["fixed", "increment", "decrement", "randomize"]);
+// Load3D's three buttons are serialized between model_file and image.
+const _LOAD_3D_BUTTONS = new Set(["upload3dmodel", "uploadExtraResources", "clear"]);
+
+/** Widget type of an object_info input spec, or null for link-only inputs (MODEL, LATENT, forceInput...). */
+function _resolveWidgetType(spec) {
+    if (Array.isArray(spec) && spec[1]?.forceInput) return null;
+    const type = Array.isArray(spec) ? spec[0] : spec;
     if (Array.isArray(type)) return "COMBO";
     if (typeof type !== "string") return null;
     const explicit = spec?.[1]?.widgetType;
-    if (typeof explicit === "string" && _WIDGET_TYPE_SET.has(explicit.toUpperCase())) return explicit.toUpperCase();
-    // Only the first (default) segment decides: a union that merely *accepts* a scalar as one of its
-    // link types (CreateBoundingBoxes.bboxes: "BOUNDING_BOX,ARRAY,STRING") is still a link-only socket.
+    if (typeof explicit === "string" && _SCALAR_WIDGET_TYPES.has(explicit.toUpperCase())) return explicit.toUpperCase();
+    if (_CUSTOM_WIDGET_TYPES.has(type.toUpperCase())) return type.toUpperCase();
     const first = type.split(",")[0].trim().toUpperCase();
-    return _WIDGET_TYPE_SET.has(first) ? first : null;
+    return _SCALAR_WIDGET_TYPES.has(first) ? first : null;
 }
 
-function _getWidgetInputNames(objectInfo, classType) {
-    const info = objectInfo[classType];
-    if (!info) return [];
-    const names = [];
-    const required = info.input?.required || {};
-    const optional = info.input?.optional || {};
+const _inputSpecs = (inputs) => [...Object.entries(inputs?.required || {}), ...Object.entries(inputs?.optional || {})];
+const _comboChoices = (spec) => (Array.isArray(spec?.[0]) ? spec[0] : spec?.[1]?.options);
 
-    // Required inputs: skip types that are linked (have uppercase first letter = node output types)
-    for (const [name, spec] of Object.entries(required)) {
-        const type = Array.isArray(spec) ? spec[0] : spec;
-        // forceInput: true — link-only socket even though its type is a widget type
-        // (e.g. CLIPTextEncodeEditPlus's text1/text2). Never has a widgets_values entry.
-        if (Array.isArray(spec) && spec[1]?.forceInput) continue;
-        // Link types are strings like "MODEL", "CLIP", "CONDITIONING", "LATENT", "IMAGE", etc.
-        // Widget types are: "INT", "FLOAT", "STRING", "BOOLEAN", an array of choices, or a
-        // comma-joined MultiType union of those (e.g. "FLOAT,INT") — see _resolveWidgetType.
-        if (_resolveWidgetType(type, spec)) names.push(name);
-    }
-
-    // Optional inputs that are widgets
-    for (const [name, spec] of Object.entries(optional)) {
-        const type = Array.isArray(spec) ? spec[0] : spec;
-        if (Array.isArray(spec) && spec[1]?.forceInput) continue;
-        if (_resolveWidgetType(type, spec)) names.push(name);
-    }
-
-    return names;
-}
-
-/**
- * Get ordered widget input types for a node class (parallel to _getWidgetInputNames).
- * Returns type info: "INT", "FLOAT", "STRING", "BOOLEAN", "COMBO", or "COMFY_DYNAMICCOMBO_V3".
- */
-function _getWidgetInputTypes(objectInfo, classType) {
-    const info = objectInfo[classType];
-    if (!info) return [];
-    const types = [];
-    const required = info.input?.required || {};
-    const optional = info.input?.optional || {};
-
-    for (const [name, spec] of Object.entries(required)) {
-        const type = Array.isArray(spec) ? spec[0] : spec;
-        if (Array.isArray(spec) && spec[1]?.forceInput) continue;
-        const resolved = _resolveWidgetType(type, spec);
-        if (resolved) types.push(resolved);
-    }
-    for (const [name, spec] of Object.entries(optional)) {
-        const type = Array.isArray(spec) ? spec[0] : spec;
-        if (Array.isArray(spec) && spec[1]?.forceInput) continue;
-        const resolved = _resolveWidgetType(type, spec);
-        if (resolved) types.push(resolved);
-    }
-    return types;
-}
-
-/**
- * Resolve the sub-input names for a DynamicCombo's currently-selected option.
- * objectInfo spec shape: ["COMFY_DYNAMICCOMBO_V3", { options: [{ key, inputs: { required: {...} } }, ...] }]
- *
- * Includes both required AND optional sub-fields: ComfyUI serializes every sub-field of the
- * selected option into widgets_values regardless of which bucket it's declared in (e.g.
- * TextGenerate's "on" option puts temperature/top_k/.../seed under required but
- * presence_penalty under optional — all 7 still occupy a widgets_values slot). Dropping the
- * optional ones here under-counts how many slots the combo actually consumed, misaligning
- * every widget declared after it in the node's schema.
- *
- * Only sub-fields that are actually widgets count: a sub-field can also be a link socket (e.g. the
- * Nano Banana 2.1 node's "images" Autogrow group and its "files" GEMINI_INPUT_FILES input), which the
- * frontend does NOT serialize into widgets_values — counting those would shift every value after
- * them (seed read as "IMAGE", the system prompt landing in response_modalities, ...).
- */
-function _getDynamicComboSubNames(objectInfo, classType, widgetName, selectedKey) {
-    const info = objectInfo[classType];
-    const spec = info?.input?.required?.[widgetName] || info?.input?.optional?.[widgetName];
-    const options = spec?.[1]?.options;
-    if (!Array.isArray(options)) return [];
-    const opt = options.find((o) => o.key === selectedKey) || options[0];
-    const isWidget = ([, sub]) => {
-        if (Array.isArray(sub) && sub[1]?.forceInput) return false;
-        return !!_resolveWidgetType(Array.isArray(sub) ? sub[0] : sub, sub);
-    };
-    return [
-        ...Object.entries(opt?.inputs?.required || {}).filter(isWidget).map(([k]) => k),
-        ...Object.entries(opt?.inputs?.optional || {}).filter(isWidget).map(([k]) => k),
-    ];
-}
-
-function _isDynamicComboKey(objectInfo, classType, widgetName, value) {
-    const info = objectInfo[classType];
-    const spec = info?.input?.required?.[widgetName] || info?.input?.optional?.[widgetName];
-    const options = spec?.[1]?.options;
-    return !Array.isArray(options) || options.some((o) => o.key === value);
-}
-
-/**
- * Detect if a widget value is a frontend-only extra (like "control_after_generate").
- * These values appear in widgets_values but are not in object_info inputs.
- * Common extras: "fixed", "increment", "decrement", "randomize" after seed/INT fields.
- */
-const _CONTROL_AFTER_GENERATE = new Set(["fixed", "increment", "decrement", "randomize"]);
-
-// True when the widget's object_info spec declares control_after_generate (seed-style INT widgets):
-// the frontend then serializes one extra "randomize"/"fixed"/... slot right after the widget's value.
-function _hasControlAfterGenerate(objectInfo, classType, widgetName) {
-    const info = objectInfo[classType]?.input;
-    const spec = info?.required?.[widgetName] || info?.optional?.[widgetName];
-    return !!(Array.isArray(spec) && spec[1]?.control_after_generate);
-}
-
-function _isExtraWidgetValue(val, expectedType) {
-    if (expectedType === "INT" || expectedType === "FLOAT") {
-        // If we expect a number but got a string like "fixed", it's a control widget
-        if (typeof val === "string" && _CONTROL_AFTER_GENERATE.has(val)) {
-            return true;
+/** How badly a value fits a widget type (0 = fits). Only used to choose between candidate layouts. */
+function _misfit(value, type, spec) {
+    if (value === null || value === undefined) return 0;
+    switch (type) {
+        case "INT":
+        case "FLOAT":
+            return typeof value === "number" || (typeof value === "string" && value.trim() !== "" && !isNaN(value)) ? 0 : 3;
+        case "BOOLEAN": return typeof value === "boolean" ? 0 : 3;
+        case "STRING": return typeof value === "string" ? 0 : 2;
+        case "COMFY_DYNAMICCOMBO_V3":
+            return (spec[1]?.options || []).some((o) => o.key === value) ? 0 : 3;
+        case "COMFY_DYNAMICGROUP_V3": return Number.isInteger(value) ? 0 : 3;
+        case "COMBO": {
+            const choices = _comboChoices(spec);
+            if (!Array.isArray(choices) || !choices.length || choices.includes(value)) return 0;
+            // An unknown string is usually just a model this install doesn't have
+            return typeof value === "string" && choices.some((c) => typeof c === "string") ? 0.5 : 3;
         }
+        default: return 0;
     }
-    return false;
 }
 
 /**
- * True when a subgraph-template node's widget input (by name) is actually wired end-to-end —
- * either redirected from an outer parent-graph link, or wired to another internal node within the
- * same subgraph template (boundary links from the subgraph's own input ports, origin_id === -10,
- * don't count: those resolve to a plain injected widget value instead, handled separately).
+ * Assign widgets_values entries to widget names by walking the node's schema in order.
+ * - A seed-style widget is followed by a frontend-only "randomize"/"fixed"/... entry.
+ * - A DynamicCombo stores its option key, then the selected option's own widgets (which can be
+ *   DynamicCombos again), named "<combo>.<sub>".
+ * - A DynamicGroup stores its row count, then every row's fields, named "<group>.<row>.<field>".
+ * skipNames: widgets assumed to have no entry (see _readWidgetValues). uiWidgetNames: inputs the
+ * node itself marks as widgets, for custom-node widget types we don't know.
  */
-function _isLinkedWidgetName(remappedNode, sgDef, origInternalId, redirectedTargets, name) {
-    const inputDef = (remappedNode.inputs || []).find((i) => i.widget && i.name === name);
-    if (!inputDef) return false;
-    const slotIdx = remappedNode.inputs.indexOf(inputDef);
-    if (redirectedTargets.has(`${remappedNode.id}:${slotIdx}`)) return true;
-    return inputDef.link != null && (sgDef.links || []).some(
-        (l) => l.id === inputDef.link && String(l.target_id) === origInternalId && l.target_slot === slotIdx && l.origin_id !== -10
-    );
-}
-
-/**
- * Simulate consuming widgets_values against object_info's widget name/type order, accounting for
- * frontend-only "control_after_generate" extras (e.g. "fixed" after a seed) that occupy one extra
- * slot and shift every later index by one. When skipLinked is true, widgets the caller's
- * isLinkedName() flags as linked are treated as consuming zero widgets_values entries (the
- * "modern" ComfyUI format); with it false, every widget is assumed present (the "legacy full"
- * format some subgraph templates store). Returns each widget's actual widgets_values index
- * (or -1 if the array ran out), plus consumedIndices — every index a widget's own turn advanced
- * past (normally just its value, but two when a control_after_generate extra was skipped) — and
- * how many entries were consumed in total (the latter is how callers detect which of the two
- * formats a given widgets_values array actually follows).
- *
- * consumedIndices matters because convertUiToApi's own widget-mapping loop only skips a
- * control_after_generate extra while advancing past the *next* widget's turn (see its
- * `!linkedSlotNames.has(name)` branch) — if that next widget turns out to be linked, the loop
- * `continue`s before ever looking at the extra, leaving it unconsumed and silently misread as the
- * value of whatever non-linked widget comes after. Stripping a linked widget's position alone
- * (without its swallowed extra) reproduces exactly that bug one level up, in the injection step.
- *
- * comboExpander(name, selectedKey) — when a widget's type is COMFY_DYNAMICCOMBO_V3, its own turn
- * only consumes the *selector* slot (the chosen option's key); the selected option's sub-fields
- * (e.g. TextGenerate's sampling_mode → temperature/top_k/.../seed/presence_penalty) each occupy
- * one more widgets_values slot right after it. Without expanding those here too, every widget
- * declared later in the node's schema (e.g. TextGenerate's "thinking") gets matched against a
- * slot that's actually still inside the combo's sub-field span, corrupting both values.
- */
-function _simulateWidgetValues(widgetNames, widgetTypes, widgetsValues, isLinkedName, skipLinked, comboExpander) {
-    let idx = 0;
-    const positions = {};
-    const consumedIndices = {};
-    for (let nIdx = 0; nIdx < widgetNames.length; nIdx++) {
-        const name = widgetNames[nIdx];
-        if (skipLinked && isLinkedName(name)) {
-            positions[name] = -1;
-            consumedIndices[name] = [];
-            continue;
-        }
-        if (idx >= widgetsValues.length) {
-            positions[name] = -1;
-            consumedIndices[name] = [];
-            continue;
-        }
-        const consumed = [idx];
-        let p = idx;
-        idx++;
-        if (_isExtraWidgetValue(widgetsValues[p], widgetTypes[nIdx]) && idx < widgetsValues.length) {
-            consumed.push(idx);
-            p = idx;
-            idx++;
-        }
-        if (widgetTypes[nIdx] === "COMFY_DYNAMICCOMBO_V3" && comboExpander) {
-            const subNames = comboExpander(name, widgetsValues[p]);
-            for (let s = 0; s < subNames.length && idx < widgetsValues.length; s++) {
-                consumed.push(idx);
-                idx++;
+function _layoutWidgetValues(info, values, skipNames, uiWidgetNames) {
+    const map = new Map();
+    let i = 0;
+    let score = 0;
+    const walk = (specs, prefix) => {
+        for (const [key, spec] of specs) {
+            const name = prefix + key;
+            const type = _resolveWidgetType(spec) || (uiWidgetNames.has(name) ? "OTHER" : null);
+            if (!type || skipNames.has(name)) continue;
+            if (type === "LOAD_3D") while (_LOAD_3D_BUTTONS.has(values[i])) i++;
+            // Extra entry after a widget the schema doesn't flag (custom nodes add their own)
+            if (type !== "STRING" && type !== "OTHER" && _CONTROL_AFTER_GENERATE.has(values[i])
+                && !(type === "COMBO" && _comboChoices(spec)?.includes?.(values[i]))) i++;
+            if (i >= values.length) { score += 2; continue; }
+            const value = values[i++];
+            map.set(name, value);
+            score += _misfit(value, type, spec);
+            if ((spec?.[1]?.control_after_generate || key === "seed" || key === "noise_seed")
+                && _CONTROL_AFTER_GENERATE.has(values[i])) i++;
+            if (type === "COMFY_DYNAMICCOMBO_V3") {
+                const options = spec[1]?.options || [];
+                walk(_inputSpecs((options.find((o) => o.key === value) || options[0])?.inputs), `${name}.`);
+            } else if (type === "COMFY_DYNAMICGROUP_V3") {
+                const rows = Number.isInteger(value) ? Math.min(value, spec[1]?.max ?? value) : 0;
+                for (let r = 0; r < rows; r++) walk(_inputSpecs(spec[1]?.template), `${name}.${r}.`);
             }
         }
-        positions[name] = p;
-        consumedIndices[name] = consumed;
-    }
-    return { positions, consumedIndices, consumed: idx };
+    };
+    walk(_inputSpecs(info.input), "");
+    return { map, score: score + Math.max(0, values.length - i) };
 }
 
 /**
- * Strip a subgraph-template node's widgets_values entries belonging to widget slots that are
- * actually linked (see _isLinkedWidgetName), so convertUiToApi's own widget-mapping loop — which
- * assumes the "modern" format where linked widgets contribute zero widgets_values entries — maps
- * every remaining widget to the right value instead of drifting by however many linked entries
- * were left in place. No-op when widgets_values already follows the modern format (nothing to
- * strip) or the node has no widget inputs at all.
+ * object_info spec for a (possibly dotted) API input name, or null when the schema has no such
+ * input. With `values`, only the currently selected option of a DynamicCombo is searched.
  */
-function _stripLegacyLinkedWidgetValues(objectInfo, remappedNode, sgDef, origInternalId, redirectedTargets) {
-    const widgetsValues = remappedNode.widgets_values;
-    const allWidgetInputs = (remappedNode.inputs || []).filter((i) => i.widget);
-    if (!widgetsValues || allWidgetInputs.length === 0) return;
-
-    const isLinkedName = (name) => _isLinkedWidgetName(remappedNode, sgDef, origInternalId, redirectedTargets, name);
-    remappedNode.widgets_values = _normalizeLinkedWidgetValues(objectInfo, remappedNode.type, widgetsValues, isLinkedName);
-}
-
-/**
- * Return widgets_values with the entries belonging to linked widgets removed when the array is in
- * the "legacy full" format (every widget present, linked ones included — what the current ComfyUI
- * frontend actually saves for a widget converted to a wired input, e.g. EmptyLatentImage
- * [1024, 2048, 1] with width/height fed by GetImageSize/PrimitiveInt). Returns the array unchanged
- * when it's already in the modern format (linked widgets contribute zero entries).
- */
-function _normalizeLinkedWidgetValues(objectInfo, nodeType, widgetsValues, isLinkedName) {
-    const widgetNames = _getWidgetInputNames(objectInfo, nodeType);
-    const widgetTypes = _getWidgetInputTypes(objectInfo, nodeType);
-    const comboExpander = (name, selectedKey) => _getDynamicComboSubNames(objectInfo, nodeType, name, selectedKey);
-
-    // If skipping linked widgets already accounts for every entry, widgets_values is already in
-    // the modern (no dangling linked entries) format — nothing to strip. The count alone can match
-    // by accident: TextGenerateV2 ["", 1536, "off", true, true, "auto"] with prompt linked reads
-    // 1536 as sampling_mode, which falls back to the first option and swallows the rest. A selector
-    // that doesn't hold one of its option keys means this reading is misaligned.
-    const skipSim = _simulateWidgetValues(widgetNames, widgetTypes, widgetsValues, isLinkedName, true, comboExpander);
-    const selectorsValid = widgetNames.every((name, i) => widgetTypes[i] !== "COMFY_DYNAMICCOMBO_V3"
-        || skipSim.positions[name] < 0
-        || _isDynamicComboKey(objectInfo, nodeType, name, widgetsValues[skipSim.positions[name]]));
-    if (skipSim.consumed === widgetsValues.length && selectorsValid) return widgetsValues;
-
-    // Otherwise it's "legacy full": recompute with every widget present to find exactly which
-    // indices the linked ones occupy — including any control_after_generate extra a linked
-    // widget's own turn would have consumed, which must be dropped too (see _simulateWidgetValues).
-    const fullSim = _simulateWidgetValues(widgetNames, widgetTypes, widgetsValues, isLinkedName, false, comboExpander);
-    const linkedIdx = new Set();
-    for (const name of widgetNames) {
-        if (isLinkedName(name)) {
-            for (const i of fullSim.consumedIndices[name] || []) linkedIdx.add(i);
+function _specForName(inputs, name, values = null, prefix = "") {
+    for (const [key, spec] of _inputSpecs(inputs)) {
+        if (name === key) return spec;
+        if (!name.startsWith(`${key}.`)) continue;
+        const rest = name.slice(key.length + 1);
+        const type = _resolveWidgetType(spec);
+        if (type === "COMFY_DYNAMICCOMBO_V3") {
+            let options = spec[1]?.options || [];
+            const selected = options.filter((o) => values && o.key === values.get(prefix + key));
+            if (selected.length) options = selected;
+            for (const o of options) {
+                const found = _specForName(o.inputs, rest, values, `${prefix}${key}.`);
+                if (found) return found;
+            }
+        } else if (type === "COMFY_DYNAMICGROUP_V3") {
+            const m = rest.match(/^(\d+)\.(.+)$/);
+            if (m) return _specForName(spec[1]?.template, m[2], values, `${prefix}${key}.${m[1]}.`);
         }
     }
-    return linkedIdx.size > 0 ? widgetsValues.filter((_, i) => !linkedIdx.has(i)) : widgetsValues;
+    return null;
 }
 
 /**
- * Find the widgets_values array index that corresponds to a given widget input name on a
- * subgraph-template node, for injecting an outer subgraph-node's un-linked widget value into it.
- * Assumes _stripLegacyLinkedWidgetValues has already normalized widgets_values to the modern
- * format (linked widgets contribute zero entries), matching what convertUiToApi's own
- * widget-mapping loop expects.
+ * Read a node's widget values as a name -> value Map (API input names; frontend-only entries are
+ * dropped). linkedNameSets: sets of linked widget names. The frontend normally keeps an entry for
+ * a widget converted to a wired input, but some files omit it, so each set is also tried as
+ * "these have no entry" and the reading whose values best fit the schema wins.
  */
-function _findInjectedWidgetIndex(objectInfo, remappedNode, sgDef, origInternalId, redirectedTargets, targetName) {
-    const widgetNames = _getWidgetInputNames(objectInfo, remappedNode.type);
-    const widgetTypes = _getWidgetInputTypes(objectInfo, remappedNode.type);
-    const widgetsValues = remappedNode.widgets_values || [];
-    const isLinkedName = (name) => _isLinkedWidgetName(remappedNode, sgDef, origInternalId, redirectedTargets, name);
-    const comboExpander = (name, selectedKey) => _getDynamicComboSubNames(objectInfo, remappedNode.type, name, selectedKey);
-    const sim = _simulateWidgetValues(widgetNames, widgetTypes, widgetsValues, isLinkedName, true, comboExpander);
-    return sim.positions[targetName] ?? -1;
+function _readWidgetValues(objectInfo, node, linkedNameSets = []) {
+    const raw = node.widgets_values;
+    const info = objectInfo[node.type];
+    const map = new Map();
+    if (!raw || typeof raw !== "object") return map;
+
+    // Lora Loader (LoraManager): names are stored in the node's own properties.
+    // widgets_values: [autocomplete_meta_obj, text_str, loras_array]
+    const lmWidgetIds = node.properties?.__lm_widget_ids;
+    if (Array.isArray(lmWidgetIds) && Array.isArray(raw)) {
+        lmWidgetIds.forEach((name, idx) => { if (idx < raw.length) map.set(name, raw[idx]); });
+        return map;
+    }
+    if (!info) {
+        // Node type not installed here: static mapping, for display purposes
+        (_getWidgetMapping(node.type) || []).forEach((name, idx) => { if (name && idx < raw.length) map.set(name, raw[idx]); });
+        return map;
+    }
+
+    const named = node.widgets_values_named;
+    const namedKeys = named && typeof named === "object" ? Object.keys(named) : [];
+    const uiWidgetNames = new Set((node.inputs || []).filter((inp) => inp.widget).map((inp) => inp.name));
+    if (node.type === "CustomCombo") {
+        // Widgets defined by the frontend only; the backend accepts any input and outputs `index`
+        if (namedKeys.length) namedKeys.forEach((name) => map.set(name, named[name]));
+        else if (Array.isArray(raw)) raw.forEach((v, i) => map.set(["choice", "index"][i] || `option${i - 1}`, v));
+        return map;
+    }
+    const known = (name) => !!_specForName(info.input, name);
+    const fromNames = (names, valueAt) => {
+        names.forEach((name, idx) => { if (known(name)) map.set(name, valueAt(name, idx)); });
+        return map;
+    };
+    if (!Array.isArray(raw)) return fromNames(Object.keys(raw), (name) => raw[name]);
+    if (raw.length === 0) return map;
+
+    let result;
+    if (namedKeys.length === raw.length) {
+        // Newer frontends save both and restore from the named copy (Comfy.Workflow.NamedValuesRestore)
+        result = fromNames(namedKeys, (name) => named[name]);
+        // An input renamed since (SaveVideo codec -> format.codec) is only found by position
+        const { map: byOrder, score } = _layoutWidgetValues(info, raw, new Set(), uiWidgetNames);
+        if (score === 0 && [...byOrder.keys()].some((name) => !result.has(name))) result = byOrder;
+    } else {
+        const candidates = [new Set(), ...linkedNameSets.filter((s) => s.size)]
+            .map((skip) => _layoutWidgetValues(info, raw, skip, uiWidgetNames));
+        // Saved by another version of the node: its own widget inputs still name the entries
+        if (uiWidgetNames.size === raw.length) {
+            const names = [...uiWidgetNames];
+            const specs = names.map((name) => _specForName(info.input, name));
+            candidates.push({
+                map: new Map(names.map((name, idx) => [name, raw[idx]])),
+                score: specs.reduce((sum, spec, idx) => sum + (spec ? _misfit(raw[idx], _resolveWidgetType(spec), spec) : 2), 0),
+            });
+        }
+        const best = candidates.reduce((a, b) => (b.score < a.score ? b : a));
+        // Repeated widget names make the named copy shorter; still better than a reading that doesn't fit
+        result = best.score >= 3 && namedKeys.length ? fromNames(namedKeys, (name) => named[name]) : best.map;
+    }
+    // LoraManager nodes saved without __lm_widget_ids: the list widgets are missing from the
+    // schema, but the backend reads the LoRAs / trigger words from them, not from the text.
+    if (_isLoraManagerNode(node)) {
+        const at = raw.findIndex((v) => Array.isArray(v));
+        if (at !== -1 && node.type.startsWith("TriggerWord Toggle")) {
+            result.set("toggle_trigger_words", raw[at]);
+            if (typeof raw[at + 1] === "string") result.set("orinalMessage", raw[at + 1]);
+        } else if (at !== -1 && /^Lora (Loader|Stacker)/.test(node.type)) {
+            result.set("loras", raw[at]);
+        }
+    }
+    // rgthree Power Lora Loader: one {on, lora, strength} entry per row, sent as lora_1, lora_2...
+    if (node.type === _RGTHREE_POWER_LORA) {
+        raw.filter((v) => v?.lora !== undefined).forEach((row, i) => result.set(`lora_${i + 1}`, row));
+    }
+    // Impact Pack wildcard nodes: widget order differs between versions, but the first entry is
+    // always wildcard_text.
+    if (node.type === "ImpactWildcardEncode" || node.type === "ImpactWildcardProcessor") result.set("wildcard_text", raw[0]);
+    return result;
+}
+
+/** Value map of a subgraph instance node, keyed by the subgraph's input port names. */
+function _readInstanceValues(node, sgDef) {
+    const values = Array.isArray(node.widgets_values) ? node.widgets_values : [];
+    const named = node.widgets_values_named || {};
+    // Newer frontends may omit widget ports (seed/steps/cfg/...) from inputs[] while widgets_values
+    // still holds every port, so an index among inputs[] would drift: use the definition's ports
+    // when those line up with the array. The name-keyed copy, when saved, wins.
+    const inputNames = (node.inputs || []).filter((inp) => inp.widget).map((inp) => inp.name);
+    const nodeById = new Map((sgDef.nodes || []).map((n) => [n.id, n]));
+    const linkById = new Map((sgDef.links || []).map((l) => [l.id, l]));
+    const portNames = (sgDef.inputs || [])
+        .filter((port) => (port.linkIds || []).some((id) => {
+            const l = linkById.get(id);
+            return l && nodeById.get(l.target_id)?.inputs?.[l.target_slot]?.widget;
+        }))
+        .map((port) => port.name);
+    const names = [inputNames, portNames].find((list) => list.length === values.length) || inputNames;
+    const map = new Map();
+    names.forEach((name, idx) => { if (idx < values.length) map.set(name, values[idx]); });
+    for (const [name, value] of Object.entries(named)) map.set(name, value);
+    return map;
+}
+
+/**
+ * Add the schema default of widgets that got no value (a widget added to the node after
+ * the workflow was saved, or a DynamicCombo option selected from outside), as the frontend does.
+ */
+function _fillWidgetDefaults(specs, inputs, prefix = "") {
+    for (const [key, spec] of specs) {
+        const name = prefix + key;
+        const type = _resolveWidgetType(spec);
+        if (!type) continue;
+        if (!(name in inputs) && type !== "COMFY_DYNAMICGROUP_V3" && spec[1]?.default !== undefined && !Array.isArray(spec[1].default)) {
+            inputs[name] = spec[1].default;
+        }
+        if (type === "COMFY_DYNAMICCOMBO_V3") {
+            if (!(name in inputs) && spec[1]?.options?.length) inputs[name] = spec[1].options[0].key;
+            const selected = (spec[1]?.options || []).find((o) => o.key === inputs[name]);
+            _fillWidgetDefaults(_inputSpecs(selected?.inputs), inputs, `${name}.`);
+        }
+    }
 }
 
 /**
@@ -432,35 +425,34 @@ function _findInjectedWidgetIndex(objectInfo, remappedNode, sgDef, origInternalI
  * Parent links use array format [id, srcNode, srcSlot, dstNode, dstSlot, type].
  * Virtual boundary nodes: -10 (input), -20 (output).
  *
- * Strategy: expand internal nodes into the parent, redirect parent links through
- * the boundary ports, and convert internal links from object to array format.
- *
- * Widget values: the outer subgraph node's own widgets_values hold the values actually
- * set via the subgraph's collapsed form (what the user sees/edits). The internal nodes'
- * widgets_values, stored in the subgraph template (definitions.subgraphs[].nodes), are
- * only stale defaults from when the template was authored — ComfyUI does NOT keep them
- * synced in saved workflow JSON. Un-linked outer widget inputs are therefore copied onto
- * the matching internal node's widgets_values (via objectInfo to get the correct index,
- * since the internal node's real class type is known). Linked outer inputs are left to
- * the "Redirect parent links" step above, which takes priority.
+ * Expands one nesting level per pass until no subgraph instance is left. Node ids follow
+ * ComfyUI's "parentId:internalId" format, chained for nested subgraphs.
  */
 function _flattenSubgraphs(workflow, objectInfo) {
     const defs = workflow.definitions?.subgraphs;
     if (!defs || defs.length === 0) return workflow;
-
-    const subgraphMap = {};
-    for (const sg of defs) subgraphMap[sg.id] = sg;
-
-    if (!workflow.nodes.some(n => subgraphMap[n.type])) return workflow;
-
-    // Deep clone
-    const wf = JSON.parse(JSON.stringify(workflow));
     const sgDefs = {};
-    for (const sg of wf.definitions?.subgraphs || []) sgDefs[sg.id] = sg;
+    for (const sg of defs) sgDefs[sg.id] = sg;
+    if (!workflow.nodes.some((n) => sgDefs[n.type])) return workflow;
 
-    let maxNodeId = 0;
+    const wf = JSON.parse(JSON.stringify(workflow));
+    // Subgraphs can't contain themselves; the bound only guards against a corrupt file
+    for (let depth = 0; depth < 50 && wf.nodes.some((n) => sgDefs[n.type]); depth++) {
+        _expandSubgraphInstances(wf, sgDefs, objectInfo);
+    }
+    delete wf.definitions;
+    return wf;
+}
+
+/**
+ * Expand every subgraph instance in wf.nodes by one level (mutates wf).
+ *
+ * Widget values: the instance node's own values are what the user sees and edits; the ones inside
+ * the definition are only defaults, which ComfyUI does not keep in sync. Un-linked instance values
+ * are therefore copied onto the internal nodes, whose values are held as `_wfmValues` Maps.
+ */
+function _expandSubgraphInstances(wf, sgDefs, objectInfo) {
     let maxLinkId = 0;
-    for (const n of wf.nodes) if (n.id > maxNodeId) maxNodeId = n.id;
     for (const l of wf.links) if (l[0] > maxLinkId) maxLinkId = l[0];
 
     const addedNodes = [];
@@ -472,54 +464,28 @@ function _flattenSubgraphs(workflow, objectInfo) {
         if (!sgDef) continue;
 
         nodesToRemove.add(node.id);
+        const remapId = (id) => `${node.id}:${id}`;
+        const iLinkById = new Map((sgDef.links || []).map((l) => [l.id, l]));
 
-        // Remap internal node IDs using ComfyUI's "parentId:internalId" format
-        const nodeIdRemap = {};
-        for (const iNode of sgDef.nodes) {
-            nodeIdRemap[iNode.id] = `${node.id}:${iNode.id}`;
-        }
-
-        // === Map subgraph input ports → internal target {nodeId, slot} ===
-        // A single boundary port can fan out to MULTIPLE internal targets (e.g. a "width" pin
+        // === Map subgraph input ports → internal targets, output ports → internal source ===
+        // A single input port can fan out to MULTIPLE internal targets (e.g. a "width" pin
         // feeding both EmptyFlux2LatentImage.width as a widget AND a PreviewAny.source wildcard
-        // link purely for canvas display) — collect all of them, not just the last one seen.
-        const inputPortTargets = {};
-        for (let portIdx = 0; portIdx < (sgDef.inputs || []).length; portIdx++) {
-            const port = sgDef.inputs[portIdx];
-            for (const linkId of (port.linkIds || [])) {
-                const iLink = (sgDef.links || []).find(l => l.id === linkId);
-                if (iLink && iLink.origin_id === -10) {
-                    if (!inputPortTargets[portIdx]) inputPortTargets[portIdx] = [];
-                    inputPortTargets[portIdx].push({
-                        targetNodeId: nodeIdRemap[iLink.target_id],
-                        targetSlot: iLink.target_slot,
-                    });
-                }
-            }
-        }
-
-        // === Map subgraph output ports → internal source {nodeId, slot} ===
+        // link purely for canvas display).
+        const inputPortTargets = (sgDef.inputs || []).map((port) => (port.linkIds || [])
+            .map((id) => iLinkById.get(id))
+            .filter((l) => l && l.origin_id === -10)
+            .map((l) => ({ origId: l.target_id, nodeId: remapId(l.target_id), slot: l.target_slot })));
         const outputPortSources = {};
-        for (let portIdx = 0; portIdx < (sgDef.outputs || []).length; portIdx++) {
-            const port = sgDef.outputs[portIdx];
-            for (const linkId of (port.linkIds || [])) {
-                const iLink = (sgDef.links || []).find(l => l.id === linkId);
-                if (iLink && iLink.target_id === -20) {
-                    outputPortSources[portIdx] = {
-                        sourceNodeId: nodeIdRemap[iLink.origin_id],
-                        sourceSlot: iLink.origin_slot,
-                    };
-                }
+        (sgDef.outputs || []).forEach((port, portIdx) => {
+            for (const id of port.linkIds || []) {
+                const l = iLinkById.get(id);
+                if (l && l.target_id === -20) outputPortSources[portIdx] = { nodeId: remapId(l.origin_id), slot: l.origin_slot };
             }
-        }
+        });
 
         // === Redirect parent links ===
-        // Track which {internal node, input slot} pairs end up resolved by a real outer
-        // link after redirection — needed below to tell apart "boundary-only" links
-        // (prompt/model-name ports that are actually widget values, see injection step)
-        // from ports that truly carry a link end-to-end (e.g. width/height wired to a
-        // ResolutionSelector node).
-        const redirectedTargets = new Set();
+        const redirectedTargets = new Set(); // "nodeId:slot" fed by a real outer link
+        const linkedPorts = new Set();
         // Extra links for the 2nd+ fan-out targets of a port that has a real outer link
         // (collected here and appended after the loop so wf.links isn't mutated mid-iteration).
         const fanOutLinks = [];
@@ -531,158 +497,104 @@ function _flattenSubgraphs(workflow, objectInfo) {
                     ? (sgDef.inputs || []).findIndex(p => p.name === inputName)
                     : -1;
                 if (portIdx === -1) portIdx = dstSlot;
-                // Only the port's first fanned-out target is redirected here (a real outer link
-                // feeding a fanned-out port is rare — not seen in any known template so far).
-                // The far more common case (an outer *widget value*, no real link, fanning out to
-                // multiple internal targets) is handled fully below, for every target.
-                const target = inputPortTargets[portIdx]?.[0];
-                if (target) {
-                    link[3] = target.targetNodeId;
-                    link[4] = target.targetSlot;
-                    redirectedTargets.add(`${target.targetNodeId}:${target.targetSlot}`);
-                    // Same real outer link feeding further internal targets (e.g. Qwen Image 2.1
-                    // Edit: images.image_1 -> TextEncodeQwenImage21 AND the prompt-enhancer's
-                    // BatchImagesNode) — duplicate it for each remaining target.
-                    for (const extra of (inputPortTargets[portIdx] || []).slice(1)) {
-                        fanOutLinks.push([0, link[1], link[2], extra.targetNodeId, extra.targetSlot, link[5]]);
-                        redirectedTargets.add(`${extra.targetNodeId}:${extra.targetSlot}`);
+                linkedPorts.add(portIdx);
+                (inputPortTargets[portIdx] || []).forEach((target, i) => {
+                    redirectedTargets.add(`${target.nodeId}:${target.slot}`);
+                    if (i === 0) {
+                        link[3] = target.nodeId;
+                        link[4] = target.slot;
+                    } else {
+                        fanOutLinks.push([0, link[1], link[2], target.nodeId, target.slot, link[5]]);
                     }
-                }
-            }
-            if (link[1] === node.id) {
-                const srcSlot = link[2];
-                const source = outputPortSources[srcSlot];
-                if (source) {
-                    link[1] = source.sourceNodeId;
-                    link[2] = source.sourceSlot;
-                }
+                });
             }
         }
-
         for (const l of fanOutLinks) {
             l[0] = ++maxLinkId;
             wf.links.push(l);
+        }
+        for (const link of wf.links) {
+            if (link[1] !== node.id) continue;
+            const source = outputPortSources[link[2]];
+            if (source) {
+                link[1] = source.nodeId;
+                link[2] = source.slot;
+            }
         }
 
         // === Add internal nodes (remapped IDs) ===
         const remappedByOrigId = {};
         for (const iNode of sgDef.nodes) {
             const remapped = JSON.parse(JSON.stringify(iNode));
-            remapped.id = nodeIdRemap[iNode.id];
+            remapped.id = remapId(iNode.id);
 
             // Propagate the outer subgraph-node's Mute/Bypass mode onto every internal node.
             // Without this, muting or bypassing a whole subgraph instance (e.g. disabling one of
             // several parallel Flux.2 sampling pipelines via Ctrl-B) leaves its internal nodes at
             // their template-authored mode (normally 0/enabled), so convertUiToApi's mode check
-            // below never excludes them — they end up in the API payload and can be picked up by
-            // node-existence-based UI logic (e.g. "first matching node found") ahead of the nodes
-            // actually driving the enabled pipeline.
+            // below never excludes them.
             if (node.mode === 2 || node.mode === 4) {
                 remapped.mode = node.mode;
             }
 
-            // Some subgraph-template nodes store widgets_values in the "legacy full" format (one
-            // entry per widget input, including ones that are actually linked — either redirected
-            // from an outer parent-graph link, or wired to another internal node within the same
-            // subgraph template, e.g. EmptyFlux2LatentImage.width <- GetImageSize). Strip those
-            // entries so convertUiToApi's widget-mapping loop (which assumes the "modern" format:
-            // linked widgets contribute zero entries) doesn't drift every subsequent widget by
-            // however many linked entries were left in place — see _stripLegacyLinkedWidgetValues.
-            // Boundary links that terminate in a plain widget value (e.g. prompt text) are NOT
-            // treated as linked here — those resolve via the outer-value injection step below.
-            _stripLegacyLinkedWidgetValues(objectInfo, remapped, sgDef, String(iNode.id), redirectedTargets);
+            if (sgDefs[iNode.type]) {
+                remapped._wfmValues = _readInstanceValues(remapped, sgDefs[iNode.type]);
+            } else {
+                // Widget inputs with any link, and the subset fed by another node (not just by the
+                // subgraph boundary, which usually ends in a plain widget value)
+                const linked = new Set();
+                const wired = new Set();
+                (remapped.inputs || []).forEach((inp, slot) => {
+                    if (!inp.widget || inp.link == null) return;
+                    linked.add(inp.name);
+                    const l = iLinkById.get(inp.link);
+                    if (redirectedTargets.has(`${remapped.id}:${slot}`) || (l && l.origin_id !== -10)) wired.add(inp.name);
+                });
+                remapped._wfmValues = _readWidgetValues(objectInfo, remapped, [wired, linked]);
+            }
 
             addedNodes.push(remapped);
             remappedByOrigId[iNode.id] = remapped;
         }
 
-        // === Inject outer subgraph-node widget values into internal nodes ===
-        // Only un-linked widget inputs — linked ones are already redirected above. A port can fan
-        // out to several internal targets (see inputPortTargets collection above) — apply the same
-        // value to every one of them, not just the first. Iterating per PORT (rather than per
-        // outer widget) matters for unfilled templates whose outer widgets_values is empty ([]) —
-        // there is then no outer override to apply, but the fan-out's widget-type target (e.g.
-        // EmptyFlux2LatentImage.width) still holds its own template-authored default, and that
-        // same value is what a sibling non-widget target (e.g. a PreviewAny used to render the
-        // value into a text template) needs too.
-        const outerWidgetInputs = (node.inputs || []).filter((inp) => inp.widget);
-        for (let portIdx = 0; portIdx < (sgDef.inputs || []).length; portIdx++) {
-            const targets = inputPortTargets[portIdx];
-            if (!targets || targets.length === 0) continue;
+        // === Copy the instance's un-linked values onto the internal nodes ===
+        const instanceValues = node._wfmValues || _readInstanceValues(node, sgDef);
+        inputPortTargets.forEach((targets, portIdx) => {
+            if (targets.length === 0 || linkedPorts.has(portIdx)) return;
+            const portName = sgDef.inputs[portIdx].name;
+            const resolved = targets
+                .map((t) => ({ node: remappedByOrigId[t.origId], input: remappedByOrigId[t.origId]?.inputs?.[t.slot] }))
+                .filter((t) => t.input);
 
-            const port = sgDef.inputs[portIdx];
-            const outerInp = outerWidgetInputs.find((inp) => inp.name === port.name);
-            const outerWidgetIdx = outerInp ? outerWidgetInputs.indexOf(outerInp) : -1;
-            // Newer frontends also save a name-keyed copy of the outer widget values
-            // (widgets_values_named) and may omit widget ports (seed/steps/cfg/...) from the outer
-            // node's inputs[] while widgets_values still holds every port, so the index-among-inputs
-            // lookup drifts (e.g. MOSS-Image: unet_name read the steps value). Prefer the named copy.
-            const named = node.widgets_values_named;
-            const hasNamed = !!named && typeof named === "object"
-                && Object.prototype.hasOwnProperty.call(named, port.name);
-            const hasOuterOverride = hasNamed
-                ? !(outerInp && outerInp.link != null)
-                : (!!outerInp && outerInp.link == null && outerWidgetIdx !== -1
-                    && outerWidgetIdx < (node.widgets_values || []).length);
-            const outerValue = !hasOuterOverride ? undefined
-                : (hasNamed ? named[port.name] : node.widgets_values[outerWidgetIdx]);
-
-            // Value to apply to non-widget (wildcard) fan-out targets: the outer override if
-            // present, otherwise whatever a sibling widget-type target ends up holding (its own
-            // unmodified template default, when there is no outer override).
-            let fallbackLiteral = outerValue;
-
-            for (const target of targets) {
-                const origInternalId = String(target.targetNodeId).split(":").pop();
-                const remappedNode = remappedByOrigId[origInternalId];
-                if (!remappedNode) continue;
-                const targetInputDef = (remappedNode.inputs || [])[target.targetSlot];
-                if (!targetInputDef?.widget) continue;
-
-                // Compute where in widgets_values this widget's value actually lives — accounting
-                // for linked slots (which consume no entry) and control_after_generate-style
-                // extras (which shift later indices by one). See _findInjectedWidgetIndex for why
-                // a plain name-index lookup silently corrupts sibling widgets here.
-                const iWidgetIdx = _findInjectedWidgetIndex(
-                    objectInfo, remappedNode, sgDef, origInternalId, redirectedTargets, targetInputDef.name
-                );
-                if (iWidgetIdx === -1) continue;
-
-                if (!remappedNode.widgets_values) remappedNode.widgets_values = [];
-                if (hasOuterOverride) remappedNode.widgets_values[iWidgetIdx] = outerValue;
-                if (fallbackLiteral === undefined) fallbackLiteral = remappedNode.widgets_values[iWidgetIdx];
+            let value = instanceValues.has(portName) ? instanceValues.get(portName) : node._wfmLiteralInputs?.[portName];
+            for (const t of resolved) {
+                if (!t.input.widget) continue;
+                if (value !== undefined) t.node._wfmValues.set(t.input.name, value);
+                // No override: a sibling widget's own default is what the port carries
+                else value = t.node._wfmValues.get(t.input.name);
             }
-
-            if (fallbackLiteral === undefined) continue;
-
-            for (const target of targets) {
-                const origInternalId = String(target.targetNodeId).split(":").pop();
-                const remappedNode = remappedByOrigId[origInternalId];
-                if (!remappedNode) continue;
-                const targetInputDef = (remappedNode.inputs || [])[target.targetSlot];
-                if (!targetInputDef || targetInputDef.widget) continue;
-
-                // Not a widget-representable input — typically a required wildcard ("*") link slot
-                // with no widget UI (e.g. a "Preview as Text" node used to render a width/height
-                // value into a prompt template string). There is no upstream node to link it to
-                // once flattened (the value only ever existed as this outer widget or a sibling
-                // target's own default), so stash it for convertUiToApi() to inject as a plain
-                // literal value instead of a link.
-                if (!remappedNode._wfmLiteralInputs) remappedNode._wfmLiteralInputs = {};
-                remappedNode._wfmLiteralInputs[targetInputDef.name] = fallbackLiteral;
+            if (value === undefined) return;
+            // Non-widget targets (typically a wildcard "*" socket, e.g. "Preview as Text" rendering
+            // width/height into a prompt template) have no upstream node left to link to once
+            // flattened, so convertUiToApi() sends the plain value.
+            for (const t of resolved) {
+                if (!t.input.widget) (t.node._wfmLiteralInputs ||= {})[t.input.name] = value;
             }
-        }
+        });
 
         // === Add internal links (object format → array format) ===
         for (const iLink of (sgDef.links || [])) {
             if (iLink.origin_id === -10 || iLink.target_id === -20) continue;
+            // Stale entry: the slot has since been connected to something else
+            const targetInput = remappedByOrigId[iLink.target_id]?.inputs?.[iLink.target_slot];
+            if (targetInput?.link != null && targetInput.link !== iLink.id) continue;
 
             maxLinkId++;
             addedLinks.push([
                 maxLinkId,
-                nodeIdRemap[iLink.origin_id],
+                remapId(iLink.origin_id),
                 iLink.origin_slot,
-                nodeIdRemap[iLink.target_id],
+                remapId(iLink.target_id),
                 iLink.target_slot,
                 iLink.type,
             ]);
@@ -694,9 +606,34 @@ function _flattenSubgraphs(workflow, objectInfo) {
         ...wf.links.filter(l => !nodesToRemove.has(l[1]) && !nodesToRemove.has(l[3])),
         ...addedLinks,
     ];
+}
 
-    delete wf.definitions;
-    return wf;
+/**
+ * Validate a COMBO value against the available choices.
+ * Dynamic COMBO options (e.g. Impact Pack's "Select to add Wildcard") may differ between the saved
+ * workflow and the current ComfyUI instance, causing "Prompt outputs failed validation": fall back
+ * to the first choice (recorded for the compatibility check) unless opts.readOnly.
+ */
+function _matchComboChoice(node, name, val, spec, opts) {
+    const choices = _comboChoices(spec);
+    if (!Array.isArray(choices) || choices.length === 0 || choices.includes(val)) return val;
+    // Saved as text while the choice is a number, or the reverse ("1536" / 1536)
+    const sameText = choices.find((c) => String(c) === String(val));
+    if (sameText !== undefined) return sameText;
+    // Template saved the bare file name while this install lists it under a sub-folder (or the
+    // reverse, or with the other path separator): prefer the choice whose file name matches over
+    // an unrelated choices[0].
+    if (typeof val === "string") {
+        const base = (x) => String(x).split(/[\\/]/).pop();
+        const sameFile = choices.filter((c) => typeof c === "string" && base(c) === base(val));
+        if (sameFile.length === 1) return sameFile[0];
+    }
+    // V3 combos (options in the spec's second element) are left for the backend to validate
+    if (opts.readOnly || !Array.isArray(spec[0])) return val;
+    const record = { nodeId: String(node.id), title: node.title || node.type, original: val, replaced: choices[0] };
+    if (name === "ckpt_name") _lastCheckpointSubstitutions.push(record);
+    _lastComboSubstitutions.push({ ...record, type: node.type, input: name });
+    return choices[0];
 }
 
 export const comfyWorkflow = {
@@ -811,7 +748,8 @@ export const comfyWorkflow = {
             // Reroute: UI-only passthrough node, no backend node class — including it in the API
             // payload triggers a "missing_node_type" 400 from ComfyUI. Its wires are already
             // resolved through via _resolveBypassSource() below, same as a Bypassed node's.
-            if (node.type === "Reroute") continue;
+            // PrimitiveNode: likewise UI-only; its value is written into the inputs it feeds.
+            if (_WIRE_NODE_TYPES.has(node.type) || node.type === "PrimitiveNode") continue;
             // Skip note/display-only nodes that are unknown to ComfyUI backend
             if (!objectInfo[node.type] && _isDisplayOnlyNode(node)) continue;
             const nodeId = String(node.id);
@@ -820,180 +758,46 @@ export const comfyWorkflow = {
             // 1. Process linked inputs (node.inputs = link slots)
             const nodeLinks = linkMap[node.id] || {};
             const inputDefs = node.inputs || [];
-            const linkedInputNames = new Set();
-            // UI slot inputs with an actual link don't have a widget value entry in
-            // widgets_values (modern ComfyUI format). Track these separately so the
-            // widget-mapping loop won't advance wIdx for them.
-            const linkedSlotNames = new Set();
             inputDefs.forEach((inp, idx) => {
                 if (nodeLinks[idx]) {
-                    const resolved = _resolveBypassSource(nodeById, linkMap, nodeLinks[idx][0], nodeLinks[idx][1], new Set());
+                    const resolved = _resolveBypassSource(nodeById, linkMap, nodeLinks[idx][0], nodeLinks[idx][1], new Set(), inp.type);
                     if (!resolved) return; // Bypass chain with no upstream source — leave unlinked
+                    const source = nodeById[resolved[0]];
+                    if (source?.type === "PrimitiveNode") {
+                        // UI-only node: the frontend copies its value into the target widget
+                        const value = source.widgets_values?.[0];
+                        if (value !== undefined) inputs[inp.name] = value;
+                        return;
+                    }
                     inputs[inp.name] = resolved;
-                    linkedInputNames.add(inp.name);
-                    linkedSlotNames.add(inp.name);
                 }
             });
 
-            // 2. Map widgets_values to widget input names using object_info
-            let widgets = node.widgets_values || [];
-            // Widgets converted to wired inputs (e.g. EmptyLatentImage width/height fed by
-            // GetImageSize) usually still keep their value in widgets_values — strip those so the
-            // loop below, which assumes linked widgets contribute zero entries, doesn't shift every
-            // later widget (otherwise batch_size silently becomes the stale width value).
-            if (Array.isArray(widgets) && widgets.length > 0 && linkedSlotNames.size > 0 && !node.properties?.__lm_widget_ids) {
-                widgets = _normalizeLinkedWidgetValues(objectInfo, node.type, widgets, (name) => linkedSlotNames.has(name));
+            // 2. Widget values, by name
+            const info = objectInfo[node.type];
+            const values = node._wfmValues || _readWidgetValues(objectInfo, node, [
+                new Set(inputDefs.filter((inp, idx) => inp.widget && nodeLinks[idx]).map((inp) => inp.name)),
+            ]);
+            for (const [name, stored] of values) {
+                if (name in inputs) continue; // linked
+                let val = stored;
+                const spec = info ? _specForName(info.input, name, values) : null;
+                // Not an input of this node version, or left over from another option of a
+                // DynamicCombo whose selection was overridden (the LoRA list nodes have unlisted inputs)
+                if (info && !spec && !_isLoraManagerNode(node)
+                    && node.type !== "CustomCombo" && node.type !== _RGTHREE_POWER_LORA) continue;
+                if (_DISPLAY_WIDGET_DEFAULTS[spec?.[0]]) continue; // set below
+                const type = spec ? _resolveWidgetType(spec) : null;
+                // Row count: the backend derives the rows from the "<group>.<row>.<field>" keys
+                if (type === "COMFY_DYNAMICGROUP_V3") continue;
+                if (type === "COMBO") val = _matchComboChoice(node, name, val, spec, opts);
+                // List values are reserved for node links in the API format; the backend unwraps
+                // {"__value__": [...]} for array-valued widgets.
+                if (type === "CURVE" && val != null) val = { __type__: "CURVE", __value__: val };
+                else if (Array.isArray(val)) val = { __value__: val };
+                inputs[name] = val;
             }
-            if (widgets.length > 0) {
-                // Lora Loader (LoraManager): use __lm_widget_ids from node properties
-                // widgets_values: [autocomplete_meta_obj, text_str, loras_array]
-                // API format:     {__lm_autocomplete_meta_text: obj, text: str, loras: {__value__: arr}}
-                const lmWidgetIds = node.properties?.__lm_widget_ids;
-                if (lmWidgetIds && Array.isArray(lmWidgetIds)) {
-                    lmWidgetIds.forEach((name, idx) => {
-                        if (idx >= widgets.length || linkedInputNames.has(name)) return;
-                        let val = widgets[idx];
-                        if (name === "loras" && Array.isArray(val)) {
-                            val = { "__value__": val };
-                        }
-                        inputs[name] = val;
-                    });
-                } else {
-
-                const widgetNames = _getWidgetInputNames(objectInfo, node.type);
-
-                if (widgetNames.length > 0) {
-                    // Use object_info to map widgets_values correctly.
-                    // widgets_values may contain extra frontend-only values like
-                    // "control_after_generate" (e.g. "fixed", "increment", "randomize")
-                    // that don't appear in object_info. We consume values sequentially
-                    // and match by expected type to handle these extras.
-                    const widgetTypes = _getWidgetInputTypes(objectInfo, node.type);
-                    let wIdx = 0;
-                    for (let nIdx = 0; nIdx < widgetNames.length; nIdx++) {
-                        if (wIdx >= widgets.length) break;
-                        const name = widgetNames[nIdx];
-                        const expectedType = widgetTypes[nIdx];
-                        // A control_after_generate widget (seed etc.) is followed by a frontend-only
-                        // "randomize"/"fixed"/... slot even when the next widget is not numeric (e.g.
-                        // Nano Banana 2.1: seed -> response_modalities); the type heuristic below only
-                        // catches it when the next widget happens to be INT/FLOAT.
-                        if (nIdx > 0 && !linkedInputNames.has(widgetNames[nIdx - 1])
-                            && _hasControlAfterGenerate(objectInfo, node.type, widgetNames[nIdx - 1])
-                            && _CONTROL_AFTER_GENERATE.has(widgets[wIdx])) {
-                            wIdx++;
-                            if (wIdx >= widgets.length) break;
-                        }
-                        // Skip if this input is already linked
-                        if (linkedInputNames.has(name)) {
-                            if (!linkedSlotNames.has(name)) {
-                                // Not a UI slot input — old-style linked input that still
-                                // occupies a slot in widgets_values; consume it.
-                                wIdx++;
-                                if (wIdx < widgets.length && _isExtraWidgetValue(widgets[wIdx], expectedType)) {
-                                    wIdx++;
-                                }
-                            }
-                            // UI slot inputs with a real link have no widget value entry — don't advance wIdx.
-                            continue;
-                        }
-                        // Check if current widget value matches expected type
-                        // If not, skip widget values until we find a match (handles hidden widgets)
-                        let val = widgets[wIdx];
-                        wIdx++;
-
-                        // Heuristic: if expected is number but got string like "fixed"/"randomize",
-                        // that's a control_after_generate - skip it and take next
-                        if (_isExtraWidgetValue(val, expectedType)) {
-                            if (wIdx < widgets.length) {
-                                val = widgets[wIdx];
-                                wIdx++;
-                            }
-                        }
-                        // DynamicCombo (e.g. SaveImageAdvanced's "format"): val is the selected
-                        // option's key (e.g. "png"). Per comfy_api/latest/_io.py
-                        // DynamicCombo._expand_schema_for_dynamic, the backend looks up flat
-                        // dot-prefixed keys ("format", "format.bit_depth", ...) in the raw
-                        // inputs dict and assembles them into a single dict itself at execution
-                        // time — it does NOT accept a pre-built dict under the "format" key.
-                        if (expectedType === "COMFY_DYNAMICCOMBO_V3") {
-                            inputs[name] = val;
-                            const subNames = _getDynamicComboSubNames(objectInfo, node.type, name, val);
-                            for (const subName of subNames) {
-                                if (wIdx >= widgets.length) break;
-                                inputs[`${name}.${subName}`] = widgets[wIdx];
-                                wIdx++;
-                            }
-                            continue;
-                        }
-                        // For COMBO inputs, validate the value against the available choices.
-                        // Dynamic COMBO options (e.g. Impact Pack's "Select to add Wildcard") may
-                        // differ between the saved workflow and the current ComfyUI instance
-                        // (e.g. "Select Wildcard 🟢 Full Cache" vs "Select Wildcard"), causing
-                        // "Prompt outputs failed validation". Fall back to first choice when mismatch.
-                        if (expectedType === "COMBO") {
-                            const allInputDefs = {
-                                ...(objectInfo[node.type]?.input?.required || {}),
-                                ...(objectInfo[node.type]?.input?.optional || {}),
-                            };
-                            const spec = allInputDefs[name];
-                            if (spec) {
-                                const choices = Array.isArray(spec[0]) ? spec[0] : null;
-                                // Template saved the bare file name while this install lists it under a
-                                // sub-folder (or the reverse, or with the other path separator): prefer the
-                                // choice whose file name matches over an unrelated choices[0].
-                                if (choices && choices.length > 0 && typeof val === "string" && !choices.includes(val)) {
-                                    const base = (x) => String(x).split(/[\\/]/).pop();
-                                    const sameFile = choices.filter((c) => typeof c === "string" && base(c) === base(val));
-                                    if (sameFile.length === 1) val = sameFile[0];
-                                }
-                                if (!opts.readOnly && choices && choices.length > 0 && !choices.includes(val)) {
-                                    if (name === "ckpt_name") {
-                                        _lastCheckpointSubstitutions.push({
-                                            nodeId: String(node.id),
-                                            title: node.title || node.type,
-                                            original: val,
-                                            replaced: choices[0],
-                                        });
-                                    }
-                                    _lastComboSubstitutions.push({
-                                        nodeId: String(node.id),
-                                        type: node.type,
-                                        title: node.title || node.type,
-                                        input: name,
-                                        original: val,
-                                        replaced: choices[0],
-                                    });
-                                    val = choices[0];
-                                }
-                            }
-                        }
-                        // List values are reserved for node links in the API format; the backend unwraps
-                        // {"__value__": [...]} for array-valued widgets.
-                        if (expectedType === "BOUNDING_BOXES" && Array.isArray(val)) val = { __value__: val };
-                        inputs[name] = val;
-                    }
-                } else {
-                    // object_info didn't have this node, try static mapping fallback
-                    const mapping = _getWidgetMapping(node.type);
-                    if (mapping) {
-                        mapping.forEach((key, idx) => {
-                            if (idx < widgets.length && key && !(key in inputs)) {
-                                inputs[key] = widgets[idx];
-                            }
-                        });
-                    }
-                }
-                } // end else (non-LoraManager path)
-            }
-
-            // ImpactWildcardEncode / ImpactWildcardProcessor: widgets[0] is always wildcard_text.
-            // Always overwrite: object_info ordering may misalign when widget order differs between
-            // impact-pack versions; widgets[0] is stable across all known versions.
-            if ((node.type === "ImpactWildcardEncode" || node.type === "ImpactWildcardProcessor")
-                && widgets.length > 0) {
-                inputs["wildcard_text"] = widgets[0];
-            }
+            _fillWidgetDefaults(_inputSpecs(info?.input), inputs);
 
             // Literal values for non-widget (e.g. wildcard "*") inputs that a subgraph boundary
             // widget fanned out to — see the injection step in _flattenSubgraphs for why these

@@ -31,7 +31,7 @@ export class Sam3Segmentation {
 
     async checkAvailability() {
         try {
-            const resp = await fetch("/mask_editor/sam3/status");
+            const resp = await fetch("/api/mask_editor/sam3/status");
             if (!resp.ok) return;
             const json = await resp.json();
             this.available = json.loaded === true || json.ckpt_found === true;
@@ -160,13 +160,13 @@ export class Sam3Segmentation {
 
         try {
             const dataUrl = imageLayer.canvas.toDataURL("image/png");
-            await fetch("/mask_editor/store_image", {
+            await fetch("/api/mask_editor/store_image", {
                 method:  "POST",
                 headers: { "Content-Type": "application/json" },
                 body:    JSON.stringify({ node_id: NODE_ID, image_b64: dataUrl }),
             });
 
-            const resp = await fetch("/mask_editor/sam3/segment", {
+            const resp = await fetch("/api/mask_editor/sam3/segment", {
                 method:  "POST",
                 headers: { "Content-Type": "application/json" },
                 body:    JSON.stringify({ node_id: NODE_ID, prompt, max_masks: this.maxMasks }),

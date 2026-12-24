@@ -1166,7 +1166,7 @@ function _wireLabPromptModalExtras(idx) {
             return;
         }
         try {
-            const res = await fetch(`/view?filename=${encodeURIComponent(_lab.sourceImageFilename)}&type=input`);
+            const res = await fetch(`/api/view?filename=${encodeURIComponent(_lab.sourceImageFilename)}&type=input`);
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const blob = await res.blob();
             const file = new File([blob], _lab.sourceImageFilename, { type: blob.type || "image/png" });
@@ -1526,7 +1526,7 @@ async function _runLabBatch() {
                         _lab.results.images.push({ ...img, iteration: i });
                     }
                     if (eagleAutoSave) {
-                        const viewUrl = `/view?filename=${encodeURIComponent(img.filename)}&subfolder=${encodeURIComponent(img.subfolder || "")}&type=${encodeURIComponent(img.type || "output")}`;
+                        const viewUrl = `/api/view?filename=${encodeURIComponent(img.filename)}&subfolder=${encodeURIComponent(img.subfolder || "")}&type=${encodeURIComponent(img.type || "output")}`;
                         saveToEagle(viewUrl, img.filename, [], img);
                     }
                 }
@@ -1559,7 +1559,7 @@ async function _runLabBatch() {
 // ============================================
 
 function _resultImageUrl(img) {
-    return `/view?filename=${encodeURIComponent(img.filename)}&subfolder=${encodeURIComponent(img.subfolder || "")}&type=${encodeURIComponent(img.type || "output")}`;
+    return `/api/view?filename=${encodeURIComponent(img.filename)}&subfolder=${encodeURIComponent(img.subfolder || "")}&type=${encodeURIComponent(img.type || "output")}`;
 }
 
 function _renderResultsGrid() {
@@ -1595,7 +1595,7 @@ function _updateResultsSourceImage() {
     const t2iNote = document.getElementById("wfm-lab-results-t2i-note");
     if (!img) return;
     if (!_lab.t2iMode && _lab.sourceImageFilename) {
-        img.src = `/view?filename=${encodeURIComponent(_lab.sourceImageFilename)}&type=input`;
+        img.src = `/api/view?filename=${encodeURIComponent(_lab.sourceImageFilename)}&type=input`;
         img.style.display = "";
     } else {
         img.style.display = "none";
@@ -1708,7 +1708,7 @@ async function _maybeSaveIndexImageOnRun() {
         showToast(t("labIndexImageSaved", json.filename), "success");
 
         if (getEagleSettings().autoSave) {
-            const viewUrl = `/view?filename=${encodeURIComponent(json.filename)}&subfolder=${encodeURIComponent(json.subfolder || "")}&type=output`;
+            const viewUrl = `/api/view?filename=${encodeURIComponent(json.filename)}&subfolder=${encodeURIComponent(json.subfolder || "")}&type=output`;
             saveToEagle(viewUrl, json.filename, [], { filename: json.filename, subfolder: json.subfolder || "", type: "output" });
         }
     } catch (err) {
@@ -1791,7 +1791,7 @@ function _applyPlanData(filename, data) {
     const previewWrap = document.getElementById("wfm-lab-preview-wrap");
     const previewImg = document.getElementById("wfm-lab-preview-img");
     if (_lab.sourceImageFilename && previewImg && previewWrap) {
-        previewImg.src = `/view?filename=${encodeURIComponent(_lab.sourceImageFilename)}&type=input`;
+        previewImg.src = `/api/view?filename=${encodeURIComponent(_lab.sourceImageFilename)}&type=input`;
         previewWrap.style.display = "";
     } else if (previewWrap) {
         previewWrap.style.display = "none";

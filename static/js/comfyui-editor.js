@@ -117,7 +117,7 @@ function _wireI2IPlaceholderConfig(scopeEl) {
             const result = await comfyUI.uploadImage(file, file.name);
             if (!result.name) throw new Error("Upload returned no filename");
             _saveI2IPlaceholderConfig({ ..._loadI2IPlaceholderConfig(), imageFilename: result.name });
-            if (previewImg) previewImg.src = `/view?filename=${encodeURIComponent(result.name)}&type=input`;
+            if (previewImg) previewImg.src = `/api/view?filename=${encodeURIComponent(result.name)}&type=input`;
             if (previewWrap) previewWrap.style.display = "";
             if (statusEl) { statusEl.textContent = `✓ ${result.name}`; statusEl.style.color = "var(--wfm-success)"; }
         } catch (err) {
@@ -1876,7 +1876,7 @@ export const comfyEditor = {
                 </div>
                 <div id="wfm-i2i-ph-image-fields" class="wfm-i2i-placeholder-fields" style="${isColorMode ? "display:none;" : ""}">
                     <div class="wfm-i2i-preview-wrap" id="wfm-i2i-ph-preview-wrap" style="${phCfg.imageFilename ? "" : "display:none;"}">
-                        <img class="wfm-i2i-preview-img" id="wfm-i2i-ph-preview-img" src="${phCfg.imageFilename ? `/view?filename=${encodeURIComponent(phCfg.imageFilename)}&type=input` : ""}">
+                        <img class="wfm-i2i-preview-img" id="wfm-i2i-ph-preview-img" src="${phCfg.imageFilename ? `/api/view?filename=${encodeURIComponent(phCfg.imageFilename)}&type=input` : ""}">
                     </div>
                     <div class="wfm-i2i-drop-zone" id="wfm-i2i-ph-drop">
                         <label class="wfm-i2i-drop-label">
@@ -1895,7 +1895,7 @@ export const comfyEditor = {
                             <span class="wfm-i2i-filename" id="wfm-i2i-filename-${i}">${node.image || ""}</span>
                         </div>
                         <div class="wfm-i2i-preview-wrap" id="wfm-i2i-preview-wrap-${i}" style="${node.image ? "" : "display:none;"}">
-                            <img class="wfm-i2i-preview-img" id="wfm-i2i-preview-${i}" src="${node.image ? `/view?filename=${encodeURIComponent(node.image)}&type=input` : ""}">
+                            <img class="wfm-i2i-preview-img" id="wfm-i2i-preview-${i}" src="${node.image ? `/api/view?filename=${encodeURIComponent(node.image)}&type=input` : ""}">
                         </div>
                         <div class="wfm-i2i-drop-zone" id="wfm-i2i-drop-${i}">
                             <label class="wfm-i2i-drop-label">
@@ -2124,7 +2124,7 @@ export const comfyEditor = {
                         comfyUI.currentWorkflow[node.id].inputs.image = filename;
                     }
                     pendingFile = null;
-                    previewImg.src = `/view?filename=${encodeURIComponent(filename)}&type=input`;
+                    previewImg.src = `/api/view?filename=${encodeURIComponent(filename)}&type=input`;
                     previewWrap.style.display = "";
                     filenameEl.textContent = filename;
                     applyBtn.disabled = !pendingMaskFile;
@@ -2239,7 +2239,7 @@ export const comfyEditor = {
         const applyBtn    = document.querySelector(`.wfm-i2i-apply[data-slot="${slotIndex}"]`);
 
         if (previewImg) {
-            previewImg.src = `/view?filename=${encodeURIComponent(result.name)}&type=input`;
+            previewImg.src = `/api/view?filename=${encodeURIComponent(result.name)}&type=input`;
             if (previewWrap) previewWrap.style.display = "";
         }
         if (filenameEl) filenameEl.textContent = result.name;
@@ -2282,7 +2282,7 @@ export const comfyEditor = {
         const applyBtn    = document.querySelector(`.wfm-i2i-apply[data-slot="${slotIndex}"]`);
 
         if (previewImg) {
-            previewImg.src = `/view?filename=${encodeURIComponent(result.name)}&type=input`;
+            previewImg.src = `/api/view?filename=${encodeURIComponent(result.name)}&type=input`;
             if (previewWrap) previewWrap.style.display = "";
         }
         if (filenameEl) filenameEl.textContent = result.name;
@@ -2303,7 +2303,7 @@ export const comfyEditor = {
         const bgDataUrl   = await _imageInputToDataURL(imageInput);
         const maskDataUrl = await _maskInputToAlphaDataURL(maskInput);
 
-        const resp = await fetch(`${comfyUI.baseUrl}/mask_editor/store_image`, {
+        const resp = await fetch(`${comfyUI.baseUrl}/api/mask_editor/store_image`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ node_id: String(nodeId), bg_image_b64: bgDataUrl }),

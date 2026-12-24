@@ -355,7 +355,7 @@ const getComfyUIFrontendVersion = async () => {
     }
 
     try {
-        const response = await fetch("/system_stats");
+        const response = await fetch("/api/system_stats");
         const data = await response.json();
 
         if (data?.system?.comfyui_frontend_version) {
