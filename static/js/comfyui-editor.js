@@ -686,7 +686,7 @@ export const comfyEditor = {
                 <label>Positive Prompt</label>
                 <div style="display:flex;gap:8px;margin-bottom:6px;">
                     <select id="wfm-prompt-pos-target" class="wfm-select" style="width:auto;flex:1;min-width:0;">
-                        ${positiveNodes.map((n, i) => `<option value="${n.id}" data-text-key="${n.textKey || "text"}" ${i === 0 ? "selected" : ""}>ID:${n.id} (${n.title})</option>`).join("")}
+                        ${positiveNodes.map((n, i) => `<option value="${escapeHtml(String(n.id ?? ""))}" data-text-key="${escapeHtml(n.textKey || "text")}" ${i === 0 ? "selected" : ""}>ID:${escapeHtml(String(n.id ?? ""))} (${escapeHtml(String(n.title ?? ""))})</option>`).join("")}
                         ${nodeOpts}
                     </select>
                     <button class="wfm-btn wfm-btn-sm" id="wfm-prompt-pos-revert" title="${t("revertPromptTitle")}">↺</button>
@@ -699,7 +699,7 @@ export const comfyEditor = {
                 <label>Negative Prompt</label>
                 <div style="display:flex;gap:8px;margin-bottom:6px;">
                     <select id="wfm-prompt-neg-target" class="wfm-select" style="width:auto;flex:1;min-width:0;">
-                        ${negativeNodes.map((n, i) => `<option value="${n.id}" data-text-key="${n.textKey || "text"}" ${i === 0 ? "selected" : ""}>ID:${n.id} (${n.title})</option>`).join("")}
+                        ${negativeNodes.map((n, i) => `<option value="${escapeHtml(String(n.id ?? ""))}" data-text-key="${escapeHtml(n.textKey || "text")}" ${i === 0 ? "selected" : ""}>ID:${escapeHtml(String(n.id ?? ""))} (${escapeHtml(String(n.title ?? ""))})</option>`).join("")}
                         ${nodeOpts}
                     </select>
                     <button class="wfm-btn wfm-btn-sm" id="wfm-prompt-neg-revert" title="${t("revertPromptTitle")}">↺</button>
@@ -712,7 +712,7 @@ export const comfyEditor = {
                 <label>Embeddings</label>
                 <input type="text" class="wfm-input" id="wfm-embedding-filter" placeholder="Filter..." style="margin-bottom:4px;">
                 <select class="wfm-select" id="wfm-embedding-select" style="margin-bottom:4px;">
-                    ${embeddings.map((m) => `<option value="${m}">${m}</option>`).join("")}
+                    ${embeddings.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("")}
                 </select>
                 <div style="display:flex;gap:6px;align-items:center;margin-top:4px;">
                     <label style="font-size:12px;white-space:nowrap;color:var(--wfm-text-secondary);">Weight</label>
@@ -788,7 +788,7 @@ export const comfyEditor = {
             if (!select) return;
             select.innerHTML = (this.models.embeddings || [])
                 .filter((m) => m.toLowerCase().includes(filter))
-                .map((m) => `<option value="${m}">${m}</option>`)
+                .map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`)
                 .join("");
         });
 
@@ -853,7 +853,7 @@ export const comfyEditor = {
 
         const renderSectionBody = (s) => {
             const targetOpts = s.nodes
-                .map((n) => `<option value="${n.id}">ID:${n.id} (${n.title})</option>`)
+                .map((n) => `<option value="${escapeHtml(String(n.id ?? ""))}">ID:${escapeHtml(String(n.id ?? ""))} (${escapeHtml(String(n.title ?? ""))})</option>`)
                 .join("");
             const extrasHtml = (s.extras || []).map((ex) => {
                 return `<div style="display:flex;gap:6px;align-items:center;margin-top:4px;">
@@ -1082,10 +1082,10 @@ export const comfyEditor = {
             }
         }
         const nodeOpts = loraNodes
-            .map((n) => `<option value="${n.id}">ID:${n.id} (${n.title})</option>`)
+            .map((n) => `<option value="${escapeHtml(String(n.id ?? ""))}">ID:${escapeHtml(String(n.id ?? ""))} (${escapeHtml(String(n.title ?? ""))})</option>`)
             .join("");
         const stackTargetOpts = loraNodes
-            .map((n) => `<option value="${n.id}" ${String(n.id) === String(defaultStackTarget) ? "selected" : ""}>ID:${n.id} (${n.title})</option>`)
+            .map((n) => `<option value="${escapeHtml(String(n.id ?? ""))}" ${String(n.id) === String(defaultStackTarget) ? "selected" : ""}>ID:${escapeHtml(String(n.id ?? ""))} (${escapeHtml(String(n.title ?? ""))})</option>`)
             .join("");
         // currentWorkflowから直接取得（applyToGenUIによる変更を正確に反映）
         let currentVal = loraNodes[0]?.lora_name || "";
@@ -1180,12 +1180,12 @@ export const comfyEditor = {
             const str = _stackStrengths[m] || { m: 1.0, c: 1.0 };
             const active = _stackActive[m] !== false;
             return `
-            <div class="wfm-lora-stack-model-row${active ? "" : " wfm-lora-stack-model-row--off"}" data-model="${m.replace(/"/g, "&quot;")}">
+            <div class="wfm-lora-stack-model-row${active ? "" : " wfm-lora-stack-model-row--off"}" data-model="${escapeHtml(m)}">
                 <input type="checkbox" class="wfm-lora-stack-active-cb" ${active ? "checked" : ""} title="Enable/Disable">
-                <span class="wfm-lora-stack-model-name" title="${m}">${stem}</span>
+                <span class="wfm-lora-stack-model-name" title="${escapeHtml(m)}">${escapeHtml(stem)}</span>
                 <div class="wfm-lora-stack-strengths">
-                    <input type="number" class="wfm-input wfm-lora-stack-str-m" value="${str.m}" step="0.05" min="0" max="2" style="width:64px;" ${active ? "" : "disabled"}>
-                    <input type="number" class="wfm-input wfm-lora-stack-str-c" value="${str.c}" step="0.05" min="0" max="2" style="width:64px;" ${active ? "" : "disabled"}>
+                    <input type="number" class="wfm-input wfm-lora-stack-str-m" value="${escapeHtml(str.m)}" step="0.05" min="0" max="2" style="width:64px;" ${active ? "" : "disabled"}>
+                    <input type="number" class="wfm-input wfm-lora-stack-str-c" value="${escapeHtml(str.c)}" step="0.05" min="0" max="2" style="width:64px;" ${active ? "" : "disabled"}>
                 </div>
             </div>`;
         }).join("");
@@ -1216,7 +1216,7 @@ export const comfyEditor = {
                     <button type="button" class="wfm-search-clear-btn" id="wfm-lora-filter-clear" title="Clear search">✕</button>
                 </div>
                 <select class="wfm-select" id="wfm-lora-select">
-                    ${loras.map((m) => `<option value="${m}" ${m === currentVal ? "selected" : ""}>${m}</option>`).join("")}
+                    ${loras.map((m) => `<option value="${escapeHtml(m)}" ${m === currentVal ? "selected" : ""}>${escapeHtml(m)}</option>`).join("")}
                 </select>
                 <div class="wfm-lora-strength-single">
                     <span>M</span>
@@ -1375,7 +1375,7 @@ export const comfyEditor = {
             if (!select) return;
             select.innerHTML = loras
                 .filter((m) => m.toLowerCase().includes(filter))
-                .map((m) => `<option value="${m}">${m}</option>`)
+                .map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`)
                 .join("");
             _refreshLoraSingleDynamic(metadata, civitaiCache);
         };
@@ -1632,25 +1632,25 @@ export const comfyEditor = {
                     <h3 style="font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;color:var(--wfm-text-secondary);margin:0 0 12px;">${sampler?.advanced ? "Sampler (Advanced)" : "KSampler"}</h3>
                     ${sampler ? `
                     <input type="hidden" id="wfm-settings-sampler-id"
-                        data-seed-key="${sampler.seedKey || "seed"}"
-                        data-seed-node-id="${sampler.seedNodeId ?? sampler.id}"
-                        data-steps-node-id="${sampler.stepsNodeId ?? sampler.id}"
-                        data-cfg-key="${sampler.cfgKey || "cfg"}"
-                        data-cfg-node-id="${sampler.cfgNodeId ?? sampler.id}"
-                        data-sampler-node-id="${samplerNameAvailable ? (sampler.samplerNodeId ?? sampler.id) : ""}"
-                        data-scheduler-node-id="${sampler.schedulerNodeId ?? ""}"
-                        data-denoise-node-id="${sampler.denoiseNodeId ?? ""}">
+                        data-seed-key="${escapeHtml(sampler.seedKey || "seed")}"
+                        data-seed-node-id="${escapeHtml(sampler.seedNodeId ?? sampler.id)}"
+                        data-steps-node-id="${escapeHtml(sampler.stepsNodeId ?? sampler.id)}"
+                        data-cfg-key="${escapeHtml(sampler.cfgKey || "cfg")}"
+                        data-cfg-node-id="${escapeHtml(sampler.cfgNodeId ?? sampler.id)}"
+                        data-sampler-node-id="${escapeHtml(samplerNameAvailable ? (sampler.samplerNodeId ?? sampler.id) : "")}"
+                        data-scheduler-node-id="${escapeHtml(sampler.schedulerNodeId ?? "")}"
+                        data-denoise-node-id="${escapeHtml(sampler.denoiseNodeId ?? "")}">
                     <div class="wfm-form-group">
                         <label>Seed</label>
-                        <input type="number" class="wfm-input" id="wfm-settings-seed" value="${sampler.seed ?? ""}" placeholder="${sampler.seed === undefined ? "linked" : ""}">
+                        <input type="number" class="wfm-input" id="wfm-settings-seed" value="${escapeHtml(sampler.seed ?? "")}" placeholder="${sampler.seed === undefined ? "linked" : ""}">
                     </div>
                     <div class="wfm-form-group">
                         <label>Steps</label>
-                        <input type="number" class="wfm-input" id="wfm-settings-steps" value="${sampler.steps ?? ""}" placeholder="${sampler.steps === undefined ? "linked" : ""}" min="1" max="200">
+                        <input type="number" class="wfm-input" id="wfm-settings-steps" value="${escapeHtml(sampler.steps ?? "")}" placeholder="${sampler.steps === undefined ? "linked" : ""}" min="1" max="200">
                     </div>
                     <div class="wfm-form-group">
                         <label>CFG</label>
-                        <input type="number" class="wfm-input" id="wfm-settings-cfg" value="${sampler.cfg ?? ""}" placeholder="${sampler.cfg === undefined ? "linked" : ""}" step="0.5" min="0">
+                        <input type="number" class="wfm-input" id="wfm-settings-cfg" value="${escapeHtml(sampler.cfg ?? "")}" placeholder="${sampler.cfg === undefined ? "linked" : ""}" step="0.5" min="0">
                     </div>
                     <div class="wfm-form-group">
                         <label>Sampler</label>
@@ -1670,7 +1670,7 @@ export const comfyEditor = {
                     </div>
                     <div class="wfm-form-group">
                         <label>Denoise</label>
-                        <input type="number" class="wfm-input" id="wfm-settings-denoise" value="${sampler.denoise ?? ""}" placeholder="${denoiseAvailable && sampler.denoise === undefined ? "linked" : ""}" step="0.05" min="0" max="1" ${denoiseAvailable ? "" : "disabled"}>
+                        <input type="number" class="wfm-input" id="wfm-settings-denoise" value="${escapeHtml(sampler.denoise ?? "")}" placeholder="${denoiseAvailable && sampler.denoise === undefined ? "linked" : ""}" step="0.05" min="0" max="1" ${denoiseAvailable ? "" : "disabled"}>
                     </div>
                     <button class="wfm-btn wfm-btn-sm" id="wfm-settings-sampler-apply" title="${escapeHtml(t("genApplyAutoTip"))}">Apply</button>
                     ` : "<p class='wfm-placeholder'>No KSampler node found</p>"}
@@ -1678,23 +1678,23 @@ export const comfyEditor = {
                 <div style="flex:1;min-width:0;padding:0 14px;border-right:1px solid var(--wfm-border);">
                     <h3 style="font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;color:var(--wfm-text-secondary);margin:0 0 12px;">Latent Image</h3>
                     ${latent ? `
-                    <input type="hidden" id="wfm-settings-latent-id" value="${latent.id}">
+                    <input type="hidden" id="wfm-settings-latent-id" value="${escapeHtml(String(latent.id))}">
                     <div class="wfm-form-group">
                         <label>Width</label>
-                        <input type="number" class="wfm-input" id="wfm-settings-width" value="${latent.width ?? ""}" placeholder="${latent.width === undefined ? "linked" : ""}" step="8" min="64">
+                        <input type="number" class="wfm-input" id="wfm-settings-width" value="${escapeHtml(latent.width ?? "")}" placeholder="${latent.width === undefined ? "linked" : ""}" step="8" min="64">
                     </div>
                     <div class="wfm-form-group">
                         <label>Height</label>
-                        <input type="number" class="wfm-input" id="wfm-settings-height" value="${latent.height ?? ""}" placeholder="${latent.height === undefined ? "linked" : ""}" step="8" min="64">
+                        <input type="number" class="wfm-input" id="wfm-settings-height" value="${escapeHtml(latent.height ?? "")}" placeholder="${latent.height === undefined ? "linked" : ""}" step="8" min="64">
                     </div>
                     <div class="wfm-form-group">
                         <label>Batch Size</label>
-                        <input type="number" class="wfm-input" id="wfm-settings-batch" value="${latent.batch_size ?? 1}" min="1" max="64">
+                        <input type="number" class="wfm-input" id="wfm-settings-batch" value="${escapeHtml(latent.batch_size ?? 1)}" min="1" max="64">
                     </div>
                     ${latent.isVideoLatent ? `
                     <div class="wfm-form-group">
                         <label>Length (frames)</label>
-                        <input type="number" class="wfm-input" id="wfm-settings-latent-length" value="${latent.length ?? ""}" placeholder="${latent.length === undefined ? "linked" : ""}" step="1" min="1">
+                        <input type="number" class="wfm-input" id="wfm-settings-latent-length" value="${escapeHtml(latent.length ?? "")}" placeholder="${latent.length === undefined ? "linked" : ""}" step="1" min="1">
                     </div>
                     ` : ""}
                     <button class="wfm-btn wfm-btn-sm" id="wfm-settings-latent-apply" title="${escapeHtml(t("genApplyAutoTip"))}">Apply</button>
@@ -1889,10 +1889,10 @@ export const comfyEditor = {
             </details>
             <div class="wfm-i2i-grid">
                 ${slots.map((node, i) => `
-                    <div class="wfm-i2i-slot" data-slot="${i}" data-node-id="${node.id}">
+                    <div class="wfm-i2i-slot" data-slot="${i}" data-node-id="${escapeHtml(String(node.id ?? ""))}">
                         <div class="wfm-i2i-slot-header">
-                            <span style="font-weight:600;font-size:12px;">ID:${node.id} ${node.title}</span>
-                            <span class="wfm-i2i-filename" id="wfm-i2i-filename-${i}">${node.image || ""}</span>
+                            <span style="font-weight:600;font-size:12px;">ID:${escapeHtml(String(node.id ?? ""))} ${escapeHtml(String(node.title ?? ""))}</span>
+                            <span class="wfm-i2i-filename" id="wfm-i2i-filename-${i}">${escapeHtml(String(node.image || ""))}</span>
                         </div>
                         <div class="wfm-i2i-preview-wrap" id="wfm-i2i-preview-wrap-${i}" style="${node.image ? "" : "display:none;"}">
                             <img class="wfm-i2i-preview-img" id="wfm-i2i-preview-${i}" src="${node.image ? `/api/view?filename=${encodeURIComponent(node.image)}&type=input` : ""}">
@@ -1933,9 +1933,9 @@ export const comfyEditor = {
             ${meoSlots.length === 0 ? "" : `
             <div class="wfm-i2i-grid" style="margin-top:12px;">
                 ${meoSlots.map((node, i) => `
-                    <div class="wfm-i2i-slot" data-meo-slot="${i}" data-node-id="${node.id}">
+                    <div class="wfm-i2i-slot" data-meo-slot="${i}" data-node-id="${escapeHtml(String(node.id ?? ""))}">
                         <div class="wfm-i2i-slot-header">
-                            <span style="font-weight:600;font-size:12px;">ID:${node.id} ${node.title} (Mask Editor One)</span>
+                            <span style="font-weight:600;font-size:12px;">ID:${escapeHtml(String(node.id ?? ""))} ${escapeHtml(String(node.title ?? ""))} (Mask Editor One)</span>
                         </div>
                         <div class="wfm-i2i-preview-wrap" id="wfm-meo-preview-wrap-${i}" style="display:none;">
                             <img class="wfm-i2i-preview-img" id="wfm-meo-preview-${i}">
@@ -2510,7 +2510,7 @@ export const comfyEditor = {
 function _nodeOptions(nodes) {
     if (!nodes) return "";
     return nodes
-        .map((n) => `<option value="${n.id}">ID:${n.id} (${n.title})</option>`)
+        .map((n) => `<option value="${escapeHtml(String(n.id ?? ""))}">ID:${escapeHtml(String(n.id ?? ""))} (${escapeHtml(String(n.title ?? ""))})</option>`)
         .join("");
 }
 
@@ -2541,7 +2541,7 @@ async function _initTextEncoderSection(analysis, textEncoders, containerEl) {
         }
     } catch {}
 
-    const targetOpts = nodes.map(n => `<option value="${n.id}">ID:${n.id} (${n.title})</option>`).join("");
+    const targetOpts = nodes.map(n => `<option value="${escapeHtml(String(n.id ?? ""))}">ID:${escapeHtml(String(n.id ?? ""))} (${escapeHtml(String(n.title ?? ""))})</option>`).join("");
     const targetHtml = `<select class="wfm-select" id="wfm-te-target" style="flex:1;">${targetOpts}</select>`;
     const multi = nodes.length > 1; // 複数あるときは、先にノードを選ぶ並びにする（Model 欄と同じ）
 

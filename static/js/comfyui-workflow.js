@@ -428,6 +428,11 @@ function _fillWidgetDefaults(specs, inputs, prefix = "") {
  * Expands one nesting level per pass until no subgraph instance is left. Node ids follow
  * ComfyUI's "parentId:internalId" format, chained for nested subgraphs.
  */
+// Upper bound on nodes + links produced by subgraph expansion. Real workflows stay far below it;
+// a crafted file (a definition containing itself, or doubling at every level) would otherwise
+// freeze the page.
+const _MAX_EXPANDED_ITEMS = 100000;
+
 function _flattenSubgraphs(workflow, objectInfo) {
     const defs = workflow.definitions?.subgraphs;
     if (!defs || defs.length === 0) return workflow;
@@ -436,9 +441,10 @@ function _flattenSubgraphs(workflow, objectInfo) {
     if (!workflow.nodes.some((n) => sgDefs[n.type])) return workflow;
 
     const wf = JSON.parse(JSON.stringify(workflow));
-    // Subgraphs can't contain themselves; the bound only guards against a corrupt file
+    // Subgraphs can't contain themselves; the bounds only guard against a corrupt or crafted file
+    const budget = { left: _MAX_EXPANDED_ITEMS };
     for (let depth = 0; depth < 50 && wf.nodes.some((n) => sgDefs[n.type]); depth++) {
-        _expandSubgraphInstances(wf, sgDefs, objectInfo);
+        _expandSubgraphInstances(wf, sgDefs, objectInfo, budget);
     }
     delete wf.definitions;
     return wf;
@@ -451,7 +457,7 @@ function _flattenSubgraphs(workflow, objectInfo) {
  * the definition are only defaults, which ComfyUI does not keep in sync. Un-linked instance values
  * are therefore copied onto the internal nodes, whose values are held as `_wfmValues` Maps.
  */
-function _expandSubgraphInstances(wf, sgDefs, objectInfo) {
+function _expandSubgraphInstances(wf, sgDefs, objectInfo, budget) {
     let maxLinkId = 0;
     for (const l of wf.links) if (l[0] > maxLinkId) maxLinkId = l[0];
 
@@ -462,6 +468,9 @@ function _expandSubgraphInstances(wf, sgDefs, objectInfo) {
     for (const node of wf.nodes) {
         const sgDef = sgDefs[node.type];
         if (!sgDef) continue;
+
+        budget.left -= 1 + (sgDef.nodes || []).length + (sgDef.links || []).length;
+        if (budget.left < 0) throw new Error("Subgraphs in this workflow expand to too many nodes");
 
         nodesToRemove.add(node.id);
         const remapId = (id) => `${node.id}:${id}`;
@@ -765,7 +774,9 @@ export const comfyWorkflow = {
                     const source = nodeById[resolved[0]];
                     if (source?.type === "PrimitiveNode") {
                         // UI-only node: the frontend copies its value into the target widget
-                        const value = source.widgets_values?.[0];
+                        let value = source.widgets_values?.[0];
+                        const spec = _specForName(objectInfo[node.type]?.input, inp.name);
+                        if (spec && _resolveWidgetType(spec) === "COMBO") value = _matchComboChoice(node, inp.name, value, spec, opts);
                         if (value !== undefined) inputs[inp.name] = value;
                         return;
                     }

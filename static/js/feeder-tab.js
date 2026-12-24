@@ -6,6 +6,7 @@
 import { comfyUI } from "./comfyui-client.js";
 import { showToast } from "./app.js";
 import { t } from "./i18n.js";
+import { escapeHtml } from "./util.js";
 import { FEEDER_GROUP, ensureFeederGroup } from "./gallery-tab.js";
 
 // ── Module State ──────────────────────────────────────────────────
@@ -57,7 +58,7 @@ export function refreshFeederNodeList() {
         }
         const prevVal = sel.value;
         sel.innerHTML = nodes.map(n =>
-            `<option value="${n.id}">${n.title} (ID:${n.id})</option>`
+            `<option value="${escapeHtml(String(n.id ?? ""))}">${escapeHtml(String(n.title ?? ""))} (ID:${escapeHtml(String(n.id ?? ""))})</option>`
         ).join("");
         if (prevVal && nodes.find(n => n.id === prevVal)) sel.value = prevVal;
         _loadFromNode(sel.value || nodes[0].id);
@@ -74,7 +75,7 @@ function _refreshGalNodeList() {
     }
     const prevVal = sel.value;
     sel.innerHTML = nodes.map(n =>
-        `<option value="${n.id}">${n.title} (ID:${n.id})</option>`
+        `<option value="${escapeHtml(String(n.id ?? ""))}">${escapeHtml(String(n.title ?? ""))} (ID:${escapeHtml(String(n.id ?? ""))})</option>`
     ).join("");
     if (prevVal && nodes.find(n => n.id === prevVal)) sel.value = prevVal;
     _loadFromGalNode(sel.value || nodes[0].id);
