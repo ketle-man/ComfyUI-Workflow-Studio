@@ -2,12 +2,12 @@
 
 Don't Be Afraid of Nodes - Generate Images More Easily and Keep Them Organized
 
-- Covers: Workflow Studio v0.12.1
+- Covers: Workflow Studio v0.12.5
 - Author: ketle-man
 - (c) 2026 ketle-man
 
 This is the **text-only edition** (without screenshots) of the Kindle book.
-Chapter files are in the `chapters/` folder; the whole book in one file is `Workflow_Studio_Manual_v0.12.1_en.md`.
+Chapter files are in the `chapters/` folder; the whole book in one file is `Workflow_Studio_Manual_v0.12.5_en.md`.
 Screen examples are omitted, so please use the book together with Workflow Studio's Help tab.
 
 ---
@@ -144,7 +144,7 @@ It is written so that you can follow it if you know basic computer operations (c
 
 ## Version and environment covered
 
-- **Workflow Studio**: v0.12.1 (game pack ComfyUI-WFS-Games for the Game tab: v0.9.0)
+- **Workflow Studio**: v0.12.5 (game pack ComfyUI-WFS-Games for the Game tab: v0.9.0)
 - **ComfyUI**: the latest version at the time of writing
 - **OS**: Windows (screen examples are from Windows)
 
@@ -1153,8 +1153,10 @@ The model you choose is written to the workflow right away (v0.12.0+).
 > The model saved in a workflow may not be on your computer.
 > You will almost always run into this when using distributed workflows. It is signaled in one of two ways.
 > - The field shows "(model name) (not found)" with a warning mark
-> - When loading, a message says the workflow's Checkpoint "..." was not found and was replaced with another model without warning
->   (in this case it has been replaced automatically with the first model in the list you have)
+> - When loading, a message says "Model files not found, replaced with unrelated ones: (original name) -> (replacement)"
+>   (in this case it has been replaced automatically, for example with the first model in the list you have)
+>
+> From v0.12.4, the message covers not only Checkpoints but also LoRA, VAE, text encoder, ControlNet and other model files.
 >
 > From v0.8.7, if you have exactly one model with the same file name that differs only in its folder, it is replaced with that model instead of the first one.
 > (Official templates often save model names without a folder, and the old behavior could swap in an unrelated model.)
@@ -1544,9 +1546,10 @@ The workflows you can use in GenerateUI have increased as follows. They are used
 - **P-H3 Image** (v0.9.4+) - the image-edit and T2I templates. The prompt is shown on the Input tab and can be read by the Metadata tab; there is no negative prompt field. Width and height follow the workflow's wiring, and the prompt upsampler runs as set in the workflow.
 - **MiniMax H3 Image** (v0.9.6+) - ComfyUI's official image-edit and T2I templates. As with P-H3 Image, the prompt is shown on the Input tab and can be read by the Metadata tab and the sidepanel I tab; there is no negative prompt field. The prompt enhancer (PE) can be turned on and off in the Settings tab's Switches column (5-4).
 
-> **Caution**
-> The native LoRA stack nodes are supported **only in API-format workflows**.
-> ComfyUI's own screen cannot yet add rows to this node, so UI-format workflows are not covered.
+> **Tip**
+> From v0.12.2, the native LoRA stack nodes also work in UI-format workflows.
+> Up to v0.12.1, loading a workflow saved in the UI format dropped every LoRA on these nodes, and images were generated without LoRA and without any error.
+> If you use an older version, update Workflow Studio.
 
 > **Tip**
 > Workflows containing the **Compare Images** (ImageCompare) node, which compares two images with a slider, used to fail on that node when run from GenerateUI (fixed in v0.9.6).
@@ -1667,6 +1670,52 @@ The globe button is also on these fields, and works the same way:
 > PLaMo 3 Translate is free for personal use, hobbies, research and other non-commercial use (PLaMo Community License).
 > Check the license terms before using it commercially.
 
+---
+
+## 5-11 Using ControlNet and input videos (v0.12.5 and later)
+
+**ControlNet** is an add-on model that makes the result follow a "guide" such as a pose or outlines.
+For workflows that contain ControlNet or video-loading nodes, you can choose the guide and adjust how strongly it works without leaving GenerateUI.
+
+### Changing the ControlNet model and its strength
+1. Open the **Model** subtab and click the **ControlNet** heading to expand it (it is normally collapsed).
+2. In the field at the top, choose the ControlNet model to use.
+3. Adjust the effect with the three fields below it.
+
+| Field | Meaning |
+| --- | --- |
+| Strength | How strongly the guide is followed. 1 is standard, and 0 turns it off. Lower it when the result sticks to the guide too closely |
+| Start | Where the effect begins. 0 is the start of generation |
+| End | Where the effect stops. 1 is the end of generation. With a value such as 0.6, the model draws the later part freely |
+
+Your changes are written to the workflow right away.
+If the workflow has several ControlNets, the three fields appear for each of them.
+
+There are two kinds of ControlNet. Which list appears is decided automatically by the nodes in the workflow.
+
+| Kind | Where to put the file |
+| --- | --- |
+| Standard ControlNet (loaded with Load ControlNet Model) | `models/controlnet` |
+| For MiniMax H3, Z-Image, Qwen, Anima LLLite and others (loaded with ModelPatchLoader) | `models/model_patches` |
+
+> **Caution**
+> ControlNets placed in `models/model_patches` do not appear in the Models tab (Chapter 6). Choose them in this field of GenerateUI.
+
+### Choosing the input video
+For workflows that contain a **Load Video** node, a video card appears in the image area of the **Input** subtab.
+
+- Choose a video in ComfyUI's `input` folder from the list at the top.
+- To use a video on your PC, drop it on the "Drop video or click to select" box.
+
+You can play the chosen video on the spot to check it, and it is written to the workflow right away.
+A different video with the same name is never overwritten; yours is saved under another name.
+
+> **Tip: match the guide video to the model**
+> ControlNet reads footage that has been converted to outlines, skeletons and so on. When you use an ordinary video as the guide, check that the workflow contains a node that converts it.
+> If the composition does not follow the guide, first check that Strength is not 0.
+
+You can choose an input video in the Video tab in the same way (Chapter 11, section 11-4).
+
 > **Summary of this chapter (second half)**
 > - With the Batch subtab, you can generate in bulk while changing the model, prompt, sampler and so on, one kind at a time
 > - Choose the kind with the Batch Queue column checkbox and start with Generate. Turn the check off when done
@@ -1674,6 +1723,7 @@ The globe button is also on these fields, and works the same way:
 > - Lab is an advanced feature that can switch several settings at separate timings
 > - Partner API nodes (Nano Banana and others) run once `COMFY_API_KEY` is set in `.env`. They consume credits
 > - With Prompt Translation on, the globe button turns a prompt written in your own language into English. Prompt syntax is kept, and Generate, Lab and Video Plan runs can translate automatically
+> - Choose the ControlNet model, strength and range in the Model subtab, and the input video in the Input subtab
 
 ---
 
@@ -1704,6 +1754,9 @@ Each shows the files in the corresponding folder inside ComfyUI's `models` folde
 > **Tip**
 > At first, it is enough to make good use of just two: **Checkpoint** and **LoRA**.
 > When you start using newer models such as FLUX, UNET and TextEncoder come up more often.
+
+> **Tip**
+> ControlNets that go in `models/model_patches`, such as those for MiniMax H3 and Z-Image, do not appear in this list. Choose them in the Model subtab of GenerateUI (Chapter 5, section 5-11).
 
 ---
 
@@ -3293,12 +3346,18 @@ It is for when "I want to redraw only the face" or "I want to fix only the place
 The **Video** tab is a dedicated screen for making short videos from images or text using video-generation models.
 
 ### Supported video-generation models
-- **MiniMax H3** (image to video)
+- **MiniMax H3** (text to video, image to video)
 - **LTX-2.5** (text to video, image to video, and video from specified first and last images)
-- **Wan2.2** (text to video)
-- **FastH3 OmniRef / Pika-H3-Flex** (MiniMax H3 reference to video, v0.8.14 and later)
+- **Wan2.2 14B** (text to video, image to video)
+- **FastH3** (text to video, image to video)
+- **Pika-H3-Flex** (text to video, video from specified first and last images, reference to video)
+- **FastH3 OmniRef** (MiniMax H3 reference to video, v0.8.14 and later)
 
 You load a matching workflow with **Load in Video** in the Workflow tab and use it (Chapter 4, section 4-6).
+
+> **Tip**
+> Up to v0.12.3, many official ComfyUI templates saved in the newer format (MiniMax H3, FastH3, Pika-H3-Flex, Wan2.2 14B) were rejected as unsupported (fixed in v0.12.4).
+> In Wan2.2 image to video, the image set in First Image used to be ignored; that is fixed as well.
 
 ### Main features
 | Subtab | What you can do |
@@ -3316,6 +3375,11 @@ There are also the **Frame** feature, which saves a favorite scene of a video as
 > **Note**
 > Up to v0.9.8, with workflows saved by newer ComfyUI versions, the prompt, length (Duration) and Turbo settings entered in Plan were not applied, and the values saved in the workflow were used instead (fixed in v0.9.9).
 > Because Plan values are applied now, running the same plan as before may give different results.
+
+> **Tip: when a model cannot be found (v0.12.4 and later)**
+> If a model in the workflow is not on your computer, pressing **Run** shows which model will be replaced with what, and asks "Generate anyway?"
+> Video generation takes time, so if an unrelated model would be used, press **Cancel**, get the right model and try again.
+> Models that are not actually used, such as a LoRA turned off inside the workflow, may also appear in the list.
 
 ### Register as Asset and audio conversion (v0.8.9 and later)
 - **Register as Asset** - a button in the Video Source panel on the left. It copies a video from your PC into the output folder (`output/video`) and registers it in the "Video Assets" group.
@@ -3340,6 +3404,20 @@ so the image fields in the Plan subtab are renamed:
   Blocks added with "+ Block" start with empty images, so set an image on each block that needs a reference.
 - Choosing **Use previous block's last frame** makes the last frame of the video actually generated by the previous block the first reference image of that block.
 - The Asset subtab buttons also change to "Set as Reference Image" and "Set as Reference Image 2".
+
+### Setting a guide or source video (Input Video, v0.12.5 and later)
+When you load a workflow that contains a **Load Video** node (ControlNet, or Character Swap, which replaces the person in a video),
+blocks in the Plan subtab get an **Input Video (control / reference)** field.
+
+- You choose the video in the same way as in GenerateUI (Chapter 5, section 5-11): pick one from the list or drop one from your PC.
+- A block left on "From workflow: ..." uses the video saved in the workflow.
+- Each block can use a different video, and Plan Save keeps the choice.
+
+Plan has no fields for ControlNet settings such as Strength. Adjust them in GenerateUI, save the workflow, and load that workflow.
+
+> **Caution**
+> Every block uses its input video **from the beginning**. It does not continue from where the previous block ended.
+> To use one long video as the guide for several blocks, first cut it into parts (for example in the Edit subtab) and set one part on each block.
 
 > **Caution**
 > Video generation uses far more GPU memory and time than image generation.
@@ -3850,11 +3928,17 @@ Open the Batch subtab and turn off all the Batch Queue column checkboxes.
 
 ### It generates with a different model than you expected
 If the model saved in the workflow is not on your computer, it may be replaced automatically with another model.
-In that case a message says the Checkpoint "..." was not found and was replaced with another model without warning.
+In that case a message says "Model files not found, replaced with unrelated ones: (original name) -> (replacement)" (from v0.12.4 this also covers LoRA, VAE and other model files).
+In the Video tab's Plan, a confirmation appears before generation starts (Chapter 11, section 11-4).
 (From v0.8.7, if you have exactly one model with the same name that differs only in its folder, it is replaced with that one.)
 In the **Model** subtab of GenerateUI, choose the model you want to use again.
 
 If you always want to use the same model, the **Default Checkpoint** in the Settings tab is handy (Chapter 11, section 11-5).
+
+### LoRA has no effect, or some settings are missing
+Up to v0.12.1, LoRAs and some settings could be read incorrectly from UI-format workflows saved by newer ComfyUI versions.
+With nodes that load several LoRAs at once (LoadLoraModel, Power Lora Loader and others), images were generated without LoRA and without any error.
+This is fixed in v0.12.2. Update Workflow Studio and load the workflow again.
 
 ### The Prompt Translation globe button does not appear or translation fails
 | Symptom | Cause | Fix |

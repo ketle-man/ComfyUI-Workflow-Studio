@@ -222,9 +222,10 @@ The workflows you can use in GenerateUI have increased as follows. They are used
 - **P-H3 Image** (v0.9.4+) - the image-edit and T2I templates. The prompt is shown on the Input tab and can be read by the Metadata tab; there is no negative prompt field. Width and height follow the workflow's wiring, and the prompt upsampler runs as set in the workflow.
 - **MiniMax H3 Image** (v0.9.6+) - ComfyUI's official image-edit and T2I templates. As with P-H3 Image, the prompt is shown on the Input tab and can be read by the Metadata tab and the sidepanel I tab; there is no negative prompt field. The prompt enhancer (PE) can be turned on and off in the Settings tab's Switches column (5-4).
 
-> **Caution**
-> The native LoRA stack nodes are supported **only in API-format workflows**.
-> ComfyUI's own screen cannot yet add rows to this node, so UI-format workflows are not covered.
+> **Tip**
+> From v0.12.2, the native LoRA stack nodes also work in UI-format workflows.
+> Up to v0.12.1, loading a workflow saved in the UI format dropped every LoRA on these nodes, and images were generated without LoRA and without any error.
+> If you use an older version, update Workflow Studio.
 
 > **Tip**
 > Workflows containing the **Compare Images** (ImageCompare) node, which compares two images with a slider, used to fail on that node when run from GenerateUI (fixed in v0.9.6).
@@ -345,6 +346,52 @@ The globe button is also on these fields, and works the same way:
 > PLaMo 3 Translate is free for personal use, hobbies, research and other non-commercial use (PLaMo Community License).
 > Check the license terms before using it commercially.
 
+---
+
+## 5-11 Using ControlNet and input videos (v0.12.5 and later)
+
+**ControlNet** is an add-on model that makes the result follow a "guide" such as a pose or outlines.
+For workflows that contain ControlNet or video-loading nodes, you can choose the guide and adjust how strongly it works without leaving GenerateUI.
+
+### Changing the ControlNet model and its strength
+1. Open the **Model** subtab and click the **ControlNet** heading to expand it (it is normally collapsed).
+2. In the field at the top, choose the ControlNet model to use.
+3. Adjust the effect with the three fields below it.
+
+| Field | Meaning |
+| --- | --- |
+| Strength | How strongly the guide is followed. 1 is standard, and 0 turns it off. Lower it when the result sticks to the guide too closely |
+| Start | Where the effect begins. 0 is the start of generation |
+| End | Where the effect stops. 1 is the end of generation. With a value such as 0.6, the model draws the later part freely |
+
+Your changes are written to the workflow right away.
+If the workflow has several ControlNets, the three fields appear for each of them.
+
+There are two kinds of ControlNet. Which list appears is decided automatically by the nodes in the workflow.
+
+| Kind | Where to put the file |
+| --- | --- |
+| Standard ControlNet (loaded with Load ControlNet Model) | `models/controlnet` |
+| For MiniMax H3, Z-Image, Qwen, Anima LLLite and others (loaded with ModelPatchLoader) | `models/model_patches` |
+
+> **Caution**
+> ControlNets placed in `models/model_patches` do not appear in the Models tab (Chapter 6). Choose them in this field of GenerateUI.
+
+### Choosing the input video
+For workflows that contain a **Load Video** node, a video card appears in the image area of the **Input** subtab.
+
+- Choose a video in ComfyUI's `input` folder from the list at the top.
+- To use a video on your PC, drop it on the "Drop video or click to select" box.
+
+You can play the chosen video on the spot to check it, and it is written to the workflow right away.
+A different video with the same name is never overwritten; yours is saved under another name.
+
+> **Tip: match the guide video to the model**
+> ControlNet reads footage that has been converted to outlines, skeletons and so on. When you use an ordinary video as the guide, check that the workflow contains a node that converts it.
+> If the composition does not follow the guide, first check that Strength is not 0.
+
+You can choose an input video in the Video tab in the same way (Chapter 11, section 11-4).
+
 > **Summary of this chapter (second half)**
 > - With the Batch subtab, you can generate in bulk while changing the model, prompt, sampler and so on, one kind at a time
 > - Choose the kind with the Batch Queue column checkbox and start with Generate. Turn the check off when done
@@ -352,3 +399,4 @@ The globe button is also on these fields, and works the same way:
 > - Lab is an advanced feature that can switch several settings at separate timings
 > - Partner API nodes (Nano Banana and others) run once `COMFY_API_KEY` is set in `.env`. They consume credits
 > - With Prompt Translation on, the globe button turns a prompt written in your own language into English. Prompt syntax is kept, and Generate, Lab and Video Plan runs can translate automatically
+> - Choose the ControlNet model, strength and range in the Model subtab, and the input video in the Input subtab

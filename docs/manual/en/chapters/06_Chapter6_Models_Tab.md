@@ -26,6 +26,9 @@ Each shows the files in the corresponding folder inside ComfyUI's `models` folde
 > At first, it is enough to make good use of just two: **Checkpoint** and **LoRA**.
 > When you start using newer models such as FLUX, UNET and TextEncoder come up more often.
 
+> **Tip**
+> ControlNets that go in `models/model_patches`, such as those for MiniMax H3 and Z-Image, do not appear in this list. Choose them in the Model subtab of GenerateUI (Chapter 5, section 5-11).
+
 ---
 
 ## 6-2 Displaying and finding in the list

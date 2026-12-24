@@ -86,11 +86,17 @@ Open the Batch subtab and turn off all the Batch Queue column checkboxes.
 
 ### It generates with a different model than you expected
 If the model saved in the workflow is not on your computer, it may be replaced automatically with another model.
-In that case a message says the Checkpoint "..." was not found and was replaced with another model without warning.
+In that case a message says "Model files not found, replaced with unrelated ones: (original name) -> (replacement)" (from v0.12.4 this also covers LoRA, VAE and other model files).
+In the Video tab's Plan, a confirmation appears before generation starts (Chapter 11, section 11-4).
 (From v0.8.7, if you have exactly one model with the same name that differs only in its folder, it is replaced with that one.)
 In the **Model** subtab of GenerateUI, choose the model you want to use again.
 
 If you always want to use the same model, the **Default Checkpoint** in the Settings tab is handy (Chapter 11, section 11-5).
+
+### LoRA has no effect, or some settings are missing
+Up to v0.12.1, LoRAs and some settings could be read incorrectly from UI-format workflows saved by newer ComfyUI versions.
+With nodes that load several LoRAs at once (LoadLoraModel, Power Lora Loader and others), images were generated without LoRA and without any error.
+This is fixed in v0.12.2. Update Workflow Studio and load the workflow again.
 
 ### The Prompt Translation globe button does not appear or translation fails
 | Symptom | Cause | Fix |

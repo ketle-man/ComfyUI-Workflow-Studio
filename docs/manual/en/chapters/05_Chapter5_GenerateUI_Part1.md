@@ -96,8 +96,10 @@ The model you choose is written to the workflow right away (v0.12.0+).
 > The model saved in a workflow may not be on your computer.
 > You will almost always run into this when using distributed workflows. It is signaled in one of two ways.
 > - The field shows "(model name) (not found)" with a warning mark
-> - When loading, a message says the workflow's Checkpoint "..." was not found and was replaced with another model without warning
->   (in this case it has been replaced automatically with the first model in the list you have)
+> - When loading, a message says "Model files not found, replaced with unrelated ones: (original name) -> (replacement)"
+>   (in this case it has been replaced automatically, for example with the first model in the list you have)
+>
+> From v0.12.4, the message covers not only Checkpoints but also LoRA, VAE, text encoder, ControlNet and other model files.
 >
 > From v0.8.7, if you have exactly one model with the same file name that differs only in its folder, it is replaced with that model instead of the first one.
 > (Official templates often save model names without a folder, and the old behavior could swap in an unrelated model.)
