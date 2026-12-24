@@ -194,6 +194,7 @@
     flex: 1;
     min-width: 0;
     display: flex;
+    flex-wrap: wrap;
     gap: 16px;
 }
 
@@ -205,7 +206,8 @@
 }
 
 .wfm-video-block-first-col,
-.wfm-video-block-last-col {
+.wfm-video-block-last-col,
+.wfm-video-block-video-col {
     width: 190px;
     flex: none;
     display: flex;
@@ -221,6 +223,7 @@
 
 .wfm-video-block-prompt-col textarea {
     flex: 1;
+    min-height: 120px;
     resize: none;
 }
 

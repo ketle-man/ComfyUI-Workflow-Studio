@@ -17,6 +17,8 @@ let _lastCheckpointSubstitutions = [];
 // 同じフォールバックを全COMBO入力（LoRA・VAE・画像など）について記録したもの。
 // Workflowタブの「GenerateUI互換チェック」が、無警告で差し替わる値を一覧するのに使う。
 let _lastComboSubstitutions = [];
+// ControlNetApply(Advanced), MiniMaxH3FunControlNetApply, ZImageFunControlnet, AnimaLLLiteApply...
+const _CONTROLNET_NODE_RE = /controlnet|lllite/i;
 const _MODEL_FILE_RE = /\.(safetensors|sft|gguf|ckpt|pth?|bin|onnx)$/i;
 
 // convertUiToApi() で除外された Bypass(mode:4) / Mute(mode:2) ノードの記録。
@@ -927,11 +929,13 @@ export const comfyWorkflow = {
             vae_nodes: [],
             save_nodes: [],
             load_image_nodes: [],
+            load_video_nodes: [],
             inpaint_encode_nodes: [],
             mask_editor_one_nodes: [],
             text_encoder_nodes: [],
             diffusion_model_nodes: [],
             controlnet_nodes: [],
+            controlnet_apply_nodes: [],
             hypernetwork_nodes: [],
             all_nodes: [],
         };
@@ -1664,6 +1668,12 @@ export const comfyWorkflow = {
                 });
             }
 
+            // --- Load video nodes (control / reference / source video) ---
+            const videoKey = { LoadVideo: "file", VHS_LoadVideo: "video" }[ct];
+            if (videoKey) {
+                result.load_video_nodes.push({ id, type: ct, title, inputKey: videoKey, video: inputs[videoKey] });
+            }
+
             // --- VAE Encode (for Inpainting) nodes ---
             if (ct === "VAEEncodeForInpaint") {
                 result.inpaint_encode_nodes.push({
@@ -1709,6 +1719,18 @@ export const comfyWorkflow = {
                     id, type: ct, title,
                     control_net_name: inputs.control_net_name,
                 });
+            }
+
+            // ModelPatchLoader also loads other add-ons, so it counts only when a ControlNet node uses it
+            if (ct === "ModelPatchLoader" && Object.values(workflow).some((n) => _CONTROLNET_NODE_RE.test(n.class_type)
+                && Object.values(n.inputs || {}).some((v) => Array.isArray(v) && String(v[0]) === String(id)))) {
+                result.controlnet_nodes.push({ id, type: ct, title, control_net_name: inputs.name, inputKey: "name" });
+            }
+
+            // --- ControlNet strength / range ---
+            if (_CONTROLNET_NODE_RE.test(ct)) {
+                const params = ["strength", "start_percent", "end_percent"].filter((k) => typeof inputs[k] === "number");
+                if (params.length > 0) result.controlnet_apply_nodes.push({ id, type: ct, title, params });
             }
 
             // --- Hypernetwork loader nodes ---

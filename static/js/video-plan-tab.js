@@ -23,6 +23,7 @@ import { escapeHtml, embedPngTextChunk } from "./util.js";
 import { readAllPNGTextChunks } from "./metadata-tab.js";
 import { isVideoFilename, extractLastFrameBlob } from "./video-utils.js";
 import { locateVideoModelNodes, readTemplateDefaults, applyBlockToWorkflow } from "./video-workflow.js";
+import { mountVideoInput } from "./video-input-field.js";
 import { VTEMP_GROUP } from "./gallery-tab.js";
 import { setResultPreview } from "./video-preview.js";
 import { translateButtonsHtml, attachTranslateButtons, isAutoTranslateOn, translatePrompt, needsTranslation } from "./prompt-translate.js";
@@ -41,6 +42,7 @@ function _emptyBlock(colorIdx) {
         first_image_mode: "none", // "none" | "explicit" | "chain_previous"
         first_image_filename: null,
         last_image_filename: null,
+        input_video_filename: null, // LoadVideo file; null = the one saved in the workflow
     };
 }
 
@@ -273,6 +275,11 @@ function _blockEditorHtml(block, isFirstBlock) {
             ${_frameFieldHtml("last", block.last_image_filename)}
         </div>
 
+        <div class="wfm-video-block-col wfm-video-block-video-col" style="display:none;">
+            <label class="wfm-model-label-active">${escapeHtml(t("videoInputLabel"))}</label>
+            <div id="wfm-video-block-input-video"></div>
+        </div>
+
         <div class="wfm-video-block-col wfm-video-block-prompt-col">
             <div class="wfm-video-block-color-row">
                 <span class="wfm-video-color-swatch" style="background:${escapeHtml(block.color)}"></span>
@@ -392,6 +399,17 @@ function _renderBlockEditor() {
     // 🌐 native-language translation (Settings → Prompt Translation); translating fires
     // "input", so block.prompt follows the translated text.
     attachTranslateButtons(document.getElementById("wfm-video-block-prompt")?.closest(".wfm-video-block-prompt-col") || document);
+
+    // Shown only when the workflow has a LoadVideo node (ControlNet / Character Swap / video reference)
+    const nodes = _templateWorkflow ? locateVideoModelNodes(_templateWorkflow) : null;
+    if (nodes?.loadVideoNode) {
+        container.querySelector(".wfm-video-block-video-col").style.display = "";
+        mountVideoInput(document.getElementById("wfm-video-block-input-video"), {
+            value: block.input_video_filename || "",
+            emptyLabel: t("videoInputFromWorkflow", readTemplateDefaults(nodes).inputVideoFilename || ""),
+            onChange: (name) => { block.input_video_filename = name || null; },
+        });
+    }
 
     // Durationの入力欄はtopbarのbasesettings行に固定配置されている（ブロックエディタの
     // innerHTMLと違って再生成されない）ため、ここでは現在選択中ブロックの値を反映するだけ。
@@ -572,7 +590,7 @@ async function _loadPlanWorkflow() {
         _templateFilename = filename;
         const nameEl = document.getElementById("wfm-video-wf-name");
         if (nameEl) nameEl.textContent = filename;
-        _updateFieldHighlights();
+        _renderBlockEditor();
         showToast(t("videoWorkflowLoaded", filename), "success");
     } catch (err) {
         showToast(`${t("videoWorkflowLoadFailed")}: ${err.message}`, "error");
@@ -768,6 +786,7 @@ async function _runVideoPlanBatch() {
                 promptEnhance: _plan.base_settings.prompt_enhance,
                 firstImageFilename,
                 lastImageFilename: block.last_image_filename || null,
+                inputVideoFilename: block.input_video_filename || null,
             });
 
             try {

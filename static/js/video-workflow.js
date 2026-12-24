@@ -21,6 +21,7 @@ import { readSubgraphInstanceValues, subgraphWidgetPortNames } from "./comfyui-w
 const _DEFAULT_WIDGET_ORDER = {
     ResolutionSelector: ["aspect_ratio", "megapixels", "multiple"],
     LoadImage: ["image", "upload"],
+    LoadVideo: ["file"],
     PrimitiveStringMultiline: ["value"],
     PrimitiveString: ["value"],
     PrimitiveFloat: ["value"],
@@ -191,6 +192,15 @@ function _locateFastH3Nodes(workflow) {
 }
 
 export function locateVideoModelNodes(workflow) {
+    const nodes = _locateModelNodes(workflow);
+    if (!nodes) return null;
+    // 制御用・参照用・編集元の動画。サブグラフの外にある最初のLoadVideoを対象にする。
+    const loadVideoNode = workflow.nodes.find((n) => n.type === "LoadVideo" && n.mode !== 4 && n.mode !== 2
+        && widgetIndex(n, "file") !== -1) || null;
+    return { ...nodes, loadVideoNode };
+}
+
+function _locateModelNodes(workflow) {
     if (!Array.isArray(workflow?.nodes) || !Array.isArray(workflow?.links)) return null;
     if (workflow.nodes.some((n) => n.type === "MiniMaxH3ReferenceToVideo")) return _locateFastH3Nodes(workflow);
 
@@ -292,6 +302,8 @@ export function readTemplateDefaults(nodes) {
         multiple: (resolutionNode && multIdx !== -1) ? resolutionNode.widgets_values[multIdx] : null,
         firstImageFilename: (loadImageNode && fnIdx !== -1) ? loadImageNode.widgets_values[fnIdx] : null,
         lastImageFilename: (lastLoadImageNode && lastFnIdx !== -1) ? lastLoadImageNode.widgets_values[lastFnIdx] : null,
+        hasInputVideo: !!nodes.loadVideoNode,
+        inputVideoFilename: nodes.loadVideoNode?.widgets_values?.[widgetIndex(nodes.loadVideoNode, "file")] ?? null,
         // width/heightは resolutionNode がある場合は widthIdx/heightIdx が -1 になる
         // (locateVideoModelNodes参照) ため、常にnullが返り直接入力欄は無効化される。
         hasDirectResolution: widthIdx !== -1 && heightIdx !== -1,
@@ -423,11 +435,15 @@ export function applyBlockToWorkflow(clone, nodes, params) {
         _disconnectInput(clone, instanceNode, lastFrameSlot);
     }
 
+    if (params.inputVideoFilename && nodes.loadVideoNode) {
+        nodes.loadVideoNode.widgets_values[widgetIndex(nodes.loadVideoNode, "file")] = params.inputVideoFilename;
+    }
+
     // Workflows saved by newer frontends also carry a name-keyed copy of a subgraph
     // instance's widget values (widgets_values_named), and convertUiToApi() prefers that
     // copy. Without mirroring the writes above into it, the template's own prompt /
     // duration / turbo values were sent instead of the Plan's (e.g. minimax_turbo.json).
-    new Set([instanceNode, promptNode, durationNode, resolutionNode, loadImageNode, lastLoadImageNode]).forEach((node) => {
+    new Set([instanceNode, promptNode, durationNode, resolutionNode, loadImageNode, lastLoadImageNode, nodes.loadVideoNode]).forEach((node) => {
         // A subgraph instance was already written by name (_writeValue)
         if (!nodes.portNames || node !== instanceNode) _syncNamedWidgetValues(node);
     });

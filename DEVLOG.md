@@ -2,6 +2,24 @@
 
 ---
 
+## v0.12.5（2026-12-24）
+
+### 生成UI: ControlNet の選択と設定
+
+- `ModelPatchLoader` で読み込む ControlNet（MiniMax H3 Fun ControlNet / Z-Image / Qwen / Anima LLLite）を Model タブの ControlNet 欄で選べる。`ModelPatchLoader` は ControlNet 以外の追加モデルにも使われるため、出力が ControlNet 系のノードにつながるものだけを対象にする
+- ControlNet を適用するノードの `strength` / `start_percent` / `end_percent` を同じ欄で変えられる（標準の `ControlNetApply` / `ControlNetApplyAdvanced` も）。他のノードから配線された値は出さない
+
+### 入力動画の選択（生成UI・Video Plan）
+
+- 生成UI: `LoadVideo` / `VHS_LoadVideo` があるとき、Input タブの画像欄に動画カードを出す（一覧から選択、ドロップ、アップロード、プレビュー）。同名で中身の違う動画は上書きせず、別名で保存する
+- Video Plan: サブグラフの外の `LoadVideo` をブロックごとに指定できる。未指定ならワークフローの動画を使う。Plan の保存にも含まれる
+- 共通の部品は `static/js/video-input-field.js`
+- Video Plan のブロック編集欄は、幅が足りないとき折り返す（プロンプト欄が実行ボタンの下に隠れていた。欄が増える前から画面幅 1300px で起きていた）
+
+**確認**: 公式テンプレートと手持ちの 1,199 ファイルで、解析結果の既存項目と Video Plan の変換結果は旧版と同じ。FastH3 OmniRef + ControlNet Union 2.0（Canny、608×320、2.3秒、同じシード）で実際に生成し、強さ 1 では構図が制御動画に沿い、0 では沿わず、左右反転した動画を選ぶと構図も反転した。1本 約16〜45秒（RTX 4070 12GB）
+
+---
+
 ## v0.12.4（2026-12-24）
 
 - サブグラフ展開の上限に、入力の枝分かれで増えるリンクも数える（`linkIds` を大量に重複させたファイルで、上限を超えて増やせた）
@@ -23,12 +41,12 @@
 
 ### 今後の作業候補: MiniMax H3 の高速化・ControlNet（2026-12-24 調査）
 
-ComfyUI v0.50.0 と公式テンプレート（v0.11.145）を実コードに通して確認した。優先度 高の不具合2件は対応済み（上記）。以下は未着手。
+ComfyUI v0.50.0 と公式テンプレート（v0.11.145）を実コードに通して確認した。優先度 高の不具合2件は対応済み（上記）。
 
 **優先度 中（機能追加）**
 
-1. **Fun ControlNet の操作欄**: `ModelPatchLoader`（ControlNet 本体の選択）と `MiniMaxH3FunControlNetApply`（`strength` / `start_percent` / `end_percent`）を生成UIに出す。今の解析はどちらも ControlNet として拾わない。Z-Image / Qwen の `ModelPatchLoader` にも効く
-2. **制御用・参照用の動画の選択**: `LoadVideo` の入力欄が生成UIと Video Plan に無い。ControlNet、Character Swap、動画参照で必要
+1. （v0.12.5 で対応）**Fun ControlNet の操作欄**: `ModelPatchLoader`（ControlNet 本体の選択）と `MiniMaxH3FunControlNetApply`（`strength` / `start_percent` / `end_percent`）を生成UIに出す。今の解析はどちらも ControlNet として拾わない。Z-Image / Qwen の `ModelPatchLoader` にも効く
+2. （v0.12.5 で対応）**制御用・参照用の動画の選択**: `LoadVideo` の入力欄が生成UIと Video Plan に無い。ControlNet、Character Swap、動画参照で必要
 3. **高速化の設定を Video Plan に出す**: R2V 系の Turbo（`PrimitiveBoolean` + `ComfySwitchNode` の構成）、2段階アップスケール、Context Windows（長尺）、Sparse Attention（`BlockSparseAttention`）
 
 **優先度 低・見送り**

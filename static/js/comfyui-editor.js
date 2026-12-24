@@ -3,6 +3,7 @@
  */
 
 import { comfyUI } from "./comfyui-client.js";
+import { mountVideoInput } from "./video-input-field.js";
 import { comfyWorkflow } from "./comfyui-workflow.js";
 import { syncJsonHighlight } from "./json-highlight.js";
 import { t } from "./i18n.js";
@@ -614,6 +615,7 @@ export const comfyEditor = {
         diffusionModels: [],
         textEncoders: [],
         controlNets: [],
+        modelPatches: [],
         hypernetworks: [],
         embeddings: [],
         samplers: [],
@@ -623,7 +625,7 @@ export const comfyEditor = {
 
     async loadModelLists() {
         try {
-            const [ckpt, vae, lora, diff, enc, cn, hn, emb, samp, sched] = await Promise.all([
+            const [ckpt, vae, lora, diff, enc, cn, hn, emb, samp, sched, patches] = await Promise.all([
                 comfyUI.fetchCheckpoints(),
                 comfyUI.fetchVaes(),
                 comfyUI.fetchLoras(),
@@ -634,6 +636,7 @@ export const comfyEditor = {
                 comfyUI.fetchEmbeddings(),
                 comfyUI.fetchSamplers(),
                 comfyUI.fetchSchedulers(),
+                comfyUI.fetchModelPatches(),
             ]);
             this.models.checkpoints = ckpt;
             this.models.vaes = vae;
@@ -641,6 +644,7 @@ export const comfyEditor = {
             this.models.diffusionModels = diff;
             this.models.textEncoders = enc;
             this.models.controlNets = cn;
+            this.models.modelPatches = patches;
             this.models.hypernetworks = hn;
             this.models.embeddings = emb;
             this.models.samplers = samp;
@@ -847,9 +851,24 @@ export const comfyEditor = {
             },
         ];
 
-        // LoaderGGUF ノードは gguf_name キーを使う
-        const inputKeyOf = (s, nodeId) => (s.key === "diffusionModels"
-            && ["LoaderGGUF", "LoaderGGUFAdvanced"].includes(comfyUI.currentWorkflow?.[nodeId]?.class_type) ? "gguf_name" : s.inputKey);
+        // LoaderGGUF ノードは gguf_name、ModelPatchLoader(ControlNet) は name キーを使う
+        const classOf = (nodeId) => comfyUI.currentWorkflow?.[nodeId]?.class_type;
+        const isPatch = (s, nodeId) => s.key === "controlNets" && classOf(nodeId) === "ModelPatchLoader";
+        const inputKeyOf = (s, nodeId) => (isPatch(s, nodeId) ? "name"
+            : s.key === "diffusionModels" && ["LoaderGGUF", "LoaderGGUFAdvanced"].includes(classOf(nodeId)) ? "gguf_name" : s.inputKey);
+        const modelsOf = (s, nodeId) => this.models[isPatch(s, nodeId) ? "modelPatches" : s.key] || [];
+
+        // ControlNet を適用するノードの強さと適用範囲
+        const applyNodes = analysis.controlnet_apply_nodes || [];
+        const controlParamsHtml = applyNodes.map((n) => `
+            <div style="margin-top:8px;">
+                <div style="font-size:12px;color:var(--wfm-text-secondary);">ID:${escapeHtml(String(n.id))} (${escapeHtml(String(n.title ?? ""))})</div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                    ${n.params.map((k) => `<label style="display:flex;gap:4px;align-items:center;font-size:12px;">${{ strength: "Strength", start_percent: "Start", end_percent: "End" }[k]}
+                        <input type="number" class="wfm-input wfm-controlnet-param" data-node-id="${escapeHtml(String(n.id))}" data-param="${k}"
+                            min="0" max="${k === "strength" ? 10 : 1}" step="${k === "strength" ? 0.05 : 0.01}" style="width:76px;"></label>`).join("")}
+                </div>
+            </div>`).join("");
 
         const renderSectionBody = (s) => {
             const targetOpts = s.nodes
@@ -896,12 +915,14 @@ export const comfyEditor = {
         const teHtml = '<div class="wfm-form-group" id="wfm-te-section" style="border-bottom:1px solid var(--wfm-border);padding-bottom:12px;"><label>Text Encoder</label></div>';
 
         const collapsibleHtml = collapsibleSections.map((s) => {
-            const hasNodes = (s.nodes?.length || 0) > 0;
+            const isControlNet = s.key === "controlNets";
+            const hasNodes = (s.nodes?.length || 0) > 0 || (isControlNet && applyNodes.length > 0);
             return `
             <details class="wfm-settings-section">
                 <summary class="wfm-settings-summary ${hasNodes ? "wfm-model-label-active" : ""}">${s.label}</summary>
                 <div class="wfm-form-group" style="margin-bottom:0;">
                     ${renderSectionBody(s)}
+                    ${isControlNet ? controlParamsHtml : ""}
                 </div>
             </details>`;
         }).join("");
@@ -913,12 +934,12 @@ export const comfyEditor = {
             const select = byId();
             const target = byId("-target");
             const filter = byId("-filter");
-            const models = this.models[s.key] || [];
             const extras = [...el.querySelectorAll(`.wfm-model-extra[data-key="${s.key}"]`)];
 
             // 欄の表示を、対象ノードの今の値に合わせる
             const show = () => {
                 const inputs = _inputsOf(target.value);
+                const models = modelsOf(s, target.value);
                 const current = String(_literal(inputs?.[inputKeyOf(s, target.value)]));
                 const missing = !!current && !models.includes(current);
                 select.innerHTML = _optionsHtml(models, current, filter.value);
@@ -948,7 +969,7 @@ export const comfyEditor = {
             target.addEventListener("change", show);
             filter.addEventListener("input", show);
             filter.addEventListener("keydown", (e) => {
-                if (e.key === "Enter" && !e.isComposing) _pickFirstMatch(select, models, filter.value);
+                if (e.key === "Enter" && !e.isComposing) _pickFirstMatch(select, modelsOf(s, target.value), filter.value);
             });
             setupSearchClearBtn(filter.id, `${filter.id}-clear`, show);
             show();
@@ -965,6 +986,17 @@ export const comfyEditor = {
                 if (e.altKey) document.dispatchEvent(new CustomEvent("wfm:apply-and-generate"));
             });
         }
+
+        el.querySelectorAll(".wfm-controlnet-param").forEach((input) => {
+            const { nodeId, param } = input.dataset;
+            input.value = _inputsOf(nodeId)?.[param] ?? "";
+            input.addEventListener("change", () => {
+                const value = Math.min(Math.max(parseFloat(input.value), Number(input.min)), Number(input.max));
+                if (isNaN(value)) { input.value = _inputsOf(nodeId)?.[param] ?? ""; return; }
+                input.value = value;
+                _autoApply(() => { const inputs = _inputsOf(nodeId); if (inputs) inputs[param] = value; });
+            });
+        });
 
         // Text Encoder セクションの非同期初期化
         _initTextEncoderSection(analysis, this.models.textEncoders || [], el).catch(() => {});
@@ -1850,8 +1882,9 @@ export const comfyEditor = {
 
         const loadNodes = analysis.load_image_nodes || [];
         const meoNodes  = analysis.mask_editor_one_nodes || [];
-        if (loadNodes.length === 0 && meoNodes.length === 0) {
-            el.innerHTML = `<p class="wfm-placeholder">No LoadImage / Mask Editor One nodes found in workflow</p>`;
+        const videoNodes = analysis.load_video_nodes || [];
+        if (loadNodes.length === 0 && meoNodes.length === 0 && videoNodes.length === 0) {
+            el.innerHTML = `<p class="wfm-placeholder">No LoadImage / LoadVideo / Mask Editor One nodes found in workflow</p>`;
             return;
         }
 
@@ -1969,7 +2002,28 @@ export const comfyEditor = {
                 `).join("")}
             </div>
             `}
+            ${videoNodes.length === 0 ? "" : `
+            <div class="wfm-i2i-grid" style="margin-top:12px;">
+                ${videoNodes.map((node) => `
+                    <div class="wfm-i2i-slot">
+                        <div class="wfm-i2i-slot-header">
+                            <span style="font-weight:600;font-size:12px;">ID:${escapeHtml(String(node.id ?? ""))} ${escapeHtml(String(node.title ?? ""))} (Video)</span>
+                        </div>
+                        <div class="wfm-video-input" data-node-id="${escapeHtml(String(node.id ?? ""))}"></div>
+                    </div>
+                `).join("")}
+            </div>
+            `}
         `;
+
+        // Video inputs: written to the workflow as soon as a file is chosen or uploaded
+        el.querySelectorAll(".wfm-video-input").forEach((box, i) => {
+            const { id, type, inputKey } = videoNodes[i];
+            mountVideoInput(box, {
+                value: String(_literal(_inputsOf(id)?.[inputKey])), nodeClass: type, inputKey,
+                onChange: (name) => _autoApply(() => { const inputs = _inputsOf(id); if (inputs) inputs[inputKey] = name; }),
+            });
+        });
 
         // Initialize each slot
         slots.forEach((node, i) => {

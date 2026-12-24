@@ -149,6 +149,15 @@ export const comfyUI = {
         );
     },
 
+    // ControlNets and similar add-ons loaded through ModelPatchLoader (MiniMax H3 / Z-Image / Qwen...)
+    async fetchModelPatches() {
+        return this._fetchModelList(["ModelPatchLoader"], "name");
+    },
+
+    async fetchInputVideos(nodeClass = "LoadVideo", inputKey = "file") {
+        return this._fetchModelList([nodeClass], inputKey);
+    },
+
     async fetchDiffusionModels() {
         const [standard, gguf] = await Promise.all([
             this._fetchModelList(["UNETLoader", "UnetLoaderGGUF"], "unet_name"),
