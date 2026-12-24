@@ -222,18 +222,15 @@ async function _applyDefaultCheckpointIfEnabled(apiWorkflow) {
 export async function loadWorkflowIntoEditor(workflow, filename) {
     let apiWorkflow = workflow;
     const format = comfyWorkflow.detectFormat(workflow, filename);
-    let ckptWarning = null;
+    let modelWarning = null;
 
     if (format === "app") {
         showToast(t("appFormatNotSupported"), "error");
         return false;
     } else if (format === "ui") {
         apiWorkflow = await comfyWorkflow.convertUiToApi(workflow);
-        const ckptSubs = comfyWorkflow.getLastCheckpointSubstitutions();
-        if (ckptSubs.length > 0) {
-            const names = [...new Set(ckptSubs.map((s) => s.original))].join(", ");
-            ckptWarning = t("checkpointSubstitutedWarning", names);
-        }
+        const subs = comfyWorkflow.getLastModelSubstitutions();
+        if (subs.length > 0) modelWarning = t("modelSubstitutedWarning", subs);
     } else if (format === "unknown") {
         showToast(t("unknownWorkflowFormat"), "error");
         return false;
@@ -301,8 +298,8 @@ export async function loadWorkflowIntoEditor(workflow, filename) {
     const activeSubtab = document.querySelector(".wfm-gen-subtab-btn.active")?.dataset.subtab;
     if (activeSubtab === "lab") refreshLabLiveDefaults();
 
-    if (ckptWarning) {
-        showToast(ckptWarning, "error");
+    if (modelWarning) {
+        showToast(modelWarning, "error", 10000);
     } else {
         showToast(t("workflowLoadedName", filename || ""), "success");
     }

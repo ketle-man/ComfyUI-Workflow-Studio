@@ -772,6 +772,12 @@ async function _runVideoPlanBatch() {
 
             try {
                 const apiWorkflow = await comfyWorkflow.convertUiToApi(clone);
+                // Same template for every block, so asking once is enough
+                const modelSubs = i === 0 ? comfyWorkflow.getLastModelSubstitutions() : [];
+                if (modelSubs.length > 0 && !window.confirm(t("videoConfirmModelSubstituted", modelSubs))) {
+                    _aborted = true;
+                    break;
+                }
                 const { images } = await comfyUI.generate(apiWorkflow, {
                     seedMode: _plan.seed_mode,
                     seedValue: _plan.seed_value,

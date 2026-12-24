@@ -1661,8 +1661,8 @@ async function _openWorkflowTool(args, signal, state) {
     if (!await loadWorkflowIntoEditor(workflow, filename)) return { ok: false, text: `"${filename}" could not be opened.` };
     state.openBlocked = false;
     _chat.openedWorkflow = comfyUI.currentWorkflow;
-    const missing = format === "ui" ? [...new Set(comfyWorkflow.getLastCheckpointSubstitutions().map((s) => s.original))] : [];
-    const warning = missing.length ? `\nWarning: checkpoint not installed: ${missing.join(", ")}. It was replaced with another one. Tell the user.` : "";
+    const missing = format === "ui" ? [...new Set(comfyWorkflow.getLastModelSubstitutions().map((s) => `${s.original} -> ${s.replaced}`))] : [];
+    const warning = missing.length ? `\nWarning: model files not installed, replaced with unrelated ones (missing -> replacement): ${missing.join(", ")}. Tell the user.` : "";
     return { ok: true, text: `Opened "${filename}" in GenerateUI.${warning}\n${_buildWorkflowContext()}` };
 }
 

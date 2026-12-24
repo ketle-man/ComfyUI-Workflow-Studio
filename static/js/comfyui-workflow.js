@@ -17,6 +17,7 @@ let _lastCheckpointSubstitutions = [];
 // 同じフォールバックを全COMBO入力（LoRA・VAE・画像など）について記録したもの。
 // Workflowタブの「GenerateUI互換チェック」が、無警告で差し替わる値を一覧するのに使う。
 let _lastComboSubstitutions = [];
+const _MODEL_FILE_RE = /\.(safetensors|sft|gguf|ckpt|pth?|bin|onnx)$/i;
 
 // convertUiToApi() で除外された Bypass(mode:4) / Mute(mode:2) ノードの記録。
 // API形式には mode 情報が残らないため、呼び出し元がRaw JSON表示時に
@@ -374,22 +375,27 @@ function _readWidgetValues(objectInfo, node, linkedNameSets = []) {
     return result;
 }
 
+/** Names of the subgraph's input ports that carry a widget value, in widgets_values order. */
+export function subgraphWidgetPortNames(sgDef) {
+    const nodeById = new Map((sgDef.nodes || []).map((n) => [n.id, n]));
+    const linkById = new Map((sgDef.links || []).map((l) => [l.id, l]));
+    return (sgDef.inputs || [])
+        .filter((port) => (port.linkIds || []).some((id) => {
+            const l = linkById.get(id);
+            return l && nodeById.get(l.target_id)?.inputs?.[l.target_slot]?.widget;
+        }))
+        .map((port) => port.name);
+}
+
 /** Value map of a subgraph instance node, keyed by the subgraph's input port names. */
-function _readInstanceValues(node, sgDef) {
+export function readSubgraphInstanceValues(node, sgDef) {
     const values = Array.isArray(node.widgets_values) ? node.widgets_values : [];
     const named = node.widgets_values_named || {};
     // Newer frontends may omit widget ports (seed/steps/cfg/...) from inputs[] while widgets_values
     // still holds every port, so an index among inputs[] would drift: use the definition's ports
     // when those line up with the array. The name-keyed copy, when saved, wins.
     const inputNames = (node.inputs || []).filter((inp) => inp.widget).map((inp) => inp.name);
-    const nodeById = new Map((sgDef.nodes || []).map((n) => [n.id, n]));
-    const linkById = new Map((sgDef.links || []).map((l) => [l.id, l]));
-    const portNames = (sgDef.inputs || [])
-        .filter((port) => (port.linkIds || []).some((id) => {
-            const l = linkById.get(id);
-            return l && nodeById.get(l.target_id)?.inputs?.[l.target_slot]?.widget;
-        }))
-        .map((port) => port.name);
+    const portNames = subgraphWidgetPortNames(sgDef);
     const names = [inputNames, portNames].find((list) => list.length === values.length) || inputNames;
     const map = new Map();
     names.forEach((name, idx) => { if (idx < values.length) map.set(name, values[idx]); });
@@ -432,6 +438,7 @@ function _fillWidgetDefaults(specs, inputs, prefix = "") {
 // a crafted file (a definition containing itself, or doubling at every level) would otherwise
 // freeze the page.
 const _MAX_EXPANDED_ITEMS = 100000;
+const _TOO_MANY_NODES = "Subgraphs in this workflow expand to too many nodes";
 
 function _flattenSubgraphs(workflow, objectInfo) {
     const defs = workflow.definitions?.subgraphs;
@@ -470,7 +477,7 @@ function _expandSubgraphInstances(wf, sgDefs, objectInfo, budget) {
         if (!sgDef) continue;
 
         budget.left -= 1 + (sgDef.nodes || []).length + (sgDef.links || []).length;
-        if (budget.left < 0) throw new Error("Subgraphs in this workflow expand to too many nodes");
+        if (budget.left < 0) throw new Error(_TOO_MANY_NODES);
 
         nodesToRemove.add(node.id);
         const remapId = (id) => `${node.id}:${id}`;
@@ -513,6 +520,7 @@ function _expandSubgraphInstances(wf, sgDefs, objectInfo, budget) {
                         link[3] = target.nodeId;
                         link[4] = target.slot;
                     } else {
+                        if (--budget.left < 0) throw new Error(_TOO_MANY_NODES);
                         fanOutLinks.push([0, link[1], link[2], target.nodeId, target.slot, link[5]]);
                     }
                 });
@@ -547,7 +555,7 @@ function _expandSubgraphInstances(wf, sgDefs, objectInfo, budget) {
             }
 
             if (sgDefs[iNode.type]) {
-                remapped._wfmValues = _readInstanceValues(remapped, sgDefs[iNode.type]);
+                remapped._wfmValues = readSubgraphInstanceValues(remapped, sgDefs[iNode.type]);
             } else {
                 // Widget inputs with any link, and the subset fed by another node (not just by the
                 // subgraph boundary, which usually ends in a plain widget value)
@@ -567,7 +575,7 @@ function _expandSubgraphInstances(wf, sgDefs, objectInfo, budget) {
         }
 
         // === Copy the instance's un-linked values onto the internal nodes ===
-        const instanceValues = node._wfmValues || _readInstanceValues(node, sgDef);
+        const instanceValues = node._wfmValues || readSubgraphInstanceValues(node, sgDef);
         inputPortTargets.forEach((targets, portIdx) => {
             if (targets.length === 0 || linkedPorts.has(portIdx)) return;
             const portName = sgDef.inputs[portIdx].name;
@@ -672,6 +680,15 @@ export const comfyWorkflow = {
 
     getLastComboSubstitutions() {
         return _lastComboSubstitutions;
+    },
+
+    // Replaced model files only (checkpoint / UNET / LoRA / VAE / text encoder / ControlNet...),
+    // one entry per file: the result differs a lot from what the workflow's author intended.
+    getLastModelSubstitutions() {
+        const byName = new Map(_lastComboSubstitutions
+            .filter((s) => s.input === "ckpt_name" || _MODEL_FILE_RE.test(String(s.original)))
+            .map((s) => [`${s.input}\n${s.original}`, s]));
+        return [...byName.values()];
     },
 
     // Cached /object_info (same snapshot convertUiToApi() uses)

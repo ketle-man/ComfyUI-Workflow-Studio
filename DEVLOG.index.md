@@ -2,6 +2,7 @@
 
 Condensed version-by-version index of DEVLOG.md (each line: version + one-line summary of what changed and why). Full rationale, code details, and "How to apply" lessons live in the excluded DEVLOG.md itself; this index exists so graphify can extract a queryable semantic node per release without feeding the full log to the local Ollama model. Regenerate with `python tools/generate_doc_index.py devlog` whenever DEVLOG.md changes.
 
+- **v0.12.4（2026-12-24）** — Video Plan: 今の公式テンプレートに対応
 - **v0.12.3（2026-12-24）** — セキュリティ: ワークフローの中身を画面に出す前にエスケープ・サブグラフ展開の上限
 - **v0.12.2（2026-12-24）** — ワークフロー変換（UI形式→API形式）の値の読み取りを「名前」基準に書き換え
 - **v0.12.1（2026-12-22）** — 生成UI: 5MB 級のワークフローが開けない不具合の修正

@@ -6,6 +6,8 @@
  * and (previously) the single-shot form can share the exact same logic.
  */
 
+import { readSubgraphInstanceValues, subgraphWidgetPortNames } from "./comfyui-workflow.js";
+
 // ============================================
 // 動画モデルノードの動的特定（ノードIDをハードコードしない）
 // サブグラフの内部ノード型（Wan2.2のみサブグラフ名）で対象ワークフローの種類を判定し、
@@ -13,15 +15,6 @@
 // これによりLTX-2.5の3バリアント間で公開入力のname（text/value/value_1...）が揺れて
 // いても、label（prompt/duration/width...）は共通しているため同じロジックで処理できる。
 // ============================================
-
-// ノードのinputs[]のうちwidgetキーを持つものだけを抽出した並び順で、指定した入力定義の
-// インデックスを引く。widgets_values配列はこの並び順と1:1対応する（link接続されていても
-// widgetキーを持つ入力はwidgets_valuesにスロットを持つ「legacy full」形式のため）。
-function _widgetIndexOf(node, inputDef) {
-    if (!inputDef) return -1;
-    const widgetInputs = (node?.inputs || []).filter((inp) => inp.widget);
-    return widgetInputs.indexOf(inputDef);
-}
 
 // inputs[]にwidget定義を持たない形式で保存されたノード（FastH3 OmniRefテンプレートの
 // ResolutionSelector/LoadImageなど）向けの、widgets_valuesの既定の並び順。
@@ -44,17 +37,55 @@ export function widgetIndex(node, name) {
     return widgetInputs.findIndex((inp) => inp.name === name);
 }
 
-// サブグラフが公開する入力は、labelがあればlabel、無ければnameが意味的な役割を表す
-// （例: MiniMax H3の"width"はlabel無しでname自体が"width"、LTX-2.5の"value_2"はlabelが
-// "width"）。
-function _findInputByLabel(node, label) {
-    return (node?.inputs || []).find((inp) => (inp.label || inp.name) === label) || null;
+// サブグラフの公開入力(port)を意味的な役割名で探す。labelがあればlabel、無ければnameが役割を
+// 表す（例: MiniMax H3の"width"はlabel無しでname自体が"width"、LTX-2.5の"value_2"はlabelが
+// "width"）。新しい形式のファイルはインスタンスのinputs[]から未接続の欄(prompt等)を省くため、
+// 一覧は必ずサブグラフ定義側から取る。labelがインスタンス側にしか無いファイルも拾う。
+function _findPort(sgDef, instanceNode, ...labels) {
+    const ports = sgDef.inputs || [];
+    for (const label of labels) {
+        const port = ports.find((p) => (p.label || p.name) === label);
+        if (port) return port;
+        const inp = (instanceNode.inputs || []).find((i) => (i.label || i.name) === label);
+        const byName = inp && ports.find((p) => p.name === inp.name);
+        if (byName) return byName;
+    }
+    return null;
 }
 
-// noise_seedはLTX-2.5のText to Videoバリアントだけlabel="seed"を持つ(他は無label)ため、
-// 意味的ラベルではなくname自体（全バリアントで"noise_seed"に統一）で検索する。
-function _findInputByName(node, name) {
-    return (node?.inputs || []).find((inp) => inp.name === name) || null;
+// サブグラフ内部のノードが持つ値。インスタンス側に値が保存されていない欄は、これが使われる。
+function _innerPortValue(sgDef, portName) {
+    const port = (sgDef.inputs || []).find((p) => p.name === portName);
+    for (const id of port?.linkIds || []) {
+        const link = (sgDef.links || []).find((l) => l.id === id);
+        const node = link && (sgDef.nodes || []).find((n) => n.id === link.target_id);
+        const name = node?.inputs?.[link.target_slot]?.widget && node.inputs[link.target_slot].name;
+        if (!name) continue;
+        const value = node.widgets_values_named?.[name] ?? node.widgets_values?.[widgetIndex(node, name)];
+        if (value !== undefined) return value;
+    }
+    return undefined;
+}
+
+// 各*Idxが指す値の読み書き。サブグラフのインスタンス(portNamesあり)ではidxはportNamesの番号で、
+// convertUiToApi()と同じ規則で読み、名前付きの値(widgets_values_named)へ書く。変換時は名前付きの
+// 値が優先されるため、widgets_valuesの並びが違うファイルでも別の欄に入らない。
+function _readValue(nodes, node, idx) {
+    if (idx === -1) return undefined;
+    if (!nodes.portNames || node !== nodes.instanceNode) return node.widgets_values[idx];
+    const name = nodes.portNames[idx];
+    const values = readSubgraphInstanceValues(node, nodes.sgDef);
+    return values.has(name) ? values.get(name) : _innerPortValue(nodes.sgDef, name);
+}
+
+function _writeValue(nodes, node, idx, value) {
+    if (!nodes.portNames || node !== nodes.instanceNode) {
+        node.widgets_values[idx] = value;
+        return;
+    }
+    const name = nodes.portNames[idx];
+    (node.widgets_values_named ||= {})[name] = value;
+    if (node.widgets_values?.length === nodes.portNames.length) node.widgets_values[idx] = value;
 }
 
 function _detectVideoSubgraph(workflow) {
@@ -168,37 +199,34 @@ export function locateVideoModelNodes(workflow) {
     const { family, sgDef } = detected;
 
     const instanceNode = workflow.nodes.find((n) => n.type === sgDef.id);
-    if (!instanceNode || !Array.isArray(instanceNode.widgets_values)) return null;
+    if (!instanceNode) return null;
+
+    const portNames = subgraphWidgetPortNames(sgDef);
+    const port = (...labels) => _findPort(sgDef, instanceNode, ...labels);
+    const idxOf = (p) => (p ? portNames.indexOf(p.name) : -1);
+    const slotOf = (p) => (p ? (instanceNode.inputs || []).findIndex((i) => i.name === p.name) : -1);
 
     // Wan2.2の公開入力はプロンプトが label 無しの name="text" のまま(MiniMax H3の"prompt"や
     // LTX-2.5の label="prompt" と異なる)ため、"prompt" が見つからない場合は "text" にフォール
     // バックする。
-    const promptInput = _findInputByLabel(instanceNode, "prompt") || _findInputByLabel(instanceNode, "text");
-    const durationInput = _findInputByLabel(instanceNode, "duration");
-    const widthInput = _findInputByLabel(instanceNode, "width");
-    if (!promptInput || !durationInput || !widthInput) return null;
+    const promptIdx = idxOf(port("prompt", "text"));
+    const durationIdx = idxOf(port("duration"));
+    const widthPort = port("width");
+    if (promptIdx === -1 || durationIdx === -1 || !widthPort) return null;
 
-    const promptIdx = _widgetIndexOf(instanceNode, promptInput);
-    const durationIdx = _widgetIndexOf(instanceNode, durationInput);
-    if (promptIdx === -1 || durationIdx === -1) return null;
-
-    const widthSlot = instanceNode.inputs.indexOf(widthInput);
+    const widthSlot = slotOf(widthPort);
+    const heightPort = port("height");
 
     // ワークフローにより有無・意味が異なる任意項目。見つからなければ全て-1を返し、
     // 呼び出し側(UI)はその項目を無効化・非ハイライトにする。
-    const heightInput = _findInputByLabel(instanceNode, "height");
-    const noiseSeedInput = _findInputByName(instanceNode, "noise_seed");
+    // noise_seedはLTX-2.5のText to Videoだけlabel="seed"を持つため、nameで探す。
+    const noiseSeedIdx = portNames.indexOf("noise_seed");
     // MiniMax H3は"turbo_mode"、Wan2.2は"enable_turbo_mode" — 同じ意味のトグルをUI上は
     // 1つのフィールドとして兼用するため、どちらか見つかった方を使う。
-    const turboModeInput = _findInputByLabel(instanceNode, "turbo_mode") || _findInputByLabel(instanceNode, "enable_turbo_mode");
-    const turboStrengthInput = _findInputByLabel(instanceNode, "turbo_model_strength");
-    const turboStepsInput = _findInputByLabel(instanceNode, "turbo_steps");
-    const promptEnhanceInput = _findInputByLabel(instanceNode, "prompt_enhance");
-    const noiseSeedIdx = _widgetIndexOf(instanceNode, noiseSeedInput);
-    const turboModeIdx = _widgetIndexOf(instanceNode, turboModeInput);
-    const turboStrengthIdx = _widgetIndexOf(instanceNode, turboStrengthInput);
-    const turboStepsIdx = _widgetIndexOf(instanceNode, turboStepsInput);
-    const promptEnhanceIdx = _widgetIndexOf(instanceNode, promptEnhanceInput);
+    const turboModeIdx = idxOf(port("turbo_mode", "enable_turbo_mode"));
+    const turboStrengthIdx = idxOf(port("turbo_model_strength"));
+    const turboStepsIdx = idxOf(port("turbo_steps"));
+    const promptEnhanceIdx = idxOf(port("prompt_enhance"));
 
     const findLinkedNode = (targetSlot) => {
         if (targetSlot === -1) return null;
@@ -217,25 +245,22 @@ export function locateVideoModelNodes(workflow) {
     // first_frame/last_frameはoptional入力のため、対応するLoadImageノードが接続されて
     // いないワークフロー(テキストのみで動作するT2V構成など)もサポート対象とする。
     // 未接続の場合はnullのまま返し、必要ならapplyBlockToWorkflow側で動的にノードを注入する。
-    const firstFrameInput = _findInputByLabel(instanceNode, "first_frame");
-    const lastFrameInput = _findInputByLabel(instanceNode, "last_frame");
-    const firstFrameSlot = firstFrameInput ? instanceNode.inputs.indexOf(firstFrameInput) : -1;
-    const lastFrameSlot = lastFrameInput ? instanceNode.inputs.indexOf(lastFrameInput) : -1;
+    const firstFrameSlot = slotOf(port("first_frame", "start_image")); // Wan2.2 I2V: start_image
+    const lastFrameSlot = slotOf(port("last_frame"));
 
     const rawLoadImageNode = findLinkedNode(firstFrameSlot);
     const loadImageNode = (rawLoadImageNode && rawLoadImageNode.type === "LoadImage") ? rawLoadImageNode : null;
     const rawLastLoadImageNode = findLinkedNode(lastFrameSlot);
     const lastLoadImageNode = (rawLastLoadImageNode && rawLastLoadImageNode.type === "LoadImage") ? rawLastLoadImageNode : null;
 
-    // width/heightはResolutionSelectorがあればその出力に接続されており(widthSlotの
-    // link経由)、その場合は直接ウィジェット値を書き換えても実行時にリンク元の出力で
-    // 上書きされ意味がない。resolutionNodeがnullのワークフロー(LTX-2.5 First&Last-Frame,
-    // Wan2.2全種)でのみ、instanceNode自身のwidth/heightウィジェットを直接編集できる。
-    const widthIdx = resolutionNode ? -1 : _widgetIndexOf(instanceNode, widthInput);
-    const heightIdx = resolutionNode ? -1 : _widgetIndexOf(instanceNode, heightInput);
+    // width/heightが他ノード(ResolutionSelectorや画像サイズの取得など)に接続されていると、値を
+    // 書いても実行時に接続元の出力が使われる。未接続のワークフローでのみ直接編集できる。
+    const isLinked = (p) => instanceNode.inputs?.[slotOf(p)]?.link != null;
+    const widthIdx = isLinked(widthPort) ? -1 : idxOf(widthPort);
+    const heightIdx = isLinked(heightPort) ? -1 : idxOf(heightPort);
 
     return {
-        family, sgDef, instanceNode, promptNode: instanceNode, durationNode: instanceNode, durationAsFrames: false,
+        family, sgDef, portNames, instanceNode, promptNode: instanceNode, durationNode: instanceNode, durationAsFrames: false,
         loadImageNode, lastLoadImageNode, resolutionNode,
         firstFrameSlot, lastFrameSlot, promptIdx, durationIdx,
         widthIdx, heightIdx, noiseSeedIdx, turboModeIdx, turboStrengthIdx, turboStepsIdx, promptEnhanceIdx,
@@ -251,14 +276,14 @@ export function readTemplateDefaults(nodes) {
         promptIdx, durationIdx,
         widthIdx, heightIdx, noiseSeedIdx, turboModeIdx, turboStrengthIdx, turboStepsIdx, promptEnhanceIdx,
     } = nodes;
-    const rawDuration = durationNode.widgets_values[durationIdx];
+    const rawDuration = _readValue(nodes, durationNode, durationIdx);
     const arIdx = widgetIndex(resolutionNode, "aspect_ratio");
     const mpIdx = widgetIndex(resolutionNode, "megapixels");
     const multIdx = widgetIndex(resolutionNode, "multiple");
     const fnIdx = widgetIndex(loadImageNode, "image");
     const lastFnIdx = widgetIndex(lastLoadImageNode, "image");
     return {
-        prompt: promptNode.widgets_values[promptIdx] ?? "",
+        prompt: _readValue(nodes, promptNode, promptIdx) ?? "",
         // durationAsFrames(FastH3でlengthが未配線)の場合はフレーム数を24fpsで秒数へ戻す。
         duration: rawDuration == null ? 2 : (durationAsFrames ? Math.round((rawDuration / 24) * 10) / 10 : rawDuration),
         hasResolution: !!resolutionNode,
@@ -270,18 +295,18 @@ export function readTemplateDefaults(nodes) {
         // width/heightは resolutionNode がある場合は widthIdx/heightIdx が -1 になる
         // (locateVideoModelNodes参照) ため、常にnullが返り直接入力欄は無効化される。
         hasDirectResolution: widthIdx !== -1 && heightIdx !== -1,
-        width: widthIdx !== -1 ? instanceNode.widgets_values[widthIdx] : null,
-        height: heightIdx !== -1 ? instanceNode.widgets_values[heightIdx] : null,
+        width: widthIdx !== -1 ? _readValue(nodes, instanceNode, widthIdx) : null,
+        height: heightIdx !== -1 ? _readValue(nodes, instanceNode, heightIdx) : null,
         hasNoiseSeed: noiseSeedIdx !== -1,
-        noiseSeed: (noiseSeedIdx !== -1 && family !== "fasth3") ? instanceNode.widgets_values[noiseSeedIdx] : null,
+        noiseSeed: (noiseSeedIdx !== -1 && family !== "fasth3") ? _readValue(nodes, instanceNode, noiseSeedIdx) : null,
         hasTurboMode: turboModeIdx !== -1,
-        turboMode: turboModeIdx !== -1 ? instanceNode.widgets_values[turboModeIdx] : null,
+        turboMode: turboModeIdx !== -1 ? _readValue(nodes, instanceNode, turboModeIdx) : null,
         hasTurboStrength: turboStrengthIdx !== -1,
-        turboStrength: turboStrengthIdx !== -1 ? instanceNode.widgets_values[turboStrengthIdx] : null,
+        turboStrength: turboStrengthIdx !== -1 ? _readValue(nodes, instanceNode, turboStrengthIdx) : null,
         hasTurboSteps: turboStepsIdx !== -1,
-        turboSteps: turboStepsIdx !== -1 ? instanceNode.widgets_values[turboStepsIdx] : null,
+        turboSteps: turboStepsIdx !== -1 ? _readValue(nodes, instanceNode, turboStepsIdx) : null,
         hasPromptEnhance: promptEnhanceIdx !== -1,
-        promptEnhance: promptEnhanceIdx !== -1 ? instanceNode.widgets_values[promptEnhanceIdx] : null,
+        promptEnhance: promptEnhanceIdx !== -1 ? _readValue(nodes, instanceNode, promptEnhanceIdx) : null,
     };
 }
 
@@ -355,8 +380,8 @@ export function applyBlockToWorkflow(clone, nodes, params) {
         widthIdx, heightIdx, turboModeIdx, turboStrengthIdx, turboStepsIdx, promptEnhanceIdx,
     } = nodes;
 
-    promptNode.widgets_values[promptIdx] = params.prompt || "";
-    durationNode.widgets_values[durationIdx] = durationAsFrames ? _durationToFrames(params.duration) : params.duration;
+    _writeValue(nodes, promptNode, promptIdx, params.prompt || "");
+    _writeValue(nodes, durationNode, durationIdx, durationAsFrames ? _durationToFrames(params.duration) : params.duration);
 
     const arIdx = widgetIndex(resolutionNode, "aspect_ratio");
     const mpIdx = widgetIndex(resolutionNode, "megapixels");
@@ -367,15 +392,15 @@ export function applyBlockToWorkflow(clone, nodes, params) {
 
     // widthIdx/heightIdxはresolutionNodeがあるワークフローでは-1固定(locateVideoModelNodes
     // 参照)なので、そちらはaspect_ratio/megapixels/multiple経由の計算値のまま変更しない。
-    if (widthIdx !== -1 && params.width != null) instanceNode.widgets_values[widthIdx] = params.width;
-    if (heightIdx !== -1 && params.height != null) instanceNode.widgets_values[heightIdx] = params.height;
+    if (widthIdx !== -1 && params.width != null) _writeValue(nodes, instanceNode, widthIdx, params.width);
+    if (heightIdx !== -1 && params.height != null) _writeValue(nodes, instanceNode, heightIdx, params.height);
     // noise_seedはここでは書かない — comfyUI.generate()がAPI変換後のワークフロー全体から
     // "noise_seed"/"seed"キーを持つ全ノードを一括で上書きする(applySeedToWorkflow)ため、
     // ここで書いてもその後必ず上書きされる。Plan全体のシード管理は引き続きそちら任せでよい。
-    if (turboModeIdx !== -1 && params.turboMode != null) instanceNode.widgets_values[turboModeIdx] = params.turboMode;
-    if (turboStrengthIdx !== -1 && params.turboStrength != null) instanceNode.widgets_values[turboStrengthIdx] = params.turboStrength;
-    if (turboStepsIdx !== -1 && params.turboSteps != null) instanceNode.widgets_values[turboStepsIdx] = params.turboSteps;
-    if (promptEnhanceIdx !== -1 && params.promptEnhance != null) instanceNode.widgets_values[promptEnhanceIdx] = params.promptEnhance;
+    if (turboModeIdx !== -1 && params.turboMode != null) _writeValue(nodes, instanceNode, turboModeIdx, params.turboMode);
+    if (turboStrengthIdx !== -1 && params.turboStrength != null) _writeValue(nodes, instanceNode, turboStrengthIdx, params.turboStrength);
+    if (turboStepsIdx !== -1 && params.turboSteps != null) _writeValue(nodes, instanceNode, turboStepsIdx, params.turboSteps);
+    if (promptEnhanceIdx !== -1 && params.promptEnhance != null) _writeValue(nodes, instanceNode, promptEnhanceIdx, params.promptEnhance);
 
     if (params.firstImageFilename) {
         if (loadImageNode) {
@@ -402,7 +427,10 @@ export function applyBlockToWorkflow(clone, nodes, params) {
     // instance's widget values (widgets_values_named), and convertUiToApi() prefers that
     // copy. Without mirroring the writes above into it, the template's own prompt /
     // duration / turbo values were sent instead of the Plan's (e.g. minimax_turbo.json).
-    new Set([instanceNode, promptNode, durationNode, resolutionNode, loadImageNode, lastLoadImageNode]).forEach(_syncNamedWidgetValues);
+    new Set([instanceNode, promptNode, durationNode, resolutionNode, loadImageNode, lastLoadImageNode]).forEach((node) => {
+        // A subgraph instance was already written by name (_writeValue)
+        if (!nodes.portNames || node !== instanceNode) _syncNamedWidgetValues(node);
+    });
 }
 
 function _syncNamedWidgetValues(node) {

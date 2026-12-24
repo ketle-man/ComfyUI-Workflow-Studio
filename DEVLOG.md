@@ -2,6 +2,42 @@
 
 ---
 
+## v0.12.4（2026-12-24）
+
+- サブグラフ展開の上限に、入力の枝分かれで増えるリンクも数える（`linkIds` を大量に重複させたファイルで、上限を超えて増やせた）
+
+### Video Plan: 今の公式テンプレートに対応
+
+- **症状**: MiniMax H3（T2V / I2V / I2V continuation）、FastH3（T2V / I2V）、Pika H3 Flex（T2V / FL2VA）、Wan2.2 14B（T2V / I2V）の公式テンプレートが「対応するノードが無い」と出て読み込めなかった
+- **原因**: 今の保存形式は、サブグラフの公開入力のうち `prompt` などをインスタンスの `inputs[]` に書かない。`video-workflow.js` は `inputs[]` だけを見ていた
+- **修正**: 公開入力の一覧はサブグラフ定義から取る。値は変換器と同じ関数（`readSubgraphInstanceValues`）で読み、名前付きの値（`widgets_values_named`）に書く。インスタンスに値が無い欄（Wan2.2 T2V）は内部ノードの値を既定値にする
+- Wan2.2 I2V の画像欄（`start_image`）を First Image として扱う。以前は指定しても使われなかった
+- 幅・高さが別のノードから配線されているときは、欄を編集不可にする（書いても使われないため）
+- **確認**: 公式テンプレートと手持ちの全ファイルで旧版と比べ、旧版で読めたものは変換結果が同じ（読み違いが直った `template_image_speech_to_video`、画像欄が効くようになった Wan2.2 I2V を除く）。上の9本は画面で読み込みを確認し、Pika H3 Flex T2V は実際に生成した（2秒、608×320、約50秒）
+
+### 手元に無いモデルの差し替えを知らせる
+
+- 生成UI: これまで Checkpoint だけだった警告を、UNET / LoRA / VAE / テキストエンコーダー / ControlNet などのモデルファイル全般に広げ、「元の名前 → 代わりに入った名前」を10秒表示する。AI チャットから開いたときの警告も同じ
+- Video Plan: 生成の開始時に一覧を出し、続けるかを確認する。「いいえ」なら何も送らない
+- 差し替え自体は従来どおり行う
+
+### 今後の作業候補: MiniMax H3 の高速化・ControlNet（2026-12-24 調査）
+
+ComfyUI v0.50.0 と公式テンプレート（v0.11.145）を実コードに通して確認した。優先度 高の不具合2件は対応済み（上記）。以下は未着手。
+
+**優先度 中（機能追加）**
+
+1. **Fun ControlNet の操作欄**: `ModelPatchLoader`（ControlNet 本体の選択）と `MiniMaxH3FunControlNetApply`（`strength` / `start_percent` / `end_percent`）を生成UIに出す。今の解析はどちらも ControlNet として拾わない。Z-Image / Qwen の `ModelPatchLoader` にも効く
+2. **制御用・参照用の動画の選択**: `LoadVideo` の入力欄が生成UIと Video Plan に無い。ControlNet、Character Swap、動画参照で必要
+3. **高速化の設定を Video Plan に出す**: R2V 系の Turbo（`PrimitiveBoolean` + `ComfySwitchNode` の構成）、2段階アップスケール、Context Windows（長尺）、Sparse Attention（`BlockSparseAttention`）
+
+**優先度 低・見送り**
+
+- H3 Image（静止画）用の ControlNet: 動画用を流用した公開物は「効かない」と作者が明記。専用モデルが出るまで待つ
+- 高速化 LoRA は通常の LoRA として扱えるため、WFS 側の専用対応は不要
+
+---
+
 ## v0.12.3（2026-12-24）
 
 ### セキュリティ: ワークフローの中身を画面に出す前にエスケープ・サブグラフ展開の上限
