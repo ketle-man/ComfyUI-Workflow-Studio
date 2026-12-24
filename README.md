@@ -23,7 +23,7 @@ A comprehensive workflow, asset management, and generation UI plugin for [ComfyU
 - Built-in AI tools (translation and more)
 
 ![Workflow Studio](https://img.shields.io/badge/ComfyUI-Custom_Node-blue)
-![Version](https://img.shields.io/badge/version-0.12.1-green)
+![Version](https://img.shields.io/badge/version-0.12.2-green)
 
 ## Screenshots
 
@@ -117,6 +117,7 @@ A comprehensive workflow, asset management, and generation UI plugin for [ComfyU
   - **LoRA Bypass button** (v0.4.4) — a ⛔ toggle next to the Refresh Stack group button in the LoRA column header; forces the target LoRA node's strength to 0 (`strength_model`/`strength_clip` for a standard LoraLoader, or every entry's `strength`/`clipStrength` for a Lora Manager node — its LoRA list stays intact, not replaced) without touching the actual ComfyUI node's mode; click again to restore the exact values that were there before toggling; targets whichever node Single/Stack Apply default to (the workflow's Lora Manager node if it has one, else the first LoRA node); clicking a Single or Stack Apply button clears the bypass state so it can't silently reassert itself later
 - **Settings tab** — KSampler and Latent Image side by side at 50% width each; Raw JSON on the right
 - **Always-visible Raw JSON** — edit the API-format JSON directly from any tab with syntax highlighting; Apply button reloads the workflow; built-in **search bar** (always shown) finds all matches as you type with count display (`3/12`); navigate with ↑/↓ buttons or Enter / Shift+Enter; Escape or ✕ clears; current match highlighted in orange, other matches in yellow. Workflows with a multi-megabyte string (e.g. an embedded image) open normally (v0.12.1; before, the highlighter ran out of stack and the workflow did not load)
+- **UI-format conversion by input name** (v0.12.2) — values are read by name instead of by position, like ComfyUI itself, so a widget type Workflow Studio does not know no longer shifts the values after it. LoRA rows of the native `Load LoRA` stack nodes, `Power Lora Loader (rgthree)` and older `Lora Loader (LoraManager)` nodes are kept (before, they were dropped without an error and the image was generated without the LoRA). `PrimitiveNode`, KJNodes `SetNode` / `GetNode` and nested subgraphs are resolved too
 - **Bypass/Mute node handling** (v0.3.75) — loading a UI-format workflow with Bypass-mode nodes now reroutes their wires to the upstream source (matching same-type input/output slots, recursively through chained bypasses) instead of leaving a dangling reference that failed validation; Mute-mode nodes are excluded without rerouting, same as ComfyUI itself; when either is present, a note listing the affected nodes appears above the Raw JSON search bar in the Input/Model/Settings tabs
 - **One-click generation** — queue prompts to ComfyUI without leaving the studio
 - **Seed control** — randomize, lock, or manually set seeds; seed input and mode selector stacked vertically for readability
