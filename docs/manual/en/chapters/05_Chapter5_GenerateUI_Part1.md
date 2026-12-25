@@ -107,6 +107,12 @@ The model you choose is written to the workflow right away (v0.12.0+).
 > In either case, choose the model you want to use from the list.
 > If choosing again each time is a nuisance, the **Default Checkpoint** in the Settings tab (Chapter 11) is handy.
 
+> **Tip: models for features that are off (v0.12.8 and later)**
+> Some official ComfyUI templates have switches for features such as speed-up or upscaling.
+> Before, generation could fail when the model for a feature was missing, even if that feature was off.
+> From v0.12.8, you can generate without the models of features that are off. If "(not found)" still shows for such a model, you can leave it as it is.
+> To turn the feature on, get the model first.
+
 > **Tip: changes are applied automatically (v0.12.0+)**
 > Models and Settings values (5-4) are written to the workflow as soon as you change them. You don't need to press **Apply**.
 > Up to v0.11.0, the image was generated with the old values unless you pressed Apply. If you use an older version, press Apply or update Workflow Studio.

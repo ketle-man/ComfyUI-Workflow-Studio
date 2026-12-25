@@ -130,7 +130,7 @@ It is written so that you can follow it if you know basic computer operations (c
 
 ## Version and environment covered
 
-- **Workflow Studio**: v0.12.5 (game pack ComfyUI-WFS-Games for the Game tab: v0.9.0)
+- **Workflow Studio**: v0.12.8 (game pack ComfyUI-WFS-Games for the Game tab: v0.9.0)
 - **ComfyUI**: the latest version at the time of writing
 - **OS**: Windows (screen examples are from Windows)
 

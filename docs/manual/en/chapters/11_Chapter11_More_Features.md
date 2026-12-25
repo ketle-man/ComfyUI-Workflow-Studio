@@ -212,6 +212,43 @@ Plan has no fields for ControlNet settings such as Strength. Adjust them in Gene
 > Every block uses its input video **from the beginning**. It does not continue from where the previous block ended.
 > To use one long video as the guide for several blocks, first cut it into parts (for example in the Edit subtab) and set one part on each block.
 
+### Faster, lighter or cleaner MiniMax H3 videos (speed settings, v0.12.6 and later)
+With MiniMax H3 and FastH3 workflows, you can adjust speed, memory use and finish in the settings of the Plan subtab.
+
+| Field | What it does |
+| --- | --- |
+| Turbo Mode | Generates quickly with fewer steps. Needs the matching Turbo LoRA |
+| Strength / Steps | How strongly the Turbo LoRA works, and the number of steps while Turbo is on |
+| Context Windows | Saves GPU memory by generating a long video in shorter, overlapping sections |
+| Window Length | Length of one section in frames. 124 (about 5 seconds) in the official templates |
+| Window Overlap | Overlap between sections in frames. 39 in the official templates |
+| Latent Upscale | Enlarges a small video and refines it in a second pass. Needs a dedicated model |
+| Upscale Factor | How much to enlarge (1 to 2 times). 1.5 in the official templates |
+| Sparse Attention | For FastH3. Skips part of the calculation to go faster. Helps most with long or large videos |
+
+- Only the fields whose feature exists in the loaded workflow can be used. The others are grayed out.
+- If you do not change a value, the setting saved in the workflow is used.
+- These settings are shared by the whole plan (they cannot differ between blocks). Plan Save keeps them.
+- Window Length and Window Overlap are corrected automatically to a nearby number the model can use (22, 39, 56, 73, 90, 107, 124 and so on).
+
+**Choosing by purpose**
+
+| What you want | Suggested settings |
+| --- | --- |
+| Trying it for the first time | Keep the video within 5 seconds, with Context Windows and Latent Upscale off |
+| Quick drafts | Turn on Turbo Mode. For Steps, about 8 for text or image to video, and 4 for reference to video |
+| Out of memory on long videos | Turn on Context Windows. If that is not enough, lower Window Length to 107 |
+| Visible joins between sections | Raise Window Overlap to 56 (this takes more time) |
+| A cleaner final video | Turn on Latent Upscale with Upscale Factor 1.5 |
+
+> **Tip: the Latent Upscale model**
+> Put `minimax_h3_latent_upscaler_3d_v1_bf16.safetensors` (about 690 MB) in `ComfyUI/models/latent_upscale_models/`.
+> To find where to download it, open an official MiniMax H3 template in ComfyUI and read the notes on the canvas.
+> The notes say the model is required even when upscaling is off, but when you generate from Workflow Studio with Latent Upscale off, you do not need it.
+
+> **Tip**
+> Settle the content first with small videos and Turbo on, then raise the settings and generate again. This cuts waiting time.
+
 > **Caution**
 > Video generation uses far more GPU memory and time than image generation.
 > Check the required specs of the model before trying it.
@@ -228,6 +265,7 @@ Here we mainly introduce items not covered in earlier chapters.
 | --- | --- | --- |
 | Theme | Screen color scheme and font | Chapter 3 |
 | UI Language / Summary Language | Display language | Chapter 2 |
+| Tabs | Show, hide and reorder the tabs at the top of the screen (v0.12.8 and later) | Below |
 | Text Size | Size of text such as in the prompt fields | Chapter 3 |
 | Workflow Data Folder | The folder workflows are read from | Chapter 4 |
 | Gallery Output Folder | The folder shown in the Gallery | Chapter 8 |
@@ -239,6 +277,21 @@ Here we mainly introduce items not covered in earlier chapters.
 | Prompt Translation (native language -> English) | Turn prompts in your own language into English with the globe button or automatic translation when running | Chapter 5, 5-10 |
 | MCP Server (AI agent access) | Lets AI agents such as Claude Code use Workflow Studio | 11-9 |
 | Data Management | Backing up and restoring settings and data | Below |
+
+### Tabs (v0.12.8 and later)
+You can hide tabs you do not use and change the order of the tabs at the top of the screen. Changes apply immediately.
+
+| Action | How |
+| --- | --- |
+| Hide or show | Clear or check the box next to the tab name |
+| Reorder | Drag the row, or press the up and down arrow buttons |
+| Undo all changes | Press **Reset to default** |
+
+- When you open Workflow Studio, the **first visible tab** (the leftmost one on screen) opens. Put the tab you use most at the top of the list.
+- The **Settings** tab cannot be hidden (it is marked "always shown").
+- Hiding a tab does not delete any data or settings.
+- A hidden tab still appears while it is open, when you move to it with a button such as "Load in GenerateUI".
+- This setting is saved in the browser you are using. Another browser or computer shows the default order.
 
 ### Default Workflow
 If you set the basic workflow you always use, it is loaded into GenerateUI automatically when you open Workflow Studio.

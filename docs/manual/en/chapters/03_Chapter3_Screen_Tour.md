@@ -48,6 +48,11 @@ The **Game** tab is a special tab for making images while you play. It appears o
 > For example, you can load a workflow picked in the Workflow tab into GenerateUI,
 > or recall a prompt saved in the Prompt tab from GenerateUI.
 
+### Hiding and reordering tabs (v0.12.8 and later)
+If there are too many tabs for you, you can hide the ones you do not use and move the ones you use often to the left.
+Change this in **Tabs** in the Settings tab (Chapter 11, section 11-5).
+The order also decides which tab you see first: the leftmost tab opens when you open Workflow Studio.
+
 ### The Help tab
 The first thing to open when in trouble is the **Help** tab.
 A list of topics is lined up on the left, and clicking one shows the explanation on the right.

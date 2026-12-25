@@ -93,6 +93,15 @@ In the **Model** subtab of GenerateUI, choose the model you want to use again.
 
 If you always want to use the same model, the **Default Checkpoint** in the Settings tab is handy (Chapter 11, section 11-5).
 
+### It cannot generate because the model for an unused feature is missing
+Up to v0.12.7, generation could fail when the model for a feature such as upscaling was missing, even if that feature was off (fixed in v0.12.6 for Plan in the Video tab).
+This is fixed in v0.12.8, so update Workflow Studio (Chapter 5, section 5-3).
+If the error remains after updating, check that the feature is not turned on.
+
+### "(not found)" appears although you have the model
+Up to v0.12.5, loading a workflow right after opening Workflow Studio could leave "(not found)" on models you do have (fixed in v0.12.6).
+If it still appears after updating, press **Refresh Models** in GenerateUI.
+
 ### LoRA has no effect, or some settings are missing
 Up to v0.12.1, LoRAs and some settings could be read incorrectly from UI-format workflows saved by newer ComfyUI versions.
 With nodes that load several LoRAs at once (LoadLoraModel, Power Lora Loader and others), images were generated without LoRA and without any error.
@@ -119,6 +128,7 @@ For the steps to reproduce a Gallery image, see Chapter 8, section 8-3.
 | Local AI is using GPU memory | Press **Unload Model** in AI TOOL. Use **VRAM Management (Ollama)** in the Settings tab (Chapter 10, section 10-3) |
 | The image size or Batch Size is too large | Make Width, Height and Batch Size smaller in the Settings subtab |
 | The model is too large for your GPU | Use a smaller model (such as a GGUF version) |
+| A MiniMax H3 video is too long or too large | Turn on **Context Windows** in Plan of the Video tab. To go faster, use **Turbo Mode** (Chapter 11, section 11-4) |
 
 ### Errors appear after moving or deleting a model
 ComfyUI may remember the old location of a model.
@@ -182,6 +192,10 @@ Reading the reference files of an imported skill and generating images from the 
 If ComfyUI's Python has both the CPU package `onnxruntime` and the GPU package `onnxruntime-gpu`, the GPU stops being used.
 (Installing other custom nodes can bring in the CPU package.)
 Stop ComfyUI, then in ComfyUI's Python run `pip uninstall -y onnxruntime onnxruntime-gpu` followed by `pip install onnxruntime-gpu`, and restart ComfyUI (DirectML is not supported).
+
+### A tab is missing
+In the Settings tab, open **Tabs** and check that the box for that tab is on (Chapter 11, section 11-5). **Reset to default** shows all tabs in the original order.
+The Game tab appears only when the game pack is installed.
 
 ### PSD-related features give an error
 An extra Python package (psd-tools) is needed.

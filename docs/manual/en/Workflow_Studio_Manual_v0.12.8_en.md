@@ -2,12 +2,12 @@
 
 Don't Be Afraid of Nodes - Generate Images More Easily and Keep Them Organized
 
-- Covers: Workflow Studio v0.12.5
+- Covers: Workflow Studio v0.12.8
 - Author: ketle-man
 - (c) 2026 ketle-man
 
 This is the **text-only edition** (without screenshots) of the Kindle book.
-Chapter files are in the `chapters/` folder; the whole book in one file is `Workflow_Studio_Manual_v0.12.5_en.md`.
+Chapter files are in the `chapters/` folder; the whole book in one file is `Workflow_Studio_Manual_v0.12.8_en.md`.
 Screen examples are omitted, so please use the book together with Workflow Studio's Help tab.
 
 ---
@@ -144,7 +144,7 @@ It is written so that you can follow it if you know basic computer operations (c
 
 ## Version and environment covered
 
-- **Workflow Studio**: v0.12.5 (game pack ComfyUI-WFS-Games for the Game tab: v0.9.0)
+- **Workflow Studio**: v0.12.8 (game pack ComfyUI-WFS-Games for the Game tab: v0.9.0)
 - **ComfyUI**: the latest version at the time of writing
 - **OS**: Windows (screen examples are from Windows)
 
@@ -642,6 +642,11 @@ The **Game** tab is a special tab for making images while you play. It appears o
 > The tabs are connected to each other.
 > For example, you can load a workflow picked in the Workflow tab into GenerateUI,
 > or recall a prompt saved in the Prompt tab from GenerateUI.
+
+### Hiding and reordering tabs (v0.12.8 and later)
+If there are too many tabs for you, you can hide the ones you do not use and move the ones you use often to the left.
+Change this in **Tabs** in the Settings tab (Chapter 11, section 11-5).
+The order also decides which tab you see first: the leftmost tab opens when you open Workflow Studio.
 
 ### The Help tab
 The first thing to open when in trouble is the **Help** tab.
@@ -1163,6 +1168,12 @@ The model you choose is written to the workflow right away (v0.12.0+).
 >
 > In either case, choose the model you want to use from the list.
 > If choosing again each time is a nuisance, the **Default Checkpoint** in the Settings tab (Chapter 11) is handy.
+
+> **Tip: models for features that are off (v0.12.8 and later)**
+> Some official ComfyUI templates have switches for features such as speed-up or upscaling.
+> Before, generation could fail when the model for a feature was missing, even if that feature was off.
+> From v0.12.8, you can generate without the models of features that are off. If "(not found)" still shows for such a model, you can leave it as it is.
+> To turn the feature on, get the model first.
 
 > **Tip: changes are applied automatically (v0.12.0+)**
 > Models and Settings values (5-4) are written to the workflow as soon as you change them. You don't need to press **Apply**.
@@ -3419,6 +3430,43 @@ Plan has no fields for ControlNet settings such as Strength. Adjust them in Gene
 > Every block uses its input video **from the beginning**. It does not continue from where the previous block ended.
 > To use one long video as the guide for several blocks, first cut it into parts (for example in the Edit subtab) and set one part on each block.
 
+### Faster, lighter or cleaner MiniMax H3 videos (speed settings, v0.12.6 and later)
+With MiniMax H3 and FastH3 workflows, you can adjust speed, memory use and finish in the settings of the Plan subtab.
+
+| Field | What it does |
+| --- | --- |
+| Turbo Mode | Generates quickly with fewer steps. Needs the matching Turbo LoRA |
+| Strength / Steps | How strongly the Turbo LoRA works, and the number of steps while Turbo is on |
+| Context Windows | Saves GPU memory by generating a long video in shorter, overlapping sections |
+| Window Length | Length of one section in frames. 124 (about 5 seconds) in the official templates |
+| Window Overlap | Overlap between sections in frames. 39 in the official templates |
+| Latent Upscale | Enlarges a small video and refines it in a second pass. Needs a dedicated model |
+| Upscale Factor | How much to enlarge (1 to 2 times). 1.5 in the official templates |
+| Sparse Attention | For FastH3. Skips part of the calculation to go faster. Helps most with long or large videos |
+
+- Only the fields whose feature exists in the loaded workflow can be used. The others are grayed out.
+- If you do not change a value, the setting saved in the workflow is used.
+- These settings are shared by the whole plan (they cannot differ between blocks). Plan Save keeps them.
+- Window Length and Window Overlap are corrected automatically to a nearby number the model can use (22, 39, 56, 73, 90, 107, 124 and so on).
+
+**Choosing by purpose**
+
+| What you want | Suggested settings |
+| --- | --- |
+| Trying it for the first time | Keep the video within 5 seconds, with Context Windows and Latent Upscale off |
+| Quick drafts | Turn on Turbo Mode. For Steps, about 8 for text or image to video, and 4 for reference to video |
+| Out of memory on long videos | Turn on Context Windows. If that is not enough, lower Window Length to 107 |
+| Visible joins between sections | Raise Window Overlap to 56 (this takes more time) |
+| A cleaner final video | Turn on Latent Upscale with Upscale Factor 1.5 |
+
+> **Tip: the Latent Upscale model**
+> Put `minimax_h3_latent_upscaler_3d_v1_bf16.safetensors` (about 690 MB) in `ComfyUI/models/latent_upscale_models/`.
+> To find where to download it, open an official MiniMax H3 template in ComfyUI and read the notes on the canvas.
+> The notes say the model is required even when upscaling is off, but when you generate from Workflow Studio with Latent Upscale off, you do not need it.
+
+> **Tip**
+> Settle the content first with small videos and Turbo on, then raise the settings and generate again. This cuts waiting time.
+
 > **Caution**
 > Video generation uses far more GPU memory and time than image generation.
 > Check the required specs of the model before trying it.
@@ -3435,6 +3483,7 @@ Here we mainly introduce items not covered in earlier chapters.
 | --- | --- | --- |
 | Theme | Screen color scheme and font | Chapter 3 |
 | UI Language / Summary Language | Display language | Chapter 2 |
+| Tabs | Show, hide and reorder the tabs at the top of the screen (v0.12.8 and later) | Below |
 | Text Size | Size of text such as in the prompt fields | Chapter 3 |
 | Workflow Data Folder | The folder workflows are read from | Chapter 4 |
 | Gallery Output Folder | The folder shown in the Gallery | Chapter 8 |
@@ -3446,6 +3495,21 @@ Here we mainly introduce items not covered in earlier chapters.
 | Prompt Translation (native language -> English) | Turn prompts in your own language into English with the globe button or automatic translation when running | Chapter 5, 5-10 |
 | MCP Server (AI agent access) | Lets AI agents such as Claude Code use Workflow Studio | 11-9 |
 | Data Management | Backing up and restoring settings and data | Below |
+
+### Tabs (v0.12.8 and later)
+You can hide tabs you do not use and change the order of the tabs at the top of the screen. Changes apply immediately.
+
+| Action | How |
+| --- | --- |
+| Hide or show | Clear or check the box next to the tab name |
+| Reorder | Drag the row, or press the up and down arrow buttons |
+| Undo all changes | Press **Reset to default** |
+
+- When you open Workflow Studio, the **first visible tab** (the leftmost one on screen) opens. Put the tab you use most at the top of the list.
+- The **Settings** tab cannot be hidden (it is marked "always shown").
+- Hiding a tab does not delete any data or settings.
+- A hidden tab still appears while it is open, when you move to it with a button such as "Load in GenerateUI".
+- This setting is saved in the browser you are using. Another browser or computer shows the default order.
 
 ### Default Workflow
 If you set the basic workflow you always use, it is loaded into GenerateUI automatically when you open Workflow Studio.
@@ -3935,6 +3999,15 @@ In the **Model** subtab of GenerateUI, choose the model you want to use again.
 
 If you always want to use the same model, the **Default Checkpoint** in the Settings tab is handy (Chapter 11, section 11-5).
 
+### It cannot generate because the model for an unused feature is missing
+Up to v0.12.7, generation could fail when the model for a feature such as upscaling was missing, even if that feature was off (fixed in v0.12.6 for Plan in the Video tab).
+This is fixed in v0.12.8, so update Workflow Studio (Chapter 5, section 5-3).
+If the error remains after updating, check that the feature is not turned on.
+
+### "(not found)" appears although you have the model
+Up to v0.12.5, loading a workflow right after opening Workflow Studio could leave "(not found)" on models you do have (fixed in v0.12.6).
+If it still appears after updating, press **Refresh Models** in GenerateUI.
+
 ### LoRA has no effect, or some settings are missing
 Up to v0.12.1, LoRAs and some settings could be read incorrectly from UI-format workflows saved by newer ComfyUI versions.
 With nodes that load several LoRAs at once (LoadLoraModel, Power Lora Loader and others), images were generated without LoRA and without any error.
@@ -3961,6 +4034,7 @@ For the steps to reproduce a Gallery image, see Chapter 8, section 8-3.
 | Local AI is using GPU memory | Press **Unload Model** in AI TOOL. Use **VRAM Management (Ollama)** in the Settings tab (Chapter 10, section 10-3) |
 | The image size or Batch Size is too large | Make Width, Height and Batch Size smaller in the Settings subtab |
 | The model is too large for your GPU | Use a smaller model (such as a GGUF version) |
+| A MiniMax H3 video is too long or too large | Turn on **Context Windows** in Plan of the Video tab. To go faster, use **Turbo Mode** (Chapter 11, section 11-4) |
 
 ### Errors appear after moving or deleting a model
 ComfyUI may remember the old location of a model.
@@ -4024,6 +4098,10 @@ Reading the reference files of an imported skill and generating images from the 
 If ComfyUI's Python has both the CPU package `onnxruntime` and the GPU package `onnxruntime-gpu`, the GPU stops being used.
 (Installing other custom nodes can bring in the CPU package.)
 Stop ComfyUI, then in ComfyUI's Python run `pip uninstall -y onnxruntime onnxruntime-gpu` followed by `pip install onnxruntime-gpu`, and restart ComfyUI (DirectML is not supported).
+
+### A tab is missing
+In the Settings tab, open **Tabs** and check that the box for that tab is on (Chapter 11, section 11-5). **Reset to default** shows all tabs in the original order.
+The Game tab appears only when the game pack is installed.
 
 ### PSD-related features give an error
 An extra Python package (psd-tools) is needed.
