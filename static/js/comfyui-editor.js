@@ -697,7 +697,7 @@ export const comfyEditor = {
                     ${translateButtonsHtml("wfm-prompt-pos-text")}
                     <button class="wfm-btn wfm-btn-sm" id="wfm-prompt-pos-apply" title="Apply (Alt+Click: Apply &amp; Generate)">Apply</button>
                 </div>
-                <textarea class="wfm-textarea" id="wfm-prompt-pos-text" rows="6">${positiveNodes[0]?.text || ""}</textarea>
+                <textarea class="wfm-textarea" id="wfm-prompt-pos-text" rows="6">${escapeHtml(String(positiveNodes[0]?.text ?? ""))}</textarea>
             </div>
             <div class="wfm-form-group">
                 <label>Negative Prompt</label>
@@ -710,7 +710,7 @@ export const comfyEditor = {
                     ${translateButtonsHtml("wfm-prompt-neg-text")}
                     <button class="wfm-btn wfm-btn-sm" id="wfm-prompt-neg-apply">Apply</button>
                 </div>
-                <textarea class="wfm-textarea" id="wfm-prompt-neg-text" rows="6">${negativeNodes[0]?.text || ""}</textarea>
+                <textarea class="wfm-textarea" id="wfm-prompt-neg-text" rows="6">${escapeHtml(String(negativeNodes[0]?.text ?? ""))}</textarea>
             </div>
             <div class="wfm-form-group" style="border-top:1px solid var(--wfm-border);margin-top:12px;padding-top:12px;">
                 <label>Embeddings</label>

@@ -1009,7 +1009,7 @@ function openDetailModal(wf) {
                 </section>
                 <section>
                     <h4>${t("memo")}</h4>
-                    <textarea class="wfm-textarea" id="wfm-detail-memo" rows="4" placeholder="${t("memoPlaceholder")}">${meta.memo || ""}</textarea>
+                    <textarea class="wfm-textarea" id="wfm-detail-memo" rows="4" placeholder="${t("memoPlaceholder")}">${escapeHtml(meta.memo || "")}</textarea>
                 </section>
                 <div class="wfm-modal-actions">
                     <button class="wfm-btn wfm-btn-sm" id="wfm-detail-set-default">${t("setAsDefault")}</button>
@@ -1024,7 +1024,7 @@ function openDetailModal(wf) {
                         <button class="wfm-btn wfm-btn-sm" id="wfm-detail-summarize" title="${t("summarize")} (Ollama)">${t("summarize")}</button>
                         <button class="wfm-btn wfm-btn-danger wfm-btn-sm" id="wfm-detail-delete" style="margin-left:auto;">${t("delete")}</button>
                     </div>
-                    <textarea class="wfm-textarea" id="wfm-detail-summary" style="flex:1;min-height:0;" placeholder="${t("summaryPlaceholder")}">${meta.summary || ""}</textarea>
+                    <textarea class="wfm-textarea" id="wfm-detail-summary" style="flex:1;min-height:0;" placeholder="${t("summaryPlaceholder")}">${escapeHtml(meta.summary || "")}</textarea>
                 </section>
             </div>
         </div>

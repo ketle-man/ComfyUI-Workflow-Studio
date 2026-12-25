@@ -567,7 +567,7 @@ function _renderGalGroupSelect() {
     const sel = document.getElementById("wfm-feeder-gal-group");
     if (!sel) return;
     sel.innerHTML = _gs.groups
-        .map(g => `<option value="${g.name}"${g.name === _gs.group ? " selected" : ""}>${g.name}</option>`)
+        .map(g => `<option value="${escapeHtml(g.name)}"${g.name === _gs.group ? " selected" : ""}>${escapeHtml(g.name)}</option>`)
         .join("");
     if (!_gs.groups.find(g => g.name === _gs.group) && _gs.groups.length > 0) {
         _gs.group = _gs.groups[0].name;
