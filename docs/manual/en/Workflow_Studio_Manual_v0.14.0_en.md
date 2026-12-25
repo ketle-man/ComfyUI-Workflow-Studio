@@ -2,12 +2,12 @@
 
 Don't Be Afraid of Nodes - Generate Images More Easily and Keep Them Organized
 
-- Covers: Workflow Studio v0.13.0
+- Covers: Workflow Studio v0.14.0
 - Author: ketle-man
 - (c) 2026 ketle-man
 
 This is the **text-only edition** (without screenshots) of the Kindle book.
-Chapter files are in the `chapters/` folder; the whole book in one file is `Workflow_Studio_Manual_v0.13.0_en.md`.
+Chapter files are in the `chapters/` folder; the whole book in one file is `Workflow_Studio_Manual_v0.14.0_en.md`.
 Screen examples are omitted, so please use the book together with Workflow Studio's Help tab.
 
 ---
@@ -144,7 +144,7 @@ It is written so that you can follow it if you know basic computer operations (c
 
 ## Version and environment covered
 
-- **Workflow Studio**: v0.13.0 (game pack ComfyUI-WFS-Games for the Game tab: v0.9.0)
+- **Workflow Studio**: v0.14.0 (game pack ComfyUI-WFS-Games for the Game tab: v0.9.0)
 - **ComfyUI**: the latest version at the time of writing
 - **OS**: Windows (screen examples are from Windows)
 
@@ -1043,6 +1043,12 @@ Choose according to the kind of model you have (SDXL or SD1.5).
 
 There are also more advanced samples, such as pose specification and inpainting (redrawing part of an image).
 
+The ten samples whose names start with `ws_cn_` are for the ControlNet subtab (Chapter 5, section 5-12) (v0.14.0 and later).
+There is one or two for each model family, and a note in each one lists where to download the ControlNet files, where to put them, and suggested strengths.
+
+> **Caution**
+> The `ws_cn_` samples included in v0.14.0 cannot be imported from the `.png`. Choose the `.json` of the same name.
+
 > **Caution**
 > Some samples require additional custom nodes.
 > If any nodes are shown in red on the node screen, install the missing nodes with ComfyUI Manager (Chapter 12).
@@ -1099,7 +1105,7 @@ The GenerateUI tab is divided into the following main parts.
 | No. | Place | Role |
 | --- | --- | --- |
 | 1 | Top bar | Connection state with ComfyUI, workflow name, various buttons |
-| 2 | Subtabs | Switch between Input / Model / Settings / Feeder / Batch / Lab |
+| 2 | Subtabs | Switch between Input / Model / Settings / ControlNet / Feeder / Batch / Lab |
 | 3 | Editing area (center) | The settings of the chosen subtab |
 | 4 | Raw JSON (right side) | Shows the contents of the workflow as JSON (for advanced users) |
 | 5 | Generate panel | The Generate button, progress, seed settings, generated results |
@@ -1123,6 +1129,7 @@ The GenerateUI tab is divided into the following main parts.
 | Input | Prompts, input images | 5-3 |
 | Model | Models such as Checkpoint, VAE and LoRA | 5-3 |
 | Settings | Seed, step count, sampler, image size and so on | 5-4 |
+| ControlNet | Generate following the pose or outlines of an image (v0.14.0 and later) | 5-12 |
 | Feeder | Process images in a folder in order | 5-6 |
 | Batch | Generate in bulk while changing conditions | 5-5 |
 | Lab | Experimental I2I batch generation (advanced) | 5-7 |
@@ -1727,6 +1734,94 @@ A different video with the same name is never overwritten; yours is saved under 
 
 You can choose an input video in the Video tab in the same way (Chapter 11, section 11-4).
 
+---
+
+## 5-12 Copying the composition of an image with the ControlNet subtab (v0.14.0 and later)
+
+With the **ControlNet** subtab, you drop one image and generate a picture that follows its pose or outlines, even if the workflow has no ControlNet nodes.
+ControlNet is added only while generating, so the workflow you loaded does not change.
+
+> **Tip: this section or 5-11?**
+> - The workflow **has** ControlNet nodes: 5-11 (adjust them in the Model subtab)
+> - The workflow **has no** ControlNet nodes: this section (the ControlNet subtab)
+
+### Getting ready
+1. Get a **ControlNet model**. It must be made for the same model family as the model you use.
+2. To use poses, depth and so on, install **comfyui_controlnet_aux** with ComfyUI Manager and restart ComfyUI. You do not need it for outlines (Canny) only.
+
+| Kind of ControlNet | Where to put the file |
+| --- | --- |
+| SD1.5, SDXL, Flux, Qwen-Image 2512 Fun | `models/controlnet` |
+| Anima LLLite, Z-Image Fun, Qwen-Image 2.1 Fun, Qwen-Image DiffSynth | `models/model_patches` |
+| Control LoRAs for MOSS-Image | `models/loras` |
+
+> **Caution**
+> Do not change the file names of ControlNet models. Workflow Studio decides how to use a model from its name.
+> The exception is a name that does not say what the model is, such as `diffusion_pytorch_model.safetensors`. Rename it to the model name on the download page (for example `FLUX.1-dev-ControlNet-Union-Pro-2.0.safetensors`).
+
+If this is your first time, start from the bundled samples (names starting with `ws_cn_`; Chapter 4, section 4-8).
+
+### How to use it
+1. Load a workflow into GenerateUI and open the **ControlNet** subtab.
+2. Drop the image to follow on the **Source image** box (you can also click it to choose a file).
+3. Choose a **preprocessor** from the list on the left. It converts the image to something ControlNet can read, such as line art or a skeleton.
+4. Press **Run**. The converted image appears in the **Result** box. Check that it came out as you expected.
+5. Under **Apply when generating** on the right, choose a ControlNet model.
+6. Write a prompt as usual and press **Generate**.
+
+| Preprocessor | What it copies | Good for |
+| --- | --- | --- |
+| Canny, LineArt and others (Line) | Outlines | Keeping shapes and composition as they are |
+| Depth Anything V2 and others (Depth) | Depth | Keeping the layout while changing the contents a lot |
+| DWPose, OpenPose (Pose) | The skeleton of a person | Copying only the pose |
+| None | - | You already have a line art or skeleton image |
+
+Run in step 4 is only for checking, so you can skip it. The image is also converted when you generate.
+Steps 2 to 4 work even when no workflow is loaded.
+
+While a unit is enabled, the name of the subtab changes to **ControlNet ●1**.
+To stop using it, clear the **Enable this unit** check box.
+
+### Adjusting the effect
+| Field | Meaning |
+| --- | --- |
+| Strength | How strongly the image is followed. 1 is standard. Lower it to about 0.7 when the result sticks to the image too closely |
+| Start / End | The range in which it works. 0 is the start of generation and 1 is the end. With End at 0.8 or so, the model finishes the picture freely |
+| Union type | Appears for "Union" models, which do several jobs in one file. Choose the type that matches the preprocessor |
+| Map type | Appears for MOSS-Image `color_depth_control`. Choose Depth or Color regions |
+| Invert black and white | Turn it on when you use Canny with a model that reads black lines on white (such as Anima `any-test-like`) |
+
+### Combining two or more
+Switch between **Unit 1 to 3** at the top to use up to three at the same time.
+For example, copy the pose with unit 1 and the depth of the background with unit 2. Each unit has its own image, preprocessor and model.
+
+### Saving settings as a preset
+To keep a preprocessor and its settings, type a name in the field at the bottom right and press **Save**. Call it up from **Presets** at the top left.
+**Preview all presets** converts the source image with every preset so that you can compare them.
+
+### Redrawing only part of an image (inpaint)
+When you choose a ControlNet model for inpainting, you can paint a **mask** on the source image.
+
+1. Drop the source image and choose an inpaint model.
+2. Paint the part to redraw on the source image. Drag with the right button, or use **Eraser**, to erase.
+3. Describe what you want in the painted part in the prompt, and press **Generate**.
+
+The part you did not paint stays as it is, and the output takes the aspect ratio of the source image. The preprocessor is not used.
+You can also use a black and white image as the mask with **Load mask image** (white is the part to redraw).
+
+| Model | How to inpaint with it |
+| --- | --- |
+| Models with `inpaint` in the name (SD1.5, SDXL, Flux, Anima, Qwen-Image DiffSynth) | Just choose it |
+| SDXL Union ProMax | Set **Union type** to `repaint` |
+| Qwen-Image 2.1 Fun, Z-Image Fun 2.x | Check **Inpaint** |
+
+> **Caution**
+> - Inpainting with SD1.5 and SDXL needs comfyui_controlnet_aux.
+> - The ControlNet subtab is used by Generate and Batch. Lab, chat and the Video tab do not use it.
+> - A workflow saved with Save does not include the ControlNet. The generated image records the workflow with the ControlNet added.
+
+If it does not work well, see Chapter 12, section 12-3.
+
 > **Summary of this chapter (second half)**
 > - With the Batch subtab, you can generate in bulk while changing the model, prompt, sampler and so on, one kind at a time
 > - Choose the kind with the Batch Queue column checkbox and start with Generate. Turn the check off when done
@@ -1734,7 +1829,8 @@ You can choose an input video in the Video tab in the same way (Chapter 11, sect
 > - Lab is an advanced feature that can switch several settings at separate timings
 > - Partner API nodes (Nano Banana and others) run once `COMFY_API_KEY` is set in `.env`. They consume credits
 > - With Prompt Translation on, the globe button turns a prompt written in your own language into English. Prompt syntax is kept, and Generate, Lab and Video Plan runs can translate automatically
-> - Choose the ControlNet model, strength and range in the Model subtab, and the input video in the Input subtab
+> - For workflows with ControlNet nodes, choose the ControlNet model, strength and range in the Model subtab, and the input video in the Input subtab
+> - With the ControlNet subtab, even a workflow without such nodes can follow the pose or outlines of an image, or redraw only part of it
 
 ---
 
@@ -1767,7 +1863,7 @@ Each shows the files in the corresponding folder inside ComfyUI's `models` folde
 > When you start using newer models such as FLUX, UNET and TextEncoder come up more often.
 
 > **Tip**
-> ControlNets that go in `models/model_patches`, such as those for MiniMax H3 and Z-Image, do not appear in this list. Choose them in the Model subtab of GenerateUI (Chapter 5, section 5-11).
+> ControlNets that go in `models/model_patches`, such as those for MiniMax H3 and Z-Image, do not appear in this list. Choose them in GenerateUI, in the Model subtab (Chapter 5, section 5-11) or the ControlNet subtab (5-12).
 
 ---
 
@@ -4043,6 +4139,19 @@ Up to v0.12.7, generation could fail when the model for a feature such as upscal
 This is fixed in v0.12.8, so update Workflow Studio (Chapter 5, section 5-3).
 If the error remains after updating, check that the feature is not turned on.
 
+### The result does not follow the image in the ControlNet subtab (v0.14.0 and later)
+- Check that the name of the subtab shows "●1". If it does not, check **Enable this unit**.
+- If a message says the ControlNet seems to be made for a different model family, choose one that matches the model you use.
+- Look at the image in **Result**. If the lines or skeleton are not clear, there is nothing to follow.
+- For Union models, set **Union type** to match the preprocessor.
+- Raise Strength. Qwen-Image DiffSynth canny and depth are weak at 1 and start to follow the image at about 2.
+- With Anima, describe the composition in the prompt too, such as "from above".
+
+### What you want is not in the lists of the ControlNet subtab (v0.14.0 and later)
+- If a model is missing, check the folder (Chapter 5, section 5-12) and press the **↻** button next to the list. When a file is in the wrong folder, the screen may tell you where to move it.
+- ControlNets for video are not listed here.
+- If Canny is the only preprocessor, install the comfyui_controlnet_aux custom node and restart ComfyUI.
+
 ### "(not found)" appears although you have the model
 Up to v0.12.5, loading a workflow right after opening Workflow Studio could leave "(not found)" on models you do have (fixed in v0.12.6).
 If it still appears after updating, press **Refresh Models** in GenerateUI.
@@ -4264,6 +4373,7 @@ The main terms that appear in this book, in alphabetical order.
 | Checkpoint | The model that forms the core of image generation | Chapter 6 |
 | Civitai | A sharing site for image-generation models | Chapter 6 |
 | ComfyUI Manager | A management tool for searching for and installing custom nodes | Chapter 2 |
+| ControlNet | An add-on model that makes the result follow a guide such as a pose or outlines | Chapter 5 |
 | Custom node | A node or extension added to ComfyUI afterwards. Workflow Studio is one of them | Chapter 1 |
 | Decision model | An AI model that answers questions with numbers such as the probability of "yes". Used to judge image checks | Chapter 10 |
 | Denoise | How strongly to redraw the original image | Chapter 5 |
@@ -4385,6 +4495,7 @@ The main terms that appear in this book, in alphabetical order.
 | comfyui-image-feeder (https://github.com/ketle-man/comfyui-image-feeder) | Feeder's Image Loop mode | Chapter 5 |
 | ComfyUI-WFS-Games (https://github.com/ketle-man/ComfyUI-WFS-Games) | The game pack for the Game tab | Chapter 11 |
 | comfyui-mask-editor-one (https://github.com/ketle-man/comfyui-mask-editor-one) | Advanced masking and background removal in Image Edit | Chapter 11 |
+| comfyui_controlnet_aux (https://github.com/Fannovel16/comfyui_controlnet_aux) | Preprocessors for the ControlNet subtab (poses, depth, line art and so on) | Chapter 5 |
 | ComfyUI-Impact-Pack (https://github.com/ltdrdata/ComfyUI-Impact-Pack) | Curly-brace-style wildcards | Chapter 7 |
 | ComfyUI-Lora-Manager | Managing LoRAs; placing LoRAs together from the WS Library | Chapter 9 |
 

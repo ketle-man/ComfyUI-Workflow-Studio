@@ -98,6 +98,19 @@ Up to v0.12.7, generation could fail when the model for a feature such as upscal
 This is fixed in v0.12.8, so update Workflow Studio (Chapter 5, section 5-3).
 If the error remains after updating, check that the feature is not turned on.
 
+### The result does not follow the image in the ControlNet subtab (v0.14.0 and later)
+- Check that the name of the subtab shows "●1". If it does not, check **Enable this unit**.
+- If a message says the ControlNet seems to be made for a different model family, choose one that matches the model you use.
+- Look at the image in **Result**. If the lines or skeleton are not clear, there is nothing to follow.
+- For Union models, set **Union type** to match the preprocessor.
+- Raise Strength. Qwen-Image DiffSynth canny and depth are weak at 1 and start to follow the image at about 2.
+- With Anima, describe the composition in the prompt too, such as "from above".
+
+### What you want is not in the lists of the ControlNet subtab (v0.14.0 and later)
+- If a model is missing, check the folder (Chapter 5, section 5-12) and press the **↻** button next to the list. When a file is in the wrong folder, the screen may tell you where to move it.
+- ControlNets for video are not listed here.
+- If Canny is the only preprocessor, install the comfyui_controlnet_aux custom node and restart ComfyUI.
+
 ### "(not found)" appears although you have the model
 Up to v0.12.5, loading a workflow right after opening Workflow Studio could leave "(not found)" on models you do have (fixed in v0.12.6).
 If it still appears after updating, press **Refresh Models** in GenerateUI.

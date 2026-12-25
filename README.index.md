@@ -159,12 +159,12 @@ Samples for the ControlNet subtab (text-to-image, core nodes only). They contain
 
 ## Manual
 
-A beginner-oriented manual (covers v0.13.0, text-only edition without screenshots) is available in [`docs/manual/`](docs/manual/):
+A beginner-oriented manual (covers v0.14.0, text-only edition without screenshots) is available in [`docs/manual/`](docs/manual/):
 
-- English: [`docs/manual/en/`](docs/manual/en/) — ZIP: `Workflow_Studio_Manual_v0.13.0_en.zip`
-- 日本語: [`docs/manual/`](docs/manual/) — ZIP: `Workflow_Studio_Manual_v0.13.0.zip`
+- English: [`docs/manual/en/`](docs/manual/en/) — ZIP: `Workflow_Studio_Manual_v0.14.0_en.zip`
+- 日本語: [`docs/manual/`](docs/manual/) — ZIP: `Workflow_Studio_Manual_v0.14.0.zip`
 
-An EPUB edition with screenshots (Japanese and English, v0.13.0) is available on [Google Drive](https://drive.google.com/drive/folders/14mOHcnLYrFgNrOo6fy7ELyFjjWrAoU-_?usp=sharing).
+An EPUB edition with screenshots (Japanese and English, v0.14.0) is available on [Google Drive](https://drive.google.com/drive/folders/14mOHcnLYrFgNrOo6fy7ELyFjjWrAoU-_?usp=sharing).
 
 ---
 

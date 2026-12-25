@@ -37,7 +37,7 @@ The GenerateUI tab is divided into the following main parts.
 | No. | Place | Role |
 | --- | --- | --- |
 | 1 | Top bar | Connection state with ComfyUI, workflow name, various buttons |
-| 2 | Subtabs | Switch between Input / Model / Settings / Feeder / Batch / Lab |
+| 2 | Subtabs | Switch between Input / Model / Settings / ControlNet / Feeder / Batch / Lab |
 | 3 | Editing area (center) | The settings of the chosen subtab |
 | 4 | Raw JSON (right side) | Shows the contents of the workflow as JSON (for advanced users) |
 | 5 | Generate panel | The Generate button, progress, seed settings, generated results |
@@ -61,6 +61,7 @@ The GenerateUI tab is divided into the following main parts.
 | Input | Prompts, input images | 5-3 |
 | Model | Models such as Checkpoint, VAE and LoRA | 5-3 |
 | Settings | Seed, step count, sampler, image size and so on | 5-4 |
+| ControlNet | Generate following the pose or outlines of an image (v0.14.0 and later) | 5-12 |
 | Feeder | Process images in a folder in order | 5-6 |
 | Batch | Generate in bulk while changing conditions | 5-5 |
 | Lab | Experimental I2I batch generation (advanced) | 5-7 |

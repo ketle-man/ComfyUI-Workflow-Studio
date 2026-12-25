@@ -290,6 +290,12 @@ Choose according to the kind of model you have (SDXL or SD1.5).
 
 There are also more advanced samples, such as pose specification and inpainting (redrawing part of an image).
 
+The ten samples whose names start with `ws_cn_` are for the ControlNet subtab (Chapter 5, section 5-12) (v0.14.0 and later).
+There is one or two for each model family, and a note in each one lists where to download the ControlNet files, where to put them, and suggested strengths.
+
+> **Caution**
+> The `ws_cn_` samples included in v0.14.0 cannot be imported from the `.png`. Choose the `.json` of the same name.
+
 > **Caution**
 > Some samples require additional custom nodes.
 > If any nodes are shown in red on the node screen, install the missing nodes with ComfyUI Manager (Chapter 12).

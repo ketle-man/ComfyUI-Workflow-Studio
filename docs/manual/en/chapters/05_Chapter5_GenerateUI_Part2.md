@@ -392,6 +392,94 @@ A different video with the same name is never overwritten; yours is saved under 
 
 You can choose an input video in the Video tab in the same way (Chapter 11, section 11-4).
 
+---
+
+## 5-12 Copying the composition of an image with the ControlNet subtab (v0.14.0 and later)
+
+With the **ControlNet** subtab, you drop one image and generate a picture that follows its pose or outlines, even if the workflow has no ControlNet nodes.
+ControlNet is added only while generating, so the workflow you loaded does not change.
+
+> **Tip: this section or 5-11?**
+> - The workflow **has** ControlNet nodes: 5-11 (adjust them in the Model subtab)
+> - The workflow **has no** ControlNet nodes: this section (the ControlNet subtab)
+
+### Getting ready
+1. Get a **ControlNet model**. It must be made for the same model family as the model you use.
+2. To use poses, depth and so on, install **comfyui_controlnet_aux** with ComfyUI Manager and restart ComfyUI. You do not need it for outlines (Canny) only.
+
+| Kind of ControlNet | Where to put the file |
+| --- | --- |
+| SD1.5, SDXL, Flux, Qwen-Image 2512 Fun | `models/controlnet` |
+| Anima LLLite, Z-Image Fun, Qwen-Image 2.1 Fun, Qwen-Image DiffSynth | `models/model_patches` |
+| Control LoRAs for MOSS-Image | `models/loras` |
+
+> **Caution**
+> Do not change the file names of ControlNet models. Workflow Studio decides how to use a model from its name.
+> The exception is a name that does not say what the model is, such as `diffusion_pytorch_model.safetensors`. Rename it to the model name on the download page (for example `FLUX.1-dev-ControlNet-Union-Pro-2.0.safetensors`).
+
+If this is your first time, start from the bundled samples (names starting with `ws_cn_`; Chapter 4, section 4-8).
+
+### How to use it
+1. Load a workflow into GenerateUI and open the **ControlNet** subtab.
+2. Drop the image to follow on the **Source image** box (you can also click it to choose a file).
+3. Choose a **preprocessor** from the list on the left. It converts the image to something ControlNet can read, such as line art or a skeleton.
+4. Press **Run**. The converted image appears in the **Result** box. Check that it came out as you expected.
+5. Under **Apply when generating** on the right, choose a ControlNet model.
+6. Write a prompt as usual and press **Generate**.
+
+| Preprocessor | What it copies | Good for |
+| --- | --- | --- |
+| Canny, LineArt and others (Line) | Outlines | Keeping shapes and composition as they are |
+| Depth Anything V2 and others (Depth) | Depth | Keeping the layout while changing the contents a lot |
+| DWPose, OpenPose (Pose) | The skeleton of a person | Copying only the pose |
+| None | - | You already have a line art or skeleton image |
+
+Run in step 4 is only for checking, so you can skip it. The image is also converted when you generate.
+Steps 2 to 4 work even when no workflow is loaded.
+
+While a unit is enabled, the name of the subtab changes to **ControlNet ●1**.
+To stop using it, clear the **Enable this unit** check box.
+
+### Adjusting the effect
+| Field | Meaning |
+| --- | --- |
+| Strength | How strongly the image is followed. 1 is standard. Lower it to about 0.7 when the result sticks to the image too closely |
+| Start / End | The range in which it works. 0 is the start of generation and 1 is the end. With End at 0.8 or so, the model finishes the picture freely |
+| Union type | Appears for "Union" models, which do several jobs in one file. Choose the type that matches the preprocessor |
+| Map type | Appears for MOSS-Image `color_depth_control`. Choose Depth or Color regions |
+| Invert black and white | Turn it on when you use Canny with a model that reads black lines on white (such as Anima `any-test-like`) |
+
+### Combining two or more
+Switch between **Unit 1 to 3** at the top to use up to three at the same time.
+For example, copy the pose with unit 1 and the depth of the background with unit 2. Each unit has its own image, preprocessor and model.
+
+### Saving settings as a preset
+To keep a preprocessor and its settings, type a name in the field at the bottom right and press **Save**. Call it up from **Presets** at the top left.
+**Preview all presets** converts the source image with every preset so that you can compare them.
+
+### Redrawing only part of an image (inpaint)
+When you choose a ControlNet model for inpainting, you can paint a **mask** on the source image.
+
+1. Drop the source image and choose an inpaint model.
+2. Paint the part to redraw on the source image. Drag with the right button, or use **Eraser**, to erase.
+3. Describe what you want in the painted part in the prompt, and press **Generate**.
+
+The part you did not paint stays as it is, and the output takes the aspect ratio of the source image. The preprocessor is not used.
+You can also use a black and white image as the mask with **Load mask image** (white is the part to redraw).
+
+| Model | How to inpaint with it |
+| --- | --- |
+| Models with `inpaint` in the name (SD1.5, SDXL, Flux, Anima, Qwen-Image DiffSynth) | Just choose it |
+| SDXL Union ProMax | Set **Union type** to `repaint` |
+| Qwen-Image 2.1 Fun, Z-Image Fun 2.x | Check **Inpaint** |
+
+> **Caution**
+> - Inpainting with SD1.5 and SDXL needs comfyui_controlnet_aux.
+> - The ControlNet subtab is used by Generate and Batch. Lab, chat and the Video tab do not use it.
+> - A workflow saved with Save does not include the ControlNet. The generated image records the workflow with the ControlNet added.
+
+If it does not work well, see Chapter 12, section 12-3.
+
 > **Summary of this chapter (second half)**
 > - With the Batch subtab, you can generate in bulk while changing the model, prompt, sampler and so on, one kind at a time
 > - Choose the kind with the Batch Queue column checkbox and start with Generate. Turn the check off when done
@@ -399,4 +487,5 @@ You can choose an input video in the Video tab in the same way (Chapter 11, sect
 > - Lab is an advanced feature that can switch several settings at separate timings
 > - Partner API nodes (Nano Banana and others) run once `COMFY_API_KEY` is set in `.env`. They consume credits
 > - With Prompt Translation on, the globe button turns a prompt written in your own language into English. Prompt syntax is kept, and Generate, Lab and Video Plan runs can translate automatically
-> - Choose the ControlNet model, strength and range in the Model subtab, and the input video in the Input subtab
+> - For workflows with ControlNet nodes, choose the ControlNet model, strength and range in the Model subtab, and the input video in the Input subtab
+> - With the ControlNet subtab, even a workflow without such nodes can follow the pose or outlines of an image, or redraw only part of it

@@ -27,7 +27,7 @@ Each shows the files in the corresponding folder inside ComfyUI's `models` folde
 > When you start using newer models such as FLUX, UNET and TextEncoder come up more often.
 
 > **Tip**
-> ControlNets that go in `models/model_patches`, such as those for MiniMax H3 and Z-Image, do not appear in this list. Choose them in the Model subtab of GenerateUI (Chapter 5, section 5-11).
+> ControlNets that go in `models/model_patches`, such as those for MiniMax H3 and Z-Image, do not appear in this list. Choose them in GenerateUI, in the Model subtab (Chapter 5, section 5-11) or the ControlNet subtab (5-12).
 
 ---
 

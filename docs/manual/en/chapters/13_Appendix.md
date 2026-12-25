@@ -15,6 +15,7 @@ The main terms that appear in this book, in alphabetical order.
 | Checkpoint | The model that forms the core of image generation | Chapter 6 |
 | Civitai | A sharing site for image-generation models | Chapter 6 |
 | ComfyUI Manager | A management tool for searching for and installing custom nodes | Chapter 2 |
+| ControlNet | An add-on model that makes the result follow a guide such as a pose or outlines | Chapter 5 |
 | Custom node | A node or extension added to ComfyUI afterwards. Workflow Studio is one of them | Chapter 1 |
 | Decision model | An AI model that answers questions with numbers such as the probability of "yes". Used to judge image checks | Chapter 10 |
 | Denoise | How strongly to redraw the original image | Chapter 5 |
@@ -136,6 +137,7 @@ The main terms that appear in this book, in alphabetical order.
 | comfyui-image-feeder (https://github.com/ketle-man/comfyui-image-feeder) | Feeder's Image Loop mode | Chapter 5 |
 | ComfyUI-WFS-Games (https://github.com/ketle-man/ComfyUI-WFS-Games) | The game pack for the Game tab | Chapter 11 |
 | comfyui-mask-editor-one (https://github.com/ketle-man/comfyui-mask-editor-one) | Advanced masking and background removal in Image Edit | Chapter 11 |
+| comfyui_controlnet_aux (https://github.com/Fannovel16/comfyui_controlnet_aux) | Preprocessors for the ControlNet subtab (poses, depth, line art and so on) | Chapter 5 |
 | ComfyUI-Impact-Pack (https://github.com/ltdrdata/ComfyUI-Impact-Pack) | Curly-brace-style wildcards | Chapter 7 |
 | ComfyUI-Lora-Manager | Managing LoRAs; placing LoRAs together from the WS Library | Chapter 9 |
 
