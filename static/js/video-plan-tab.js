@@ -22,7 +22,8 @@ import { t } from "./i18n.js";
 import { escapeHtml, embedPngTextChunk } from "./util.js";
 import { readAllPNGTextChunks } from "./metadata-tab.js";
 import { isVideoFilename, extractLastFrameBlob } from "./video-utils.js";
-import { locateVideoModelNodes, readTemplateDefaults, applyBlockToWorkflow, pruneUnusedSwitchBranches } from "./video-workflow.js";
+import { locateVideoModelNodes, readTemplateDefaults, applyBlockToWorkflow } from "./video-workflow.js";
+import { pruneUnusedSwitchBranches } from "./switch-prune.js";
 import { mountVideoInput } from "./video-input-field.js";
 import { VTEMP_GROUP } from "./gallery-tab.js";
 import { setResultPreview } from "./video-preview.js";
@@ -795,9 +796,10 @@ async function _runVideoPlanBatch() {
             });
 
             try {
-                const apiWorkflow = pruneUnusedSwitchBranches(await comfyWorkflow.convertUiToApi(clone));
-                // Same template for every block, so asking once is enough
-                const modelSubs = i === 0 ? comfyWorkflow.getLastModelSubstitutions(apiWorkflow) : [];
+                const apiWorkflow = await comfyWorkflow.convertUiToApi(clone);
+                // Same template for every block, so asking once is enough. Models of features that
+                // are switched off are never used, so they don't count.
+                const modelSubs = i === 0 ? comfyWorkflow.getLastModelSubstitutions(pruneUnusedSwitchBranches(apiWorkflow)) : [];
                 if (modelSubs.length > 0 && !window.confirm(t("videoConfirmModelSubstituted", modelSubs))) {
                     _aborted = true;
                     break;

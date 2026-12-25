@@ -526,37 +526,6 @@ export function applyBlockToWorkflow(clone, nodes, params) {
     });
 }
 
-// API形式のワークフローから、オフにした機能(ComfySwitchNodeの使われない側)のノードを外す。
-// ComfyUIは使わない側のモデルの有無も検査するため、残すと「アップスケールはオフなのに
-// アップスケーラーが無くて実行できない」ことになる。apiを直接書き換える。
-export function pruneUnusedSwitchBranches(api) {
-    const isLink = (v) => Array.isArray(v) && v.length === 2 && api[v[0]];
-    const constantOf = (v) => {
-        const value = isLink(v) && api[v[0]].class_type === "PrimitiveBoolean" ? api[v[0]].inputs.value : v;
-        return typeof value === "boolean" ? value : null;
-    };
-    const orphans = [];
-    for (const node of Object.values(api)) {
-        if (node.class_type !== "ComfySwitchNode") continue;
-        const on = constantOf(node.inputs.switch);
-        if (on === null) continue;
-        const unused = on ? "on_false" : "on_true";
-        if (isLink(node.inputs[unused])) orphans.push(node.inputs[unused][0]);
-        delete node.inputs[unused];
-    }
-    // 出力先を失ったノードだけを、上流へたどって消す(元から出力先の無い保存ノードなどは残る)
-    while (orphans.length) {
-        const id = String(orphans.pop());
-        if (!api[id]) continue;
-        const used = Object.values(api).some((n) => Object.values(n.inputs || {}).some((v) => isLink(v) && String(v[0]) === id));
-        if (used) continue;
-        const sources = Object.values(api[id].inputs || {}).filter(isLink).map((v) => v[0]);
-        delete api[id];
-        orphans.push(...sources);
-    }
-    return api;
-}
-
 function _syncNamedWidgetValues(node) {
     const named = node?.widgets_values_named;
     const values = node?.widgets_values;

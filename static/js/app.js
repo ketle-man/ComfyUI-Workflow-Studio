@@ -637,6 +637,7 @@ function applyI18nToHtml() {
         "wfm-help-settings-22": "helpSettings22",
         "wfm-help-settings-23": "helpSettings23", "wfm-help-settings-24": "helpSettings24", "wfm-help-settings-25": "helpSettings25",
         "wfm-help-settings-26": "helpSettings26", "wfm-help-settings-27": "helpSettings27",
+        "wfm-help-settings-28": "helpSettings28",
         "wfm-help-nodes-1": "helpNodes1", "wfm-help-nodes-2": "helpNodes2",
         "wfm-help-nodes-3": "helpNodes3", "wfm-help-nodes-4": "helpNodes4",
         "wfm-help-nodes-5": "helpNodes5", "wfm-help-nodes-6": "helpNodes6",
@@ -940,6 +941,7 @@ import { initGameTab } from "./game-tab.js";
 import { imageEditTab } from "./image-edit-tab.js";
 import { initVideoTab } from "./video-tab.js";
 import { initPhraseTranslation } from "./i18n-phrases.js";
+import { applyTabLayout, openStartTab } from "./tab-layout.js";
 
 // Apply saved theme immediately to prevent flash of default theme
 applyTheme(getSavedTheme());
@@ -977,6 +979,7 @@ function initHelpTab() {
 document.addEventListener("DOMContentLoaded", () => {
     applyI18nToHtml();
     initPhraseTranslation();
+    applyTabLayout();
     initTabs();
     initModal();
     initHelpTab();
@@ -992,9 +995,10 @@ document.addEventListener("DOMContentLoaded", () => {
     initAiTab();
     initTaggerTab();
     initTagSpaceTab();
-    initGameTab(); // ゲームパック(ComfyUI-WFS-Games)があるときだけタブを表示
+    const gameReady = initGameTab(); // ゲームパック(ComfyUI-WFS-Games)があるときだけタブを表示
     imageEditTab.init();
     initVideoTab();
+    openStartTab(gameReady); // 並び順の先頭のタブ（各タブの初期化が済んでから）
 
     console.log("Workflow Studio: App initialized");
 });

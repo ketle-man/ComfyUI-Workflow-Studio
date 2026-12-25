@@ -21,6 +21,12 @@ const LANGUAGES = {
         error: "Error",
 
         // -- Tabs --
+        tabLayoutLabel: "Tabs",
+        tabLayoutHint: "Turn off the tabs you don't use, and drag the rows (or use ▲▼) to change the order. The first tab opens when the page loads. A tab that is off still opens while you use a button that leads to it, such as \"Load in GenerateUI\". Saved in this browser.",
+        tabLayoutAlwaysShown: "always shown",
+        tabLayoutUp: "Move up",
+        tabLayoutDown: "Move down",
+        tabLayoutReset: "Reset to default",
         tabWorkflow: "Workflow",
         tabGenerate: "GenerateUI",
         tabGallery: "Gallery",
@@ -1323,6 +1329,7 @@ const LANGUAGES = {
         helpPrompt26: "Style table toolbar — select exactly one row whose File badge isn't custom.json to enable + Add to this file: it adds a blank row targeting that same file (shown as a badge in the File column even before saving) — the same capability as the Form tab's Style manager (see above); custom.json entries and multi-row selections leave the button disabled, use the regular + New Style button for those instead",
         helpSettings1: "UI language and summary language",
         helpSettings2: "Theme selection (13 presets) with customization: color overrides, background patterns (stripes, polka dot, checkerboard, SVG tiling), and font selection (15 Google Fonts including Japanese display fonts, plus the system default)",
+        helpSettings28: "Tabs: show / hide each main tab and change the order by dragging the rows or with ▲▼. The first tab opens when the page loads. Settings is always shown. A tab that is off still opens while you use a button that leads to it (e.g. Load in GenerateUI). Saved in this browser.",
         helpSettings3: "Workflow data folder path",
         helpSettings4: "ComfyUI connection URL and test",
         helpSettings5: "AI Assistant settings have moved out of this tab — the Prompt tab, Tagger tab, and AI TOOL tab each have their own ⚙ Settings button (backend, URL, model, Thinking mode, Max tokens, unload model), saved independently",
@@ -2163,6 +2170,12 @@ const LANGUAGES = {
         error: "エラー",
 
         // -- Tabs --
+        tabLayoutLabel: "タブの表示と並び順",
+        tabLayoutHint: "使わないタブはチェックを外すと隠せます。行をドラッグするか▲▼で並び替えられます。ページを開くと先頭のタブが表示されます。隠したタブも、「生成UIに読み込み」などのボタンで移動したときは、開いている間だけ表示されます。このブラウザに保存されます。",
+        tabLayoutAlwaysShown: "常に表示",
+        tabLayoutUp: "上へ",
+        tabLayoutDown: "下へ",
+        tabLayoutReset: "初期状態に戻す",
         tabWorkflow: "ワークフロー",
         tabGenerate: "生成UI",
         tabGallery: "ギャラリー",
@@ -3465,6 +3478,7 @@ const LANGUAGES = {
         helpPrompt26: "Styleテーブルのツールバー — Fileバッジがcustom.jsonではない行を1件だけ選択すると「+ Add to this file」が有効になります。同じファイルを追加先とする空の行を追加します（保存前からFile列にバッジで表示されます）— Formタブのスタイルマネージャーと同じ機能です（上記参照）。custom.jsonのスタイルや複数選択時はボタンが無効のままです。その場合は通常の「+ New Style」を使ってください",
         helpSettings1: "UI言語と要約言語の設定",
         helpSettings2: "テーマ選択（13種プリセット）＋カスタマイズ：カラー調整、背景パターン（ストライプ、ポルカドット、チェック、SVGタイリング）、フォント選択（日本語デザインフォントを含むGoogle Fonts 15種＋システム既定）",
+        helpSettings28: "タブの表示と並び順：各メインタブの表示／非表示を切り替え、行のドラッグまたは▲▼で並び替えられます。ページを開くと先頭のタブが表示されます。Settingsは常に表示されます。隠したタブも、「生成UIに読み込み」などのボタンで移動したときは、開いている間だけ表示されます。このブラウザに保存されます。",
         helpSettings3: "ワークフローデータフォルダのパス変更・リセット",
         helpSettings4: "ComfyUI接続URL設定と接続テスト",
         helpSettings5: "AI Assistant設定はこのタブから移動しました——Promptタブ・Taggerタブ・AI TOOLタブそれぞれが独自の⚙設定ボタン（バックエンド・URL・モデル・Thinking mode・Max tokens・モデルのアンロード）を持ち、個別に保存されます",
@@ -4305,6 +4319,12 @@ const LANGUAGES = {
         error: "错误",
 
         // -- Tabs --
+        tabLayoutLabel: "标签页的显示与顺序",
+        tabLayoutHint: "取消勾选即可隐藏不用的标签页。拖动行或使用 ▲▼ 可调整顺序。打开页面时显示排在最前的标签页。已隐藏的标签页在通过“加载到生成UI”等按钮跳转时，仍会在打开期间显示。保存在此浏览器中。",
+        tabLayoutAlwaysShown: "始终显示",
+        tabLayoutUp: "上移",
+        tabLayoutDown: "下移",
+        tabLayoutReset: "恢复默认",
         tabWorkflow: "工作流",
         tabGenerate: "生成UI",
         tabGallery: "图库",
@@ -5607,6 +5627,7 @@ const LANGUAGES = {
         helpPrompt26: "Style表格工具栏——只选中一行且其File徽标不是custom.json时，「+ Add to this file」按钮才会启用：会添加一个以该文件为目标的空白行（保存前File列就会显示该文件的徽标）——与Form标签中Style管理器的同一功能（见上文）。custom.json条目或多选时按钮保持禁用，此时请改用常规的「+ New Style」按钮",
         helpSettings1: "UI语言和摘要语言设置",
         helpSettings2: "主题选择（13种预设）+ 自定义：颜色调整、背景图案（条纹、波点、棋盘格、SVG平铺）、字体选择（含日文显示字体在内的15种Google Fonts及系统默认字体）",
+        helpSettings28: "标签页的显示与顺序：可切换各主标签页的显示/隐藏，并通过拖动行或 ▲▼ 调整顺序。打开页面时显示排在最前的标签页。Settings 始终显示。已隐藏的标签页在通过按钮跳转（例如“加载到生成UI”）时，仍会在打开期间显示。保存在此浏览器中。",
         helpSettings3: "工作流数据文件夹路径更改/重置",
         helpSettings4: "ComfyUI连接URL设置和测试",
         helpSettings5: "AI助手设置已从此标签页移出——Prompt标签页、Tagger标签页、AI TOOL标签页现在各自拥有独立的⚙设置按钮（后端、URL、模型、Thinking mode、Max tokens、卸载模型），分别单独保存",

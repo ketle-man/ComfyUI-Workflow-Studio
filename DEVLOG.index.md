@@ -2,6 +2,7 @@
 
 Condensed version-by-version index of DEVLOG.md (each line: version + one-line summary of what changed and why). Full rationale, code details, and "How to apply" lessons live in the excluded DEVLOG.md itself; this index exists so graphify can extract a queryable semantic node per release without feeding the full log to the local Ollama model. Regenerate with `python tools/generate_doc_index.py devlog` whenever DEVLOG.md changes.
 
+- **v0.12.8（2026-12-25）** — 設定タブ: メインタブの表示/非表示と並び替え
 - **v0.12.7（2026-12-25）** — セキュリティ: プロンプト本文などのエスケープ漏れ
 - **v0.12.6（2026-12-25）** — Video Plan: MiniMax H3 の高速化設定
 - **v0.12.5（2026-12-24）** — 生成UI: ControlNet の選択と設定

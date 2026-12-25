@@ -5,6 +5,7 @@
 
 import { prepareVramForGeneration } from "./vram-prepare.js";
 import { t } from "./i18n.js";
+import { pruneUnusedSwitchBranches } from "./switch-prune.js";
 
 function _uuid() {
     return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
@@ -231,11 +232,20 @@ export const comfyUI = {
         // 接続先が同一オリジン（このComfyUI）のときだけ中継を使う（別サーバーへキーを送らない）
         const sameOrigin = !this.baseUrl || this.baseUrl === location.origin;
         const viaProxy = sameOrigin && await this.isPartnerKeyConfigured();
-        const res = await fetch(viaProxy ? "/api/wfm/partner/prompt" : `${this.baseUrl}/api/prompt`, {
+        const post = () => fetch(viaProxy ? "/api/wfm/partner/prompt" : `${this.baseUrl}/api/prompt`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
         });
+        let res = await post();
+        if (res.status === 400) {
+            // オフの機能のモデルが無いだけなら、その部分を外せば実行できる
+            const pruned = pruneUnusedSwitchBranches(workflow);
+            if (pruned) {
+                body.prompt = pruned;
+                res = await post();
+            }
+        }
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw new Error(err.error?.message || `HTTP ${res.status}`);

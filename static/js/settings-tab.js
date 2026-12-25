@@ -11,6 +11,7 @@ import { DECISION_BACKENDS, getDecisionSettings, saveDecisionSettings, testDecis
 import { initVramSettings } from "./vram-prepare.js";
 import { initPromptTranslateSettings, promptTranslateSettingsHtml } from "./prompt-translate-settings.js";
 import { initMcpSettings, mcpSettingsHtml } from "./mcp-settings.js";
+import { mountTabLayoutEditor } from "./tab-layout.js";
 
 const SETTINGS_KEY = "wfm_settings";
 
@@ -640,6 +641,15 @@ export async function initSettingsTab() {
             </div>
         </details>
 
+        <!-- Tabs: show / hide and order -->
+        <details class="wfm-settings-section">
+            <summary class="wfm-settings-summary">${t("tabLayoutLabel")}</summary>
+            <div class="wfm-form-group">
+                <small style="color:var(--wfm-text-secondary);font-size:11px;display:block;margin-bottom:8px;">${t("tabLayoutHint")}</small>
+                <div id="wfm-tab-layout-editor"></div>
+            </div>
+        </details>
+
         <!-- Text Size -->
         <details class="wfm-settings-section" open>
             <summary class="wfm-settings-summary">${t("textSizeLabel") || "Text Size"}</summary>
@@ -1235,6 +1245,8 @@ export async function initSettingsTab() {
         document.querySelector('.wfm-font-item[data-font-id=""]')?.classList.add("active");
         showToast(t("settingsSaved"), "success");
     });
+
+    mountTabLayoutEditor(document.getElementById("wfm-tab-layout-editor"));
 
     // --- Language change handlers ---
     document.getElementById("wfm-settings-ui-lang")?.addEventListener("change", (e) => {
