@@ -19,9 +19,13 @@ export function misplacedPatches(controlNets, patches) {
 /** Methods whose apply node has no start/end range. */
 export const METHODS_WITHOUT_RANGE = new Set(["mossEdit"]);
 
+/** Fun ControlNets that can also inpaint: Qwen-Image 2.1, and Z-Image from version 2.0 on. */
+export const canInpaint = (unit) => unit.method === "zimage" && /qwen|union[-_]?2\.\d/i.test(unit.model);
+
 /** True when the unit repaints a masked area of its image instead of following a control map. */
-export const needsMask = (unit) => ["inpaint", "inpaintMask", "animaInpaint"].includes(unit.method)
-    || (unit.method === "standard" && unit.unionType === "repaint");
+export const needsMask = (unit) => ["inpaint", "inpaintMask", "animaInpaint", "qwenInpaint"].includes(unit.method)
+    || (unit.method === "standard" && unit.unionType === "repaint")
+    || (canInpaint(unit) && !!unit.inpaint);
 
 // Not a sampler of the whole image: ControlNet's map would not match the cropped area
 const SKIP_CLASS_RE = /detailer|upscale|segs/i;
@@ -42,9 +46,9 @@ export function classifyControlModel(source, name) {
     }
     if (source === "patch") {
         if (/lllite/i.test(file)) return /regional/i.test(file) ? null : /inpaint/i.test(file) ? "animaInpaint" : "anima";
-        if (/minimax|inpaint/i.test(file)) return null;
+        if (/minimax/i.test(file)) return null;
         if (/(z[-_]?image|qwen[-_]?image[-_]?2\.1).*control/i.test(file)) return "zimage";
-        if (/qwen.*(controlnet|diffsynth)/i.test(file)) return "qwenPatch";
+        if (/qwen.*(controlnet|diffsynth)/i.test(file)) return /inpaint/i.test(file) ? "qwenInpaint" : "qwenPatch";
         return null;
     }
     if (source === "lora" && /moss/i.test(file)) {
@@ -81,7 +85,7 @@ export function methodFitsWorkflow(method, modelName, workflow) {
     if (method === "anima" || method === "animaInpaint") return family === "anima" || family === null;
     if (method === "mossMap" || method === "mossEdit") return family === "moss" || family === null;
     if (method === "zimage") return family === null || family === (/qwen/i.test(modelName) ? "qwen21" : "zimage");
-    if (method === "qwenPatch") return family === "qwen" || family === null;
+    if (method === "qwenPatch" || method === "qwenInpaint") return family === "qwen" || family === null;
     return !["anima", "moss", "zimage", "qwen21"].includes(family);
 }
 
@@ -233,11 +237,12 @@ function _applyUnit(wf, unit, state) {
     } else if (unit.method === "anima" || unit.method === "animaInpaint") {
         const patch = [add("ModelPatchLoader", { name: unit.model }), 0];
         _patchModel(wf, (model) => add("AnimaLLLiteApply", { model, model_patch: patch, image, ...(mask ? { mask } : {}), ...range }));
-    } else if (unit.method === "zimage" || unit.method === "qwenPatch") {
+    } else if (["zimage", "qwenPatch", "qwenInpaint"].includes(unit.method)) {
         const vae = _requireVae(wf);
         const patch = [add("ModelPatchLoader", { name: unit.model }), 0];
         const cls = unit.method === "zimage" ? "ZImageFunControlnet" : "QwenImageDiffsynthControlnet";
-        _patchModel(wf, (model) => add(cls, { model, model_patch: patch, vae, image, ...range }));
+        _patchModel(wf, (model) => add(cls,
+            { model, model_patch: patch, vae, ...(!mask ? { image } : unit.method === "zimage" ? { inpaint_image: image, mask } : { image, mask }), ...range }));
     } else if (unit.method === "mossMap") {
         const vae = _requireVae(wf);
         const slot = unit.mapSlot === "color" ? "color_map" : "depth_map";
@@ -278,7 +283,7 @@ function _applyUnit(wf, unit, state) {
 }
 
 /**
- * units: [{ image, mask, preprocessor, params, invert, method, model, strength, start, end, unionType, mapSlot }]
+ * units: [{ image, mask, preprocessor, params, invert, method, model, strength, start, end, unionType, mapSlot, inpaint }]
  * Returns a new workflow. Throws an Error with .code: noSampler / noVae / noTextEncode / unknownMethod.
  */
 export function injectControlNet(workflow, units) {

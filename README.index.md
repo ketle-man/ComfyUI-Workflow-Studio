@@ -132,6 +132,19 @@ Samples for the Feeder tab: `ws_sdxl_image_feeder_i2i` / `ws_dwpose_image_feeder
 
 Sample for the Game tab: `ws_game_sdxl_t2i` (v0.10.0, SDXL text-to-image, 1216x832, saves to `output/WFS_Game`) — the Game tab's default workflow. Import it from the Workflow tab (or copy it into ComfyUI's `user/default/workflows`) and change the checkpoint to an SDXL model you have (the sample uses an Illustrious model, which suits the game's 1980s anime prompts).
 
+Samples for the ControlNet subtab (text-to-image, core nodes only). They contain no ControlNet nodes: load one, open **GenerateUI > ControlNet**, drop an image, select a ControlNet model and generate. The note in each workflow has the ControlNet download links, their folders and suggested strengths.
+
+| Model | Workflow |
+|---|---|
+| SD1.5 | `ws_cn_sd15_t2i` |
+| SDXL / Illustrious | `ws_cn_sdxl_t2i` |
+| FLUX.1 dev | `ws_cn_flux1_dev_t2i` |
+| Anima | `ws_cn_anima_t2i` |
+| MOSS-Image | `ws_cn_moss_image_t2i` |
+| Z-Image | `ws_cn_z_image_t2i` / `ws_cn_z_image_turbo_t2i` |
+| Qwen-Image 2512 | `ws_cn_qwen_image_2512_t2i` |
+| Qwen-Image 2.1 | `ws_cn_qwen_image_2_1_t2i` / `ws_cn_qwen_image_2_1_turbo_t2i` |
+
 > **Note:** Some sample workflows require additional custom nodes.
 > If a node is shown as missing (red/unknown) after loading, install the required custom nodes via **ComfyUI Manager** or by cloning the repository from GitHub into your `ComfyUI/custom_nodes/` directory.
 >

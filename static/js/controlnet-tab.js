@@ -10,7 +10,7 @@ import { showToast } from "./app.js";
 import { comfyUI } from "./comfyui-client.js";
 import { escapeHtml } from "./util.js";
 import { t } from "./i18n.js";
-import { buildPreviewGraph, classifyControlModel, injectControlNet, methodFitsWorkflow, METHODS_WITHOUT_RANGE, misplacedPatches, needsMask } from "./controlnet-inject.js";
+import { buildPreviewGraph, canInpaint, classifyControlModel, injectControlNet, methodFitsWorkflow, METHODS_WITHOUT_RANGE, misplacedPatches, needsMask } from "./controlnet-inject.js";
 
 const API = "/api/wfm/controlnet/presets";
 const UNIT_COUNT = 3;
@@ -50,14 +50,14 @@ const LABELS = new Map([["Canny", "Canny (ComfyUI)"], ...CATALOG.flatMap(([, ite
 const labelOf = (type) => (type ? LABELS.get(type) || type : t("cnNoPreprocessor"));
 
 const METHOD_GROUPS = [["standard", "ControlNet"], ["inpaint", "Inpaint"], ["inpaintMask", "Inpaint"], ["anima", "Anima (LLLite)"], ["animaInpaint", "Anima (LLLite)"], ["mossMap", "MOSS-Image"], ["mossEdit", "MOSS-Image"],
-    ["zimage", "Z-Image / Qwen-Image 2.1"], ["qwenPatch", "Qwen-Image"]];
+    ["zimage", "Z-Image / Qwen-Image 2.1"], ["qwenPatch", "Qwen-Image"], ["qwenInpaint", "Qwen-Image"]];
 const UNION_TYPES = ["auto", "openpose", "depth", "hed/pidi/scribble/ted", "canny/lineart/anime_lineart/mlsd", "normal", "segment", "tile", "repaint"];
 
 const _newUnit = () => ({
     enabled: false, image: "", imageUrl: "", preprocessor: null, params: {}, invert: false,
     maskCanvas: null, mask: "",   // painted white on transparent; uploaded name, "" = not uploaded yet
     result: null,            // { url, key } of the last preprocessor run
-    method: "", model: "", strength: 1, start: 0, end: 1, unionType: "auto", mapSlot: "depth",
+    method: "", model: "", strength: 1, start: 0, end: 1, unionType: "auto", mapSlot: "depth", inpaint: false,
 });
 const _units = Array.from({ length: UNIT_COUNT }, _newUnit);
 let _active = 0;
@@ -561,6 +561,8 @@ function _renderApply() {
     $("start").disabled = $("end").disabled = METHODS_WITHOUT_RANGE.has(unit.method);
     $("union-row").style.display = unit.method === "standard" && /union|promax/i.test(unit.model) ? "" : "none";
     $("union").value = unit.unionType;
+    $("inpaint-row").style.display = canInpaint(unit) ? "" : "none";
+    $("inpaint").checked = unit.inpaint;
     $("map-row").style.display = unit.method === "mossMap" ? "" : "none";
     $("map").value = unit.mapSlot;
     _renderFit();
@@ -647,6 +649,7 @@ function _template() {
             <p class="wfm-cn-note" data-cn="misplaced" style="display:none;"></p>
             <p class="wfm-cn-note" data-cn="hint" style="display:none;"></p>
             <label class="wfm-cn-row" data-cn="union-row"><span>${e("cnUnionType")}</span><select class="wfm-select" data-cn="union">${UNION_TYPES.map((v) => _option(v, v)).join("")}</select></label>
+            <label class="wfm-cn-check" data-cn="inpaint-row"><input type="checkbox" data-cn="inpaint"> ${e("cnInpaint")}</label>
             <label class="wfm-cn-row" data-cn="map-row"><span>${e("cnMapType")}</span><select class="wfm-select" data-cn="map">${_option("depth", t("cnMapDepth"))}${_option("color", t("cnMapColor"))}</select></label>
             <label class="wfm-cn-row"><span>${e("cnStrength")}</span><input type="number" class="wfm-input" data-cn="strength" min="0" max="2" step="0.05"></label>
             <label class="wfm-cn-row"><span>${e("cnStart")}</span><input type="number" class="wfm-input" data-cn="start" min="0" max="1" step="0.05"></label>
@@ -725,6 +728,7 @@ export function initControlNetTab() {
         _renderApply();
     });
     $("union").addEventListener("change", (e) => { _unit().unionType = e.target.value; _renderCenter(); _renderFit(); });
+    $("inpaint").addEventListener("change", (e) => { _unit().inpaint = e.target.checked; _renderCenter(); _renderFit(); });
     $("map").addEventListener("change", (e) => { _unit().mapSlot = e.target.value; });
     for (const [key, max, fallback] of [["strength", 2, 1], ["start", 1, 0], ["end", 1, 1]]) {
         $(key).addEventListener("change", (e) => { _unit()[key] = _number(e.target, { min: 0, max, default: fallback }); });

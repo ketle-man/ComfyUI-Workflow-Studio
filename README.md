@@ -96,7 +96,7 @@ A comprehensive workflow, asset management, and generation UI plugin for [ComfyU
 <details>
 <summary><h3>GenerateUI Tab (v0.3.5)</h3></summary>
 
-- **ControlNet subtab** — drop an image, run a preprocessor (pose, depth, line art...; no workflow needed, uses `comfyui_controlnet_aux`), keep the settings as presets, and apply up to 3 ControlNets to the loaded workflow when generating, without adding nodes to it. Supports SD1.5 / SDXL / SD3 / Flux / Qwen-Image ControlNets, Anima LLLite, MOSS-Image control LoRAs, and Z-Image / Qwen-Image 2.1 Fun ControlNet. Inpaint models (SD1.5 / SDXL / Flux / Anima) work too: paint the mask on the image
+- **ControlNet subtab** — drop an image, run a preprocessor (pose, depth, line art...; no workflow needed, uses `comfyui_controlnet_aux`), keep the settings as presets, and apply up to 3 ControlNets to the loaded workflow when generating, without adding nodes to it. Supports SD1.5 / SDXL / SD3 / Flux / Qwen-Image ControlNets, Anima LLLite, MOSS-Image control LoRAs, and Z-Image / Qwen-Image 2.1 Fun ControlNet. Inpaint models (SD1.5 / SDXL / Flux / Anima / Qwen-Image 2.1 Fun) work too: paint the mask on the image
 - **7-tab layout** — Input / Model / Settings / ControlNet / Feeder / Batch / **Lab** tabs; Input, Model, and Settings each include a Raw JSON column on the right for instant preview and direct editing
 - **Save button** — located at the right end of the subtab row; opens a filename dialog (default: current workflow name) and saves the current workflow as a `.json` file to the Workflow tab via the import API; hidden while the Batch or Lab subtab is active (v0.4.6), since those work on workflow copies / their own Plan files rather than the currently loaded workflow
   - **Default-workflow snapshot fix** (v0.4.8) — overwriting the loaded workflow under a filename that's currently set as the auto-load **Default workflow** (Settings tab, see below) now also refreshes that cached snapshot; previously only the file on disk was updated, so the old (pre-edit) version — including any checkpoint no longer installed — kept reappearing after every page reload until the default was re-set by hand
@@ -654,6 +654,19 @@ Sample workflows are included in the `workflows/` folder. You can open them dire
 Samples for the Feeder tab: `ws_sdxl_image_feeder_i2i` / `ws_dwpose_image_feeder` (Image Loop mode, require the `comfyui-image-feeder` custom node) and `ws_sdxl_gallery_feeder_i2i` (v0.8.3, SDXL I2I with the bundled **WFS_GalleryFeeder** node — no extra custom node needed; put images in the `__Feeder__` Gallery group and use the Feeder tab's Gallery mode).
 
 Sample for the Game tab: `ws_game_sdxl_t2i` (v0.10.0, SDXL text-to-image, 1216x832, saves to `output/WFS_Game`) — the Game tab's default workflow. Import it from the Workflow tab (or copy it into ComfyUI's `user/default/workflows`) and change the checkpoint to an SDXL model you have (the sample uses an Illustrious model, which suits the game's 1980s anime prompts).
+
+Samples for the ControlNet subtab (text-to-image, core nodes only). They contain no ControlNet nodes: load one, open **GenerateUI > ControlNet**, drop an image, select a ControlNet model and generate. The note in each workflow has the ControlNet download links, their folders and suggested strengths.
+
+| Model | Workflow |
+|---|---|
+| SD1.5 | `ws_cn_sd15_t2i` |
+| SDXL / Illustrious | `ws_cn_sdxl_t2i` |
+| FLUX.1 dev | `ws_cn_flux1_dev_t2i` |
+| Anima | `ws_cn_anima_t2i` |
+| MOSS-Image | `ws_cn_moss_image_t2i` |
+| Z-Image | `ws_cn_z_image_t2i` / `ws_cn_z_image_turbo_t2i` |
+| Qwen-Image 2512 | `ws_cn_qwen_image_2512_t2i` |
+| Qwen-Image 2.1 | `ws_cn_qwen_image_2_1_t2i` / `ws_cn_qwen_image_2_1_turbo_t2i` |
 
 > **Note:** Some sample workflows require additional custom nodes.
 > If a node is shown as missing (red/unknown) after loading, install the required custom nodes via **ComfyUI Manager** or by cloning the repository from GitHub into your `ComfyUI/custom_nodes/` directory.
