@@ -8,7 +8,7 @@
  * Batch subtabs.
  */
 
-import { comfyUI } from "./comfyui-client.js";
+import { comfyUI, notifyOutputSaved } from "./comfyui-client.js";
 import { comfyWorkflow } from "./comfyui-workflow.js";
 import { comfyEditor } from "./comfyui-editor.js";
 import { showToast, openModal, closeModal } from "./app.js";
@@ -1705,6 +1705,7 @@ async function _maybeSaveIndexImageOnRun() {
         });
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+        notifyOutputSaved();
         showToast(t("labIndexImageSaved", json.filename), "success");
 
         if (getEagleSettings().autoSave) {

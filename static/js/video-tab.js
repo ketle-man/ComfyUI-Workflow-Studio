@@ -12,7 +12,7 @@
 
 import { showToast } from "./app.js";
 import { t } from "./i18n.js";
-import { comfyUI } from "./comfyui-client.js";
+import { comfyUI, notifyOutputSaved } from "./comfyui-client.js";
 import { applyStoredVideoVolume } from "./settings-tab.js";
 import { initVideoPlanTab, loadWorkflowIntoVideoEditor } from "./video-plan-tab.js";
 import { initVideoAssetTab, refreshVideoAssetTab } from "./video-asset-tab.js";
@@ -377,6 +377,7 @@ function _initFrameTab() {
             const json = await res.json();
             if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
             if (statusEl) { statusEl.textContent = `✓ ${json.filename}`; statusEl.style.color = "var(--wfm-success)"; }
+            notifyOutputSaved();
             showToast(t("videoFrameSaved", json.filename), "success");
             if (document.getElementById("wfm-video-frame-add-to-assets")?.checked) {
                 await _addFrameToVideoAssets(json.filename, json.subfolder);

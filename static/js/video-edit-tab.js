@@ -78,7 +78,7 @@
 
 import { showToast } from "./app.js";
 import { t } from "./i18n.js";
-import { comfyUI } from "./comfyui-client.js";
+import { comfyUI, notifyOutputSaved } from "./comfyui-client.js";
 import {
     setSourcePreview, setResultPreview, getActivePreviewVideoElement, getResultPreviewVideoElement,
     getPreviewPaneElements,
@@ -2113,6 +2113,7 @@ async function _exportTimeline() {
             const json = await res.json();
             if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
             output = { filename: json.filename, subfolder: json.subfolder || "" };
+            notifyOutputSaved();
         }
 
         const params = new URLSearchParams({ filename: output.filename, subfolder: output.subfolder || "", type: "output" });

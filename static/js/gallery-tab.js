@@ -634,22 +634,8 @@ function renderTreeNode(node, container, depth, isRoot) {
 
 // ── 画像一覧 ─────────────────────────────────────────────────
 
-async function loadImages() {
-    if (!state.currentFolder) return;
-
-    // 前回のリクエストがまだ処理中なら中断する。中断せず並行させると、後から
-    // 返ってきた古いレスポンス（例: クリア直前に打っていた検索文字列の結果）が
-    // 最新の表示を上書きしてしまい、「クリアしても検索結果のまま/読み込み中の
-    // まま」に見える不具合の原因になっていた。
-    if (_loadImagesAbortController) {
-        _loadImagesAbortController.abort();
-    }
-    const controller = new AbortController();
-    _loadImagesAbortController = controller;
-
-    const grid = document.getElementById("wfm-gallery-grid");
-    grid.innerHTML = `<p class="wfm-placeholder">${t("loading")}</p>`;
-
+/** 一覧APIのパラメータ（現在のフォルダ・ソート・絞り込み） */
+function _imageListParams() {
     const params = {
         folder: state.currentFolder,
         sort: state.sortBy,
@@ -666,6 +652,26 @@ async function loadImages() {
         params.group = state.groupFilter;
         params.recursive = "true";
     }
+    return params;
+}
+
+async function loadImages() {
+    if (!state.currentFolder) return;
+
+    // 前回のリクエストがまだ処理中なら中断する。中断せず並行させると、後から
+    // 返ってきた古いレスポンス（例: クリア直前に打っていた検索文字列の結果）が
+    // 最新の表示を上書きしてしまい、「クリアしても検索結果のまま/読み込み中の
+    // まま」に見える不具合の原因になっていた。
+    if (_loadImagesAbortController) {
+        _loadImagesAbortController.abort();
+    }
+    const controller = new AbortController();
+    _loadImagesAbortController = controller;
+
+    const grid = document.getElementById("wfm-gallery-grid");
+    grid.innerHTML = `<p class="wfm-placeholder">${t("loading")}</p>`;
+
+    const params = _imageListParams();
 
     // セマンティック検索/類似画像モード: サーバーがスコア順で返すためソート・各フィルタは適用しない
     const semMode = getSemanticMode();
@@ -705,6 +711,149 @@ async function loadImages() {
         }
     }
 }
+
+// ── 自動更新（タブ選択時・保存時） ─────────────────────────────
+// Refresh ボタンと違い「読み込み中」を挟まず、差分があるときだけ描き替える。
+// スクロール位置・選択・詳細パネル（入力中のメモや再生中の動画）はそのまま残す。
+
+const AUTO_REFRESH_DELAY_MS = 400;
+let _autoRefreshTimer = null;
+let _autoRefreshing = false;
+let _autoRefreshAgain = false;
+
+/** 保存が続いたときは1回にまとめる */
+function scheduleAutoRefresh() {
+    if (!_initialized || _autoRefreshTimer) return;   // 未表示なら、最初に開いたときに読み込む
+    _autoRefreshTimer = setTimeout(() => {
+        _autoRefreshTimer = null;
+        autoRefresh();
+    }, AUTO_REFRESH_DELAY_MS);
+}
+
+async function autoRefresh() {
+    if (!state.folderTree) return;   // 初回の読み込み前
+    if (_autoRefreshing) {
+        _autoRefreshAgain = true;
+        return;
+    }
+    if (_loadImagesAbortController) {
+        // 通常の読み込み中。保存前の一覧かもしれないので、終わってから取り直す
+        scheduleAutoRefresh();
+        return;
+    }
+    _autoRefreshing = true;
+    try {
+        await Promise.all([_autoRefreshTree(), _autoRefreshImages()]);
+    } finally {
+        _autoRefreshing = false;
+        if (_autoRefreshAgain) {
+            _autoRefreshAgain = false;
+            scheduleAutoRefresh();
+        }
+    }
+}
+
+async function _autoRefreshTree() {
+    const before = state.folderTree;
+    let data;
+    try {
+        data = await apiFetch(API.folders(state.outputRoot));
+    } catch { return; }
+    if (data.error || state.folderTree !== before) return;   // 待っている間に読み直された
+    if (JSON.stringify(data) === JSON.stringify(before)) return;
+
+    const tree = document.getElementById("wfm-gallery-tree");
+    const expandedPaths = _getExpandedPaths();
+    const scrollTop = tree.scrollTop;
+    state.folderTree = data;
+    tree.innerHTML = "";
+    renderTreeNode(data, tree, 0, true);
+    _restoreTreeState(expandedPaths, state.currentFolder);
+    // root は描画時に必ず開くので、畳んであったなら畳み直す
+    if (!expandedPaths.has(data.abs_path)) {
+        const rootArrow = tree.querySelector(".wfm-gallery-tree-arrow");
+        if (rootArrow?.dataset.expanded === "true") rootArrow.click();
+    }
+    tree.scrollTop = scrollTop;
+    refreshSemanticDots(state.outputRoot);
+}
+
+async function _autoRefreshImages() {
+    // 意味検索・類似表示の結果は、保存のたびに検索し直さない
+    if (!state.currentFolder || getSemanticMode()) return;
+    const controller = new AbortController();
+    _loadImagesAbortController = controller;   // フォルダ切替などの通常の読み込みが始まったら中断される
+    const before = state.images;
+    try {
+        const data = await apiFetch(API.images(_imageListParams()), { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        if (state.images !== before) {   // 待っている間に削除などで一覧が変わった
+            _autoRefreshAgain = true;
+            return;
+        }
+        _applyRefreshedImages(data.images || []);
+    } catch { /* 表示中の一覧を残す */ } finally {
+        if (_loadImagesAbortController === controller) _loadImagesAbortController = null;
+    }
+}
+
+function _applyRefreshedImages(fresh) {
+    const old = state.images;
+    const oldByPath = new Map(old.map((img) => [img.path, img]));
+    const changed = new Set();
+    // 同じ画像のオブジェクトは使い回す（カードや詳細パネルが参照しているため）
+    const images = fresh.map((img) => {
+        const prev = oldByPath.get(img.path);
+        if (!prev) return img;
+        if (JSON.stringify(prev) !== JSON.stringify(img)) {
+            Object.assign(prev, img);
+            changed.add(img.path);
+        }
+        return prev;
+    });
+    if (!changed.size && images.length === old.length && images.every((img, i) => img === old[i])) return;
+
+    const anchorPath = old[state.lastSelectionIndex]?.path;
+    state.images = images;
+    state.lastSelectionIndex = anchorPath ? images.findIndex((img) => img.path === anchorPath) : -1;
+    document.getElementById("wfm-gallery-count").textContent = `${images.length} images`;
+    updateTagFilter(images);
+
+    const grid = document.getElementById("wfm-gallery-grid");
+    const cards = new Map([...grid.querySelectorAll(".wfm-gallery-thumb-card")].map((el) => [el.dataset.path, el]));
+    const panel = document.getElementById("wfm-gallery-list-panel");   // スクロールするのは親のパネル
+    const scrollTop = panel.scrollTop;
+    if (state.viewMode !== "thumb" || !cards.size || !images.length) {
+        renderImages();
+        panel.scrollTop = scrollTop;
+        return;
+    }
+
+    // 下へスクロール中なら、見えている先頭のカードが動かないように合わせる
+    const panelTop = panel.getBoundingClientRect().top;
+    const anchor = scrollTop > 0
+        ? [...cards.values()].find((el) => images.includes(oldByPath.get(el.dataset.path)) && el.getBoundingClientRect().bottom > panelTop)
+        : null;
+    const anchorTop = anchor?.getBoundingClientRect().top;
+
+    // 描画済みの範囲を保ち、変わっていないカードは使い回す（サムネイルの読み直しを避ける）
+    const lastShown = images.findLastIndex((img) => cards.has(img.path));
+    const count = Math.min(images.length, Math.max(PAGE_SIZE, lastShown + 1));
+    _disconnectScrollObserver();
+    grid.replaceChildren(...images.slice(0, count).map((img) =>
+        (!changed.has(img.path) && cards.get(img.path)) || createThumbCard(img)));
+    _renderedCount = count;
+    if (count < images.length) _attachScrollSentinel(grid);
+
+    panel.scrollTop = scrollTop;
+    if (anchor) {
+        const el = anchor.isConnected ? anchor
+            : [...grid.children].find((c) => c.dataset.path === anchor.dataset.path);
+        if (el) panel.scrollTop += el.getBoundingClientRect().top - anchorTop;
+    }
+}
+
+window.addEventListener("wfm-output-saved", scheduleAutoRefresh);
 
 function renderImages() {
     const grid = document.getElementById("wfm-gallery-grid");
@@ -2348,7 +2497,10 @@ export function initGalleryTab() {
 let _initialized = false;
 
 function onGalleryTabActivated() {
-    if (_initialized) return;
+    if (_initialized) {
+        autoRefresh();   // ComfyUI側での生成など、ほかで増えたファイルを反映する
+        return;
+    }
     _initialized = true;
     detectOutputPath();
     loadGroups();

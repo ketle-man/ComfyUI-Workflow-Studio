@@ -204,13 +204,10 @@ class _FolderCache:
             return None
         return entries
 
-    def set(self, folder: Path, entries: list):
-        key = str(folder)
-        try:
-            folder_mtime = folder.stat().st_mtime
-        except OSError:
-            folder_mtime = 0.0
-        self._cache[key] = (folder_mtime, time.monotonic(), entries)
+    def set(self, folder: Path, folder_mtime: float, entries: list):
+        """folder_mtime はスキャン前に取った値を渡す。後で取ると、スキャン中に保存された
+        ファイルが一覧に無いまま「変更なし」と判定され、TTLまで表示されない。"""
+        self._cache[str(folder)] = (folder_mtime, time.monotonic(), entries)
 
     def invalidate(self, folder: Path):
         self._cache.pop(str(folder), None)
@@ -393,6 +390,10 @@ class GalleryService:
         if cached is not None:
             return cached
 
+        try:
+            folder_mtime = folder.stat().st_mtime
+        except OSError:
+            folder_mtime = 0.0
         entries = []
         try:
             with os.scandir(folder) as it:
@@ -421,7 +422,7 @@ class GalleryService:
         except PermissionError:
             pass
 
-        self._folder_cache.set(folder, entries)
+        self._folder_cache.set(folder, folder_mtime, entries)
         return entries
 
     def _scan_folder_recursive(self, folder: Path) -> list[tuple[str, str, int, float]]:

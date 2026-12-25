@@ -14,6 +14,26 @@ function _uuid() {
     });
 }
 
+/** output フォルダにファイルが保存されたことを知らせる（Gallery が受けて一覧を更新する） */
+export function notifyOutputSaved() {
+    window.dispatchEvent(new CustomEvent("wfm-output-saved"));
+}
+
+// 保存ノードが実行し終わるたびに届く "executed" を見る。生成全体の完了を待たず、
+// 生成UI・バッチ・Lab・Video など、どこからの生成でも1か所で拾える。
+function _watchSavedOutputs(event) {
+    if (typeof event.data !== "string" || !event.data.includes('"executed"')) return;
+    try {
+        const msg = JSON.parse(event.data);
+        if (msg.type !== "executed") return;
+        const output = msg.data?.output || {};
+        // PreviewImage などの一時ファイル（type: "temp"）は対象外
+        const saved = output.saved_svg || Object.values(output).some(
+            (v) => Array.isArray(v) && v.some((item) => item?.type === "output"));
+        if (saved) notifyOutputSaved();
+    } catch { /* 無視 */ }
+}
+
 export const comfyUI = {
     baseUrl: "",
     wsUrl: "",
@@ -75,6 +95,7 @@ export const comfyUI = {
         return new Promise((resolve) => {
             const url = `${this.wsUrl}/ws?clientId=${this.clientId}`;
             this.socket = new WebSocket(url);
+            this.socket.addEventListener("message", _watchSavedOutputs);
             this.socket.onopen = () => resolve(true);
             this.socket.onerror = () => resolve(false);
             this.socket.onclose = () => {
