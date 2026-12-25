@@ -180,6 +180,9 @@ You need to set the environment variable `WFS_ALLOWED_BACKEND_HOSTS` (Chapter 10
 Reading the reference files of an imported skill and generating images from the chat only work with
 **a model that supports tool calling**. Switch to such a model.
 
+### SVG Illustrator is not in the skill list
+This skill was added in v0.13.0. After updating Workflow Studio, restart ComfyUI.
+
 ---
 
 ## 12-5 Troubles with other features
@@ -261,8 +264,13 @@ With the **Selector event loop** above turned on, up to v0.9.1 part of an image 
 After updating Workflow Studio, broken images may remain in the browser cache, so reload with **Ctrl + F5**.
 
 ### Images do not appear in the Gallery
-- Press **Refresh** in the Gallery.
+- From v0.12.9, new images join the list automatically. If they do not appear, press **Refresh** in the Gallery.
 - Check that the "Gallery Output Folder" in the Settings tab matches where ComfyUI saves images.
+
+### Models or prompts are missing from the metadata
+- v0.13.0 added support for newer models and partner API nodes. Update Workflow Studio first, then reload with **Ctrl + F5**.
+- Nothing can be read from images whose information was removed, for example by a posting site.
+- What cannot be read is listed under "what cannot be read" in Chapter 8, section 8-2.
 
 ---
 

@@ -32,8 +32,11 @@ The **Output** subtab is divided into three parts: left, center and right.
 
 First, choose a folder from the folder list on the left, and its images appear in the center.
 
-> **Tip**
-> If images you newly generated in GenerateUI or ComfyUI do not appear, press **Refresh** on the toolbar.
+> **Tip: new images appear automatically (v0.12.9+)**
+> Images generated in Workflow Studio join the list as soon as they are saved, even while another tab is open.
+> Images generated elsewhere, such as on ComfyUI's node screen, join the list when you open the Gallery tab.
+> The selected image and the scroll position stay as they are.
+> If you generate elsewhere while the Gallery tab is already open, or an image does not appear, press **Refresh** on the toolbar.
 
 > **Tip**
 > The location of the `output` folder that is read can be changed with **"Gallery Output Folder"** in the Settings tab.
@@ -84,6 +87,7 @@ When you click an image, four tabs appear in the right-hand detail panel.
 ### Checking the prompt
 The **Prompt** tab lists the prompts that were embedded in the image.
 Positive ones are marked **POS**, negative ones **NEG**.
+Text that cannot be told apart is shown without a mark.
 Clicking an item shows the whole text.
 
 ### Examining more closely (the Metadata subtab)
@@ -93,9 +97,18 @@ The Gallery's **Metadata** subtab opens and the following information is shown i
 
 - **Models** - Checkpoint, VAE, Diffusion Model, Text Encoder (center column)
 - **LoRA** - the LoRAs used and their strength (center column)
+- **Other models** - ControlNet, CLIP Vision, upscalers, LLMs inside the workflow and so on, with the kind shown on the right (center column; v0.13.0 and later)
 - **Prompt** - positive and negative (center column)
 - **Settings** - the image size (width x height), and the KSampler's Seed, Steps, CFG, Sampler, Scheduler and Denoise (right column; v0.7.14 and later)
 - **Nanobanana** - the generation history of images made in Comic Creator's nanobanana tab: engine, model, prompt and so on (right column; only for matching images)
+
+> **Tip: images and videos made with partner APIs (v0.13.0+)**
+> The model name, prompt and seed can also be read from files made with ComfyUI's partner API nodes, such as Seedance, GPT Image, Kling and Seedream.
+> The model name appears under **Diffusion Model**. If the node has no model name, the name of the node is shown instead.
+
+> **Caution: what cannot be read**
+> - Text that an LLM inside the workflow writes at each generation, because it is not stored in the file (the original text given to the LLM can sometimes be read)
+> - Some prompts that are assembled from several pieces of text
 
 With the buttons beside the prompt, you can send the contents to other tabs.
 
@@ -321,11 +334,11 @@ Supported formats are GLB, glTF, VRM, PLY (mesh, point cloud or Gaussian splat) 
 > - Some `.gltf` files refer to separate `.bin` or image files. Moving or deleting in the Gallery only affects the `.gltf` itself, so do not change where those files are.
 
 > **Summary of this chapter**
-> - In the Gallery's Output, you can look back at generated images folder by folder. You can also search by words in the prompt
+> - In the Gallery's Output, you can look back at generated images folder by folder. New images are added automatically. You can also search by words in the prompt
 > - The detail panel's Prompt tab shows right away the prompt used to generate the image
 > - With "Load GenUI" you can reproduce the same workflow in GenerateUI, and with "Copy & Send Canvas" on the node screen
 > - To reproduce, set the seed mode to Workflow (or Fixed)
-> - If you drop an image onto the Metadata subtab, you can examine the models, LoRAs and prompt in detail
+> - If you drop an image onto the Metadata subtab, you can examine the models, LoRAs and prompt in detail. Files made with partner APIs work too
 > - With the S button you can search by the meaning of a sentence or by "similar images" (semantic search)
 > - Audio files can also be listed, played and converted
 > - 3D models (GLB, glTF, VRM, PLY, SPZ) can also be turned around and checked in the Gallery (8-8)

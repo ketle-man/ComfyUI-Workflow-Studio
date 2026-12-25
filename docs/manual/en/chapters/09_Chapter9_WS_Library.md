@@ -136,7 +136,7 @@ Think of it as the Gallery's metadata (Chapter 8, section 8-2) made usable insid
 
 | Subtab | Contents | When dragged onto the canvas |
 | --- | --- | --- |
-| model | Checkpoint, VAE, Diffusion Model, Text Encoder | The corresponding loader node is placed |
+| model | Checkpoint, VAE, Diffusion Model, Text Encoder, and Other models (v0.13.0+) | The corresponding loader node is placed (Other models are display only) |
 | lora | The LoRAs used and their strength | A LoRA loader node is placed |
 | Prompts | Positive (POS) and negative (NEG) prompts | A text-encode node containing the prompt is placed |
 

@@ -243,7 +243,7 @@ When you pick one in the dropdown above the chat (it starts as "-- No skill --")
 (the instructions themselves are not shown in the chat).
 
 ### Built-in skills
-Workflow Studio comes with the following six skills.
+Workflow Studio comes with the following seven skills. Hover over a skill in the dropdown or the skill list to see its description.
 
 | Skill | What it does | How you use the result |
 | --- | --- | --- |
@@ -251,11 +251,12 @@ Workflow Studio comes with the following six skills.
 | Image to Prompt | Writes a prompt that recreates the image you put in TOOLS (needs a model that can read images) | Buttons under the prompt |
 | Storyboard to Lab | Splits a story into one prompt per scene, ready for continuous generation in Lab | **Open in Lab** |
 | Workflow Doctor | Explains the workflow and helps you find the cause of errors (10-7) | Answers in text |
-| SVG Icon Generator | Draws simple icons and illustrations as SVG (vector images) | Preview and **Save to Gallery** |
+| SVG Icon Generator | Draws icons, logos and pictograms as SVG (vector images) | Preview and **Save to Gallery** |
+| SVG Illustrator (v0.13.0+) | Draws simple pictures of animals, objects, vehicles and so on as SVG | Preview and **Save to Gallery** |
 | Skill Creator | Asks you questions and builds a new skill (10-9) | **Save as new skill** |
 
 ### Making a prompt and generating with it (T2I Prompt Enhancer)
-1. Load the workflow you want to use into GenerateUI. The skill looks at that workflow's model to decide how to write the prompt.
+1. Load the workflow you want to use into GenerateUI. The way the prompt is written is matched to that workflow's model.
 2. In the AI TOOL chat, choose **T2I Prompt Enhancer** in the dropdown.
 3. Describe the picture in your own words, for example "a cat holding an umbrella in rainy Tokyo at night, neon", and send it.
 4. The reply shows which writing style was chosen (the `Style:` line) and the English prompt in a box. Use the buttons under it.
@@ -270,10 +271,14 @@ The writing style depends on the model:
 
 | Model in GenerateUI | How the prompt is written |
 | --- | --- |
-| Qwen-Image, FLUX, Z-Image, etc. | English sentences (the negative is left empty when CFG is about 1) |
+| Qwen-Image, FLUX, Z-Image, MiniMax-H3-Image, Krea 2, etc. | English sentences (the negative is left empty when CFG is about 1) |
 | Illustrious, NoobAI, Pony, etc. (SDXL anime models) | Danbooru tags (starting with quality tags) |
 | Anima | Tags and English sentences mixed (starting with Anima's recommended quality tags, v0.12.1+) |
 | Realistic SDXL, SD1.5 | Short phrases separated by commas |
+
+> **Tip: when the style does not suit the model (v0.13.0+)**
+> Workflow Studio works out the style from the model's file name, its folder and its badge in the Models tab, and tells the AI (up to v0.12.9, the AI guessed from the file name).
+> It can be wrong for models whose name does not show their kind. Give the model the right badge in the Models tab, or ask, for example, "write it with tags".
 
 > **Tip**
 > Follow-up requests such as "make it more night-like" or "two cats" give you the whole updated prompt again.
@@ -294,9 +299,28 @@ The writing style depends on the model:
 > The characters' looks (hair, clothing colors and so on) are written with the same words in every scene, and the seed is fixed,
 > so the same character is easier to keep across scenes.
 
+### Drawing pictures as SVG (SVG Illustrator, v0.13.0+)
+1. In the AI TOOL chat, choose **SVG Illustrator**.
+2. Ask, for example, "draw a rabbit".
+3. The reply shows a list of features (`Features:`) and parts (`Parts:`), the SVG code and a preview of the picture.
+4. To change something, ask again, for example "make the ears longer".
+5. Press **Save to Gallery** to save it as an SVG file.
+
+Choose between the two SVG skills by what you want to draw.
+
+| What you want to draw | Skill |
+| --- | --- |
+| Icons, logos and pictograms in one color or 2-4 colors | SVG Icon Generator |
+| Pictures of animals, objects, vehicles and so on | SVG Illustrator |
+
+> **Tip**
+> - The result depends heavily on the model you choose. Subjects with many connected parts, such as a bicycle, easily fall apart with small models.
+> - Scripts and anything that loads external files are removed from the saved SVG.
+
 ### Automatic check of replies
 For skills that output a prompt or an SVG, Workflow Studio checks the shape of the reply automatically.
 If, for example, the prompt box is broken or the SVG is not closed, a dashed notice "**Auto-check: ...**" appears and the AI is asked once to fix it.
+Small mistakes in an SVG (such as a missing required attribute) are repaired by Workflow Studio without asking the AI again (v0.13.0+).
 Replies that do not try to output a prompt or SVG (for example when you only asked for an explanation) are left alone.
 
 ### Managing skills (pencil button)
@@ -345,7 +369,7 @@ Get one that can read images with `ollama pull` (the author confirmed `d3:4b`, `
 If you set Automatic fix rounds to 1-3, this repeats automatically up to that number of times.
 
 > **Tip: SVGs can be checked too**
-> SVGs drawn with SVG Icon Generator are turned into an image and checked for "does it look like what you asked for" and "are its parts (beak, wings and so on) drawn".
+> SVGs drawn with SVG Icon Generator or SVG Illustrator are turned into an image and checked for "does it look like what you asked for" and "are its parts (beak, wings and so on) drawn".
 > **Ask to redraw unclear parts** asks the AI to fix them.
 
 > **Caution**
@@ -380,6 +404,7 @@ Instead of relying only on the AI's knowledge, every time you send a message Wor
 
 > **Tip**
 > The checked facts are rebuilt every time you send a message. After fixing something, just ask again.
+> Missing models used only by a feature that is off are passed to the AI separately from the causes of the error (v0.13.0+).
 
 > **Tip: using it with Studio tools (v0.12.1+)**
 > With **Studio tools** (10-10) on, it looks up the model files you really have before suggesting a replacement.
@@ -437,6 +462,7 @@ Under `metadata:` in the top part you can also write these settings (all optiona
 | `temperature` | How varied the answers are (0.3 stable, 0.9 free) |
 | `think` | Turns Thinking mode on or off just for this skill |
 | `context` | Information passed to the AI: `workflow` (workflow summary), `current-prompt` (the current prompt), `workflow-detail` / `logs` (the same checks as Workflow Doctor) |
+| `description-ja`, `description-zh` | The description shown on hover when the screen is in Japanese or Chinese (v0.13.0+) |
 
 ### Importing other skills
 **Import** in the skill list adds:
@@ -513,7 +539,7 @@ In these cases buttons appear in the conversation, and nothing happens until you
 > - The Prompt tab and Tagger tab have separate gear-button settings
 > - AI and image generation compete for VRAM. Free it with "Unload Model" or "VRAM Management (Ollama)"
 > - By default it connects only to AI on your own computer. Use `--listen` only on a trusted network
-> - **Skills** switch what the chat is good at. T2I Prompt Enhancer writes a prompt that buttons apply to GenerateUI or generate with
+> - **Skills** switch what the chat is good at. T2I Prompt Enhancer writes a prompt that buttons apply to GenerateUI or generate with, and SVG Illustrator draws simple pictures
 > - With **Check images** on, a decision model checks the generated image and you can redraw fixing only what is missing
 > - Workflow Doctor helps with workflow problems based on facts it has actually checked
 > - **OCR (extract text)** in TOOLS reads the text in an image and sends it to translation or the chat

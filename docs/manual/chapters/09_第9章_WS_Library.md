@@ -136,7 +136,7 @@ WS Libraryの **N** タブの **Sets** サブタブから、キャンバスへ�
 
 | サブタブ | 内容 | キャンバスへドラッグすると |
 | --- | --- | --- |
-| model | Checkpoint・VAE・Diffusion Model・Text Encoder | 対応する読み込みノードが置かれる |
+| model | Checkpoint・VAE・Diffusion Model・Text Encoder、その他のモデル（Other models、v0.13.0〜） | 対応する読み込みノードが置かれる（Other modelsは表示だけ） |
 | lora | 使われていたLoRAと、その強さ | LoRAの読み込みノードが置かれる |
 | Prompts | ポジティブ（POS）・ネガティブ（NEG）のプロンプト | プロンプトの入ったテキストエンコードノードが置かれる |
 
