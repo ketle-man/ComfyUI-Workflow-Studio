@@ -10,6 +10,7 @@ import { t } from "./i18n.js";
 import { syncJsonHighlight, syncScroll } from "./json-highlight.js";
 import { initFeederTab, refreshFeederNodeList } from "./feeder-tab.js";
 import { initLabTab, refreshLabLiveDefaults } from "./lab-tab.js";
+import { applyControlNetUnits, initControlNetTab, openControlNetTab } from "./controlnet-tab.js";
 import { getSettings, readJsonStorage, escapeHtml, getEagleSettings, saveToEagle } from "./util.js";
 import { isVideoFilename } from "./video-utils.js";
 import { autoTranslateBeforeGenerate } from "./prompt-translate.js";
@@ -297,6 +298,7 @@ export async function loadWorkflowIntoEditor(workflow, filename) {
     // workflow until the user clicks a cell or revisits the subtab.
     const activeSubtab = document.querySelector(".wfm-gen-subtab-btn.active")?.dataset.subtab;
     if (activeSubtab === "lab") refreshLabLiveDefaults();
+    if (activeSubtab === "controlnet") openControlNetTab();
 
     if (modelWarning) {
         showToast(modelWarning, "error", 10000);
@@ -1499,7 +1501,9 @@ async function _coreGenerate(silent = false, workflowOverride = null, genOptions
     // already present in the base workflow's prompt nodes.
     const baseWorkflow = workflowOverride || comfyUI.currentWorkflow;
     const workflowStyled = _applyStyleToWorkflow({ ...baseWorkflow });
-    const workflowForGenerate = await _expandWildcardsInWorkflow(workflowStyled);
+    const workflowExpanded = await _expandWildcardsInWorkflow(workflowStyled);
+    // ControlNet subtab: added last, to this copy only. Override workflows (chat, Gallery) bring their own setup.
+    const workflowForGenerate = workflowOverride ? workflowExpanded : applyControlNetUnits(workflowExpanded);
     // Video workflows (e.g. MiniMax H3) run far longer than a still image — use a longer
     // timeout so a multi-minute generation doesn't get force-rejected mid-run (see
     // comfyWorkflow.isVideoWorkflow and video-tab.js's own 30-minute timeout).
@@ -2224,7 +2228,7 @@ export async function initGenerateTab() {
     function moveRawJsonToTab(tabKey) {
         const widget = document.getElementById("wfm-gen-rawjson-widget");
         if (!widget) return;
-        if (tabKey === "feeder" || tabKey === "batch" || tabKey === "lab") {
+        if (tabKey === "controlnet" || tabKey === "feeder" || tabKey === "batch" || tabKey === "lab") {
             widget.style.display = "none";
             return;
         }
@@ -2252,6 +2256,7 @@ export async function initGenerateTab() {
             // VAE/prompt/KSampler) pick up whatever is currently loaded in GenerateUI, not
             // whatever was loaded the last time Lab was rendered.
             if (target === "lab") refreshLabLiveDefaults();
+            if (target === "controlnet") openControlNetTab();
             // Lab has its own Run/Results panel — hide the shared Generate/Seed/Batch column
             const rightCol = document.querySelector(".wfm-gen-right");
             if (rightCol) rightCol.style.display = (target === "lab") ? "none" : "";
@@ -2456,6 +2461,9 @@ export async function initGenerateTab() {
 
     // Lab tab (experimental I2I batch generation)
     initLabTab();
+
+    // ControlNet tab
+    initControlNetTab();
 
     // Style dropdown
     await _loadStyles();

@@ -349,10 +349,11 @@ export const comfyUI = {
         return blob;
     },
 
-    async uploadImage(file, filename, overwrite = true) {
+    async uploadImage(file, filename, overwrite = true, subfolder = "") {
         const fd = new FormData();
         fd.append("image", file, filename || file.name);
         fd.append("overwrite", overwrite ? "true" : "false");
+        if (subfolder) fd.append("subfolder", subfolder);
         const res = await fetch(`${this.baseUrl}/api/upload/image`, {
             method: "POST",
             body: fd,

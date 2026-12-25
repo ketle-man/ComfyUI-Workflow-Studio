@@ -2,6 +2,32 @@
 
 ---
 
+## 未リリース
+
+### 生成UI: ControlNet サブタブ
+
+ComfyUI-CNCC の画面をもとに、生成UIへ ControlNet サブタブを追加した。CNCC 本体は不要。
+
+- **前処理はワークフロー不要**: 画像をドロップし、`LoadImage → プリプロセッサー → PreviewImage` だけのグラフを ComfyUI のキューで実行する。Canny 以外は `comfyui_controlnet_aux` が必要
+- **プリセット**: `<データフォルダ>/controlnet_presets/` に `<id>.json` + `<id>.webp`（フルバックアップに含まれる）。全プリセットでの一括プレビューと、CNCC のプリセットの取り込みに対応
+- **適用は生成時だけ**: ワークフローの複製の、サンプラー（またはガイダー）の直前へノードを差し込む（`static/js/controlnet-inject.js`、DOM に依存しない）。読み込み中のワークフローは変えない。3ユニットまで併用可。通常の生成とバッチが対象で、チャットや Lab など別のワークフローを渡す生成には適用しない
+- **適用方法はモデルのファイル名で決める**
+
+| 系統 | 差し込むノード |
+|---|---|
+| SD1.5 / SDXL / SD3 / Flux / Qwen-Image | `ControlNetLoader` →（`SetUnionControlNetType`）→ `ControlNetApplyAdvanced` |
+| Anima LLLite | `ModelPatchLoader` → `AnimaLLLiteApply` |
+| MOSS-Image `color_depth` | LoRA + `MOSSImageControl`（色と深度は1つのノードにまとめる） |
+| MOSS-Image canny / depth / lineart / pose | LoRA + `CLIPTextEncode` を `TextEncodeMOSSImageEdit` に置き換え、参照画像として渡す |
+| Z-Image / Qwen-Image 2.1 Fun | `ModelPatchLoader` → `ZImageFunControlnet` |
+| Qwen-Image DiffSynth | `ModelPatchLoader` → `QwenImageDiffsynthControlnet` |
+
+- 実生成で確認: SDXL（DWPose、DWPose + Canny の2ユニット）、Anima（any-test-like / depth）、MOSS-Image（color_depth の深度 / canny）、Z-Image Turbo。Flux・SD1.5・SD3・Qwen-Image は、ノードの差し込みまたは対応の記述のみで、実生成は未確認
+- Anima は、構図がプロンプトと食い違うと追従が弱い。「from above」などをプロンプトにも書くと合う（同じシードで比較）
+- 未対応: インペイント用（マスクが必要）、動画用、XL の ControlLLLite
+
+---
+
 ## v0.13.1（2026-12-25）
 
 ### セキュリティ: SVGの保存時の清掃のすり抜けを修正

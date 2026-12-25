@@ -129,6 +129,7 @@ WILDCARD_DIR = DATA_DIR / "wildcard"
 AI_SKILLS_DIR = DATA_DIR / "ai_skills"
 AI_CHATS_DIR = DATA_DIR / "ai_chats"
 LAB_PLAN_DIR = DATA_DIR / "lab_plan"
+CONTROLNET_PRESET_DIR = DATA_DIR / "controlnet_presets"
 VIDEO_PLAN_DIR = DATA_DIR / "video_plan"
 VIDEO_EDIT_PROJECT_DIR = DATA_DIR / "video_edit_project"
 

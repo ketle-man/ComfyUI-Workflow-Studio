@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/wfm_static/css/tagger-tab.css">
     <link rel="stylesheet" href="/wfm_static/css/image-edit-tab.css">
     <link rel="stylesheet" href="/wfm_static/css/lab-tab.css">
+    <link rel="stylesheet" href="/wfm_static/css/controlnet-tab.css">
     <link rel="stylesheet" href="/wfm_static/css/video-tab.css">
     <link rel="stylesheet" href="/wfm_static/css/tagspace-tab.css">
     <link rel="stylesheet" href="/wfm_static/css/game-tab.css">
@@ -331,6 +332,7 @@
                         <button class="wfm-gen-subtab-btn active" data-subtab="input">Input</button>
                         <button class="wfm-gen-subtab-btn" data-subtab="model">Model</button>
                         <button class="wfm-gen-subtab-btn" data-subtab="settings">Settings</button>
+                        <button class="wfm-gen-subtab-btn" data-subtab="controlnet">ControlNet</button>
                         <button class="wfm-gen-subtab-btn" data-subtab="feeder">Feeder</button>
                         <button class="wfm-gen-subtab-btn" data-subtab="batch">Batch</button>
                         <button class="wfm-gen-subtab-btn" data-subtab="lab">Lab</button>
@@ -398,6 +400,9 @@
                             <div class="wfm-gen-rawjson-col" id="wfm-gen-rawjson-col-settings"></div>
                         </div>
                     </div>
+                    <!-- Tab: ControlNet — built by controlnet-tab.js -->
+                    <div id="wfm-gen-subtab-controlnet" class="wfm-gen-subtab-content"></div>
+
                     <!-- Tab: Batch — 3-pane: file tree | group select | queue preview -->
                     <div id="wfm-gen-subtab-batch" class="wfm-gen-subtab-content">
                         <div class="wfm-batch-layout">
@@ -1348,6 +1353,7 @@
                         <button class="wfm-help-nav-item active" data-help-page="about">About</button>
                         <button class="wfm-help-nav-item" data-help-page="workflow">Workflow Tab</button>
                         <button class="wfm-help-nav-item" data-help-page="generate">GenerateUI Tab</button>
+                        <button class="wfm-help-nav-item" data-help-page="controlnet">ControlNet subtab</button>
                         <button class="wfm-help-nav-item" data-help-page="feeder">Feeder subtab</button>
                         <button class="wfm-help-nav-item" data-help-page="lab">Lab subtab</button>
                         <button class="wfm-help-nav-item" data-help-page="prompt">Prompt Tab</button>
@@ -1483,6 +1489,34 @@
                                 <li id="wfm-help-gen-23">Stack tab controls: each row has an active checkbox and Str M / Str C fields; the header "Stack" checkbox toggles all rows at once; the +/- step buttons adjust the strength of all currently active rows together; a "Showing: LoRAs currently in workflow" / "Showing: registered Stack group" label indicates which source is currently displayed; Apply writes the full list back to the target node and also appends LoRA syntax + CivitAI trigger words to the Positive prompt</li>
                                 <li id="wfm-help-gen-24">Caution for <b>CLIP Text Encode edit+</b> (CLIPTextEncodeEditPlus) nodes: when a Lora Manager node's trigger_words output feeds this node's text1 input (RAW/EDIT/front/back modes combine text1 with the editable text_edit field), trigger words are already included automatically at generation time; clicking a LoRA Apply button or turning on Use Stack Group additionally writes LoRA syntax/trigger words into text_edit, duplicating them — leave Use Stack Group off and avoid the LoRA Apply buttons if you want the workflow's original prompt and LoRA composition to stay unmodified</li>
                                 <li id="wfm-help-gen-29">Bypass button (⛔, in the LoRA column header, next to Refresh Stack group): forces the target LoRA node's strength to 0 — strength_model/strength_clip for a standard LoraLoader, every entry's strength/clipStrength for a Lora Manager node (its LoRA list is kept intact, not replaced), or every row's strength on both native Load LoRA nodes (Model and Text Encoder; rows kept) — without touching the actual ComfyUI node's mode; click again to restore the exact values that were there before toggling; targets whichever node Single/Stack Apply default to (the workflow's Lora Manager node if it has one, else the first LoRA node); clicking a Single or Stack Apply button clears the bypass state so it can't silently reassert itself on a later toggle</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="wfm-help-page" id="wfm-help-page-controlnet">
+                        <div class="wfm-help-article-header">
+                            <h2 id="wfm-help-cn-title">GenerateUI Tab — ControlNet subtab</h2>
+                            <button type="button" class="wfm-btn wfm-btn-sm wfm-help-jump-btn" data-jump-tab="generate">Open tab &rarr;</button>
+                        </div>
+                        <p id="wfm-help-cn-desc" style="margin-bottom:12px;">Drop an image, turn it into a control map (pose, depth, line art...), and apply a ControlNet to the loaded workflow when you generate. The workflow does not need any ControlNet nodes.</p>
+
+                        <div class="wfm-help-card">
+                            <h3 id="wfm-help-cn-pre-title">Preprocessor (no workflow needed)</h3>
+                            <ul>
+                                <li id="wfm-help-cn-1">Drop an image on Source image (or click it), select a preprocessor on the left, and press Run. The settings are on the right. Preprocessors other than Canny need the comfyui_controlnet_aux custom node; some download a model on first use.</li>
+                                <li id="wfm-help-cn-2">If the image is already a control map, choose None.</li>
+                                <li id="wfm-help-cn-3">Presets keep a preprocessor with its settings. Preview all presets runs every preset on the source image so you can compare them. If ComfyUI-CNCC is installed, its presets can be imported.</li>
+                            </ul>
+                        </div>
+
+                        <div class="wfm-help-card">
+                            <h3 id="wfm-help-cn-apply-title">Apply when generating</h3>
+                            <ul>
+                                <li id="wfm-help-cn-4">Select a ControlNet model and generate as usual. The subtab shows ●1 while a unit is enabled. You do not have to press Run first: the preprocessor also runs as part of the generation.</li>
+                                <li id="wfm-help-cn-5">Up to 3 units can be combined, for example pose and depth. Each unit has its own image, preprocessor and model.</li>
+                                <li id="wfm-help-cn-6">Supported: SD1.5 / SDXL / SD3 / Flux / Qwen-Image ControlNets, Anima LLLite, MOSS-Image control LoRAs, Z-Image and Qwen-Image 2.1 Fun ControlNet. How it is applied is chosen from the file name, so keep the original name. Inpaint and video ControlNets are not listed.</li>
+                                <li id="wfm-help-cn-7">The loaded workflow is not changed: Save writes it without the ControlNet. The generated image contains the workflow with it. If the image and the output have different aspect ratios, the control map is cropped. If the result does not follow the image well (Anima in particular), describe the composition in the prompt too, such as "from above".</li>
+                                <li id="wfm-help-cn-8">Used by Generate and by Batch runs of this tab. Lab, chat and the Video tab do not use it.</li>
                             </ul>
                         </div>
                     </div>
