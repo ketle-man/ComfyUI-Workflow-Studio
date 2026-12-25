@@ -77,6 +77,9 @@ export function sanitizeSvgCode(code) {
     }
     for (const el of [root, ...root.querySelectorAll("*")]) {
         if (el !== root && !root.contains(el)) continue;   // already removed with its parent
+        // Browsers read only the text directly inside <style>. Flatten it first, so that child elements cannot
+        // split "@import" and make the checked text differ from the CSS that is applied
+        if (el.localName === "style") el.textContent = el.textContent;
         if (!ALLOWED_TAGS.has(el.localName) || el.namespaceURI !== SVG_NS || (el.localName === "style" && _unsafeCss(el.textContent))) {
             el.remove();
             continue;
