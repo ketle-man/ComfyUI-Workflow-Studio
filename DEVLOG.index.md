@@ -2,6 +2,7 @@
 
 Condensed version-by-version index of DEVLOG.md (each line: version + one-line summary of what changed and why). Full rationale, code details, and "How to apply" lessons live in the excluded DEVLOG.md itself; this index exists so graphify can extract a queryable semantic node per release without feeding the full log to the local Ollama model. Regenerate with `python tools/generate_doc_index.py devlog` whenever DEVLOG.md changes.
 
+- **v0.13.1（2026-12-25）** — セキュリティ: SVGの保存時の清掃のすり抜けを修正
 - **v0.13.0（2026-12-25）** — Gallery / Metadata: 新しいテンプレートのモデル・プロンプト・設定を表示
 - **v0.12.9（2026-12-25）** — Gallery: 一覧の自動更新
 - **v0.12.8（2026-12-25）** — 設定タブ: メインタブの表示/非表示と並び替え
