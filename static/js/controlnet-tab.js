@@ -10,10 +10,11 @@ import { showToast } from "./app.js";
 import { comfyUI } from "./comfyui-client.js";
 import { escapeHtml } from "./util.js";
 import { t } from "./i18n.js";
-import { buildPreviewGraph, classifyControlModel, injectControlNet, methodFitsWorkflow, METHODS_WITHOUT_RANGE } from "./controlnet-inject.js";
+import { buildPreviewGraph, classifyControlModel, injectControlNet, methodFitsWorkflow, METHODS_WITHOUT_RANGE, misplacedPatches, needsMask } from "./controlnet-inject.js";
 
 const API = "/api/wfm/controlnet/presets";
 const UNIT_COUNT = 3;
+const MASK_MAX = 2048;       // longest side of the mask canvas
 
 // comfyui_controlnet_aux node → label. Nodes it has that are not listed here go to "Others".
 const CATALOG = [
@@ -48,12 +49,13 @@ const HIDDEN = new Set(["none", "SemSegPreprocessor"]);   // SemSeg is an alias 
 const LABELS = new Map([["Canny", "Canny (ComfyUI)"], ...CATALOG.flatMap(([, items]) => Object.entries(items))]);
 const labelOf = (type) => (type ? LABELS.get(type) || type : t("cnNoPreprocessor"));
 
-const METHOD_GROUPS = [["standard", "ControlNet"], ["anima", "Anima (LLLite)"], ["mossMap", "MOSS-Image"], ["mossEdit", "MOSS-Image"],
+const METHOD_GROUPS = [["standard", "ControlNet"], ["inpaint", "Inpaint"], ["inpaintMask", "Inpaint"], ["anima", "Anima (LLLite)"], ["animaInpaint", "Anima (LLLite)"], ["mossMap", "MOSS-Image"], ["mossEdit", "MOSS-Image"],
     ["zimage", "Z-Image / Qwen-Image 2.1"], ["qwenPatch", "Qwen-Image"]];
 const UNION_TYPES = ["auto", "openpose", "depth", "hed/pidi/scribble/ted", "canny/lineart/anime_lineart/mlsd", "normal", "segment", "tile", "repaint"];
 
 const _newUnit = () => ({
     enabled: false, image: "", imageUrl: "", preprocessor: null, params: {}, invert: false,
+    maskCanvas: null, mask: "",   // painted white on transparent; uploaded name, "" = not uploaded yet
     result: null,            // { url, key } of the last preprocessor run
     method: "", model: "", strength: 1, start: 0, end: 1, unionType: "auto", mapSlot: "depth",
 });
@@ -78,13 +80,15 @@ const _error = (err) => showToast(t("errorWithMsg", err.message), "error");
 // ============================================
 
 /** Adds the enabled units to a copy of the workflow (returned as is when none is enabled). */
-export function applyControlNetUnits(workflow) {
+export async function applyControlNetUnits(workflow) {
     const units = _units.filter((u) => u.enabled);
     if (!units.length) return workflow;
     _units.forEach((u, i) => {
         if (u.enabled && !u.image) throw new Error(t("cnUnitNoImage", i + 1));
         if (u.enabled && !u.model) throw new Error(t("cnUnitNoModel", i + 1));
+        if (u.enabled && needsMask(u) && !_hasMask(u)) throw new Error(t("cnUnitNoMask", i + 1));
     });
+    for (const u of units) if (needsMask(u) && !u.mask) await _uploadMask(u);
     try {
         return injectControlNet(workflow, units);
     } catch (err) {
@@ -122,6 +126,9 @@ async function _loadPreprocessors() {
 
 async function _loadModels() {
     const [nets, patches, loras] = await Promise.all([comfyUI.fetchControlNets(), comfyUI.fetchModelPatches(), comfyUI.fetchLoras()]);
+    const misplaced = misplacedPatches(nets, patches);
+    $("misplaced").textContent = misplaced.length ? t("cnMisplaced", misplaced.join(", ")) : "";
+    $("misplaced").style.display = misplaced.length ? "" : "none";
     _models = [["controlnet", nets], ["patch", patches], ["lora", loras]].flatMap(([source, names]) =>
         names.map((name) => ({ name, method: classifyControlModel(source, name) })).filter((m) => m.method));
     _renderApply();
@@ -174,7 +181,107 @@ async function _setImage(file) {
         const up = await comfyUI.uploadImage(file, file.name, false, "wfs_controlnet");
         unit.image = up.subfolder ? `${up.subfolder}/${up.name}` : up.name;
         unit.imageUrl = _viewUrl({ filename: up.name, subfolder: up.subfolder, type: "input" });
+        unit.maskCanvas = null;
         _renderCenter();
+    } catch (err) {
+        _error(err);
+    }
+}
+
+// ============================================
+// Mask (inpaint models): white = area to repaint, the same as the masks of the Image Edit tab
+// ============================================
+
+function _hasMask(unit) {
+    const c = unit.maskCanvas;
+    if (!c) return false;
+    const data = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    for (let i = 3; i < data.length; i += 4) if (data[i]) return true;
+    return false;
+}
+
+async function _uploadMask(unit) {
+    const c = document.createElement("canvas");
+    c.width = unit.maskCanvas.width;
+    c.height = unit.maskCanvas.height;
+    const ctx = c.getContext("2d");
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(unit.maskCanvas, 0, 0);
+    const blob = await new Promise((resolve) => c.toBlob(resolve, "image/png"));
+    // Not overwriting: a queued run may still need the previous mask
+    const up = await comfyUI.uploadImage(blob, "mask.png", false, "wfs_controlnet");
+    unit.mask = up.subfolder ? `${up.subfolder}/${up.name}` : up.name;
+}
+
+/** Shows the mask of the active unit over the source image (created once the image has a size). */
+function _renderMask() {
+    const unit = _unit();
+    const img = $("source");
+    const on = needsMask(unit) && !!unit.imageUrl;
+    $("mask-tools").style.display = on ? "" : "none";
+    $("mask-box").querySelector("canvas")?.remove();
+    if (!on || !img.complete || !img.naturalWidth || img.getAttribute("src") !== unit.imageUrl) return;
+    if (!unit.maskCanvas) {
+        const scale = Math.min(1, MASK_MAX / Math.max(img.naturalWidth, img.naturalHeight));
+        unit.maskCanvas = document.createElement("canvas");
+        unit.maskCanvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        unit.maskCanvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        unit.maskCanvas.className = "wfm-cn-mask";
+        unit.mask = "";
+        _bindBrush(unit);
+    }
+    $("mask-box").appendChild(unit.maskCanvas);
+}
+
+function _bindBrush(unit) {
+    const c = unit.maskCanvas;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    let last = null;
+    const draw = (e) => {
+        const r = c.getBoundingClientRect();
+        // object-fit: contain leaves bars on two sides of the canvas box
+        const scale = Math.min(r.width / c.width, r.height / c.height);
+        const x = (e.clientX - r.left - (r.width - c.width * scale) / 2) / scale;
+        const y = (e.clientY - r.top - (r.height - c.height * scale) / 2) / scale;
+        ctx.globalCompositeOperation = $("mask-erase").checked || e.buttons === 2 ? "destination-out" : "source-over";
+        ctx.strokeStyle = "#fff";
+        ctx.lineCap = ctx.lineJoin = "round";
+        ctx.lineWidth = Number($("mask-size").value) / scale;
+        ctx.beginPath();
+        ctx.moveTo(...(last || [x, y]));
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        last = [x, y];
+        unit.mask = "";
+    };
+    c.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 && e.button !== 2) return;
+        c.setPointerCapture(e.pointerId);
+        last = null;
+        draw(e);
+    });
+    c.addEventListener("pointermove", (e) => { if (last && e.buttons) draw(e); });
+    for (const type of ["pointerup", "pointercancel"]) c.addEventListener(type, () => { last = null; });
+    c.addEventListener("contextmenu", (e) => e.preventDefault());
+    c.addEventListener("click", (e) => e.preventDefault());     // the label would open the file dialog
+}
+
+/** Loads a black and white picture as the mask (stretched to the source image). */
+async function _loadMaskFile(file) {
+    const c = _unit().maskCanvas;
+    if (!file || !c) return;
+    try {
+        const bmp = await createImageBitmap(file);
+        const ctx = c.getContext("2d");
+        ctx.globalCompositeOperation = "copy";
+        ctx.drawImage(bmp, 0, 0, c.width, c.height);
+        const pic = ctx.getImageData(0, 0, c.width, c.height);
+        for (let i = 0; i < pic.data.length; i += 4) {
+            pic.data[i + 3] = pic.data[i] * pic.data[i + 3] / 255;
+            pic.data[i] = pic.data[i + 1] = pic.data[i + 2] = 255;
+        }
+        ctx.putImageData(pic, 0, 0);
+        _unit().mask = "";
     } catch (err) {
         _error(err);
     }
@@ -393,6 +500,7 @@ function _renderCenter() {
     // The picture stays, but it is marked once the settings no longer match it
     const stale = !!unit.result && unit.result.key !== _settingsKey(unit);
     $("result").classList.toggle("wfm-cn-stale", stale);
+    _renderMask();
     $("clear").disabled = !unit.image;
     $("run").disabled = $("preview-all").disabled = _busy;
     $("status").textContent = _busy ? t("cnRunning") : stale ? t("cnStale") : "";
@@ -463,7 +571,7 @@ function _renderFit() {
     const unit = _unit();
     const wf = comfyUI.currentWorkflow;
     const hint = !unit.enabled ? "" : !wf ? t("cnHintNoWorkflow")
-        : unit.model && !methodFitsWorkflow(unit.method, unit.model, wf) ? t("cnHintMismatch") : "";
+        : needsMask(unit) && methodFitsWorkflow(unit.method, unit.model, wf) ? t("cnHintMask") : unit.model && !methodFitsWorkflow(unit.method, unit.model, wf) ? t("cnHintMismatch") : "";
     $("hint").textContent = hint;
     $("hint").style.display = hint ? "" : "none";
     const count = _units.filter((u) => u.enabled).length;
@@ -512,6 +620,7 @@ function _template() {
                     <span class="wfm-cn-image-title">${e("cnSource")}</span>
                     <span class="wfm-cn-empty" data-cn="source-empty">${e("cnDropImage")}</span>
                     <img data-cn="source" alt="" style="display:none;">
+                    <span class="wfm-cn-mask-box" data-cn="mask-box"></span>
                     <input type="file" accept="image/*" data-cn="file" style="display:none;">
                 </label>
                 <div class="wfm-cn-image">
@@ -519,6 +628,13 @@ function _template() {
                     <span class="wfm-cn-empty" data-cn="result-empty">${e("cnResultEmpty")}</span>
                     <img data-cn="result" alt="" style="display:none;">
                 </div>
+            </div>
+            <div class="wfm-cn-units" data-cn="mask-tools" style="display:none;">
+                <strong style="font-size:12px;">${e("cnMask")}</strong>
+                <label class="wfm-cn-check">${e("cnBrushSize")} <input type="range" data-cn="mask-size" min="4" max="150" value="40"></label>
+                <label class="wfm-cn-check" title="${e("cnEraserHint")}"><input type="checkbox" data-cn="mask-erase"> ${e("cnEraser")}</label>
+                <button type="button" class="wfm-btn wfm-btn-sm" data-cn="mask-clear">${e("cnMaskClear")}</button>
+                <label class="wfm-btn wfm-btn-sm" title="${e("cnMaskLoadHint")}">${e("cnMaskLoad")}<input type="file" accept="image/*" data-cn="mask-file" style="display:none;"></label>
             </div>
         </div>
         <div class="wfm-cn-right">
@@ -528,6 +644,7 @@ function _template() {
                 <select class="wfm-select" data-cn="model" aria-label="${e("cnModel")}"></select>
                 <button type="button" class="wfm-btn wfm-btn-sm" data-cn="reload" title="${e("refresh")}" aria-label="${e("refresh")}">↻</button>
             </div>
+            <p class="wfm-cn-note" data-cn="misplaced" style="display:none;"></p>
             <p class="wfm-cn-note" data-cn="hint" style="display:none;"></p>
             <label class="wfm-cn-row" data-cn="union-row"><span>${e("cnUnionType")}</span><select class="wfm-select" data-cn="union">${UNION_TYPES.map((v) => _option(v, v)).join("")}</select></label>
             <label class="wfm-cn-row" data-cn="map-row"><span>${e("cnMapType")}</span><select class="wfm-select" data-cn="map">${_option("depth", t("cnMapDepth"))}${_option("color", t("cnMapColor"))}</select></label>
@@ -583,9 +700,16 @@ export function initControlNetTab() {
     });
 
     $("clear").addEventListener("click", () => {
-        Object.assign(_unit(), { image: "", imageUrl: "", result: null });
+        Object.assign(_unit(), { image: "", imageUrl: "", maskCanvas: null, result: null });
         _renderCenter();
     });
+    $("source").addEventListener("load", _renderMask);
+    $("mask-clear").addEventListener("click", () => {
+        const c = _unit().maskCanvas;
+        c?.getContext("2d").clearRect(0, 0, c.width, c.height);
+        _unit().mask = "";
+    });
+    $("mask-file").addEventListener("change", (e) => { _loadMaskFile(e.target.files[0]); e.target.value = ""; });
     $("run").addEventListener("click", _run);
     $("preview-all").addEventListener("click", _previewAll);
     $("cncc-import").addEventListener("click", _importCncc);
@@ -600,7 +724,7 @@ export function initControlNetTab() {
         _renderCenter();
         _renderApply();
     });
-    $("union").addEventListener("change", (e) => { _unit().unionType = e.target.value; });
+    $("union").addEventListener("change", (e) => { _unit().unionType = e.target.value; _renderCenter(); _renderFit(); });
     $("map").addEventListener("change", (e) => { _unit().mapSlot = e.target.value; });
     for (const [key, max, fallback] of [["strength", 2, 1], ["start", 1, 0], ["end", 1, 1]]) {
         $(key).addEventListener("change", (e) => { _unit()[key] = _number(e.target, { min: 0, max, default: fallback }); });

@@ -20,11 +20,18 @@ ComfyUI-CNCC の画面をもとに、生成UIへ ControlNet サブタブを追�
 | MOSS-Image `color_depth` | LoRA + `MOSSImageControl`（色と深度は1つのノードにまとめる） |
 | MOSS-Image canny / depth / lineart / pose | LoRA + `CLIPTextEncode` を `TextEncodeMOSSImageEdit` に置き換え、参照画像として渡す |
 | Z-Image / Qwen-Image 2.1 Fun | `ModelPatchLoader` → `ZImageFunControlnet` |
+| インペイント SD1.5 / SDXL / Union ProMax（repaint） | `InpaintPreprocessor` → `ControlNetApplyAdvanced` |
+| インペイント Flux / Qwen-Image / SD3 | `ControlNetInpaintingAliMamaApply` |
+| インペイント Anima LLLite | `AnimaLLLiteApply` の `mask` |
 | Qwen-Image DiffSynth | `ModelPatchLoader` → `QwenImageDiffsynthControlnet` |
 
-- 実生成で確認: SDXL（DWPose、DWPose + Canny の2ユニット）、Anima（any-test-like / depth）、MOSS-Image（color_depth の深度 / canny）、Z-Image Turbo。Flux・SD1.5・SD3・Qwen-Image は、ノードの差し込みまたは対応の記述のみで、実生成は未確認
+- 実生成で確認: SDXL（DWPose、DWPose + Canny の2ユニット）、Anima（any-test-like / depth）、MOSS-Image（color_depth の深度 / canny）、Z-Image Turbo、SD1.5（Canny / OpenPose）、SDXL Union（種類指定）、Flux（Union Pro 2.0 / InstantX Union / InstantX Canny）、Qwen-Image 2512 Fun。SD3・Qwen-Image DiffSynth・Qwen-Image 2.1 Fun は未確認
 - Anima は、構図がプロンプトと食い違うと追従が弱い。「from above」などをプロンプトにも書くと合う（同じシードで比較）
-- 未対応: インペイント用（マスクが必要）、動画用、XL の ControlLLLite
+- **インペイント**: 元画像の上でマスクを塗る（右ボタンで消す）か、白黒画像を読み込む（白 = 描き直す部分。Image Edit のマスクと同じ）。空の latent を元画像の `VAEEncode` + `SetLatentNoiseMask` に置き換えるので、塗っていない部分は残り、出力は元画像の縦横比になる（画素数はワークフローに合わせる）。元から画像で始まるサンプラーは変えない
+- マスク部分の塗り方はモデルの学習方法に合わせる: SD1.5 は -1、SDXL は黒。逆にすると、その部分が白や黒に潰れる（両方を実生成で比較）
+- インペイントの実生成: SD1.5、Union ProMax、NoobAI 2種、Flux（Alimama Beta）、Anima は良好。Kataragi はマスク部分の背景がくすむ
+- `ModelPatchLoader` 専用のファイルが `controlnet` フォルダにあるときは、`model_patches` へ移すよう案内する
+- 未対応: 動画用、XL の ControlLLLite、Z-Image / Qwen-Image 2.1 Fun のインペイント
 
 ---
 

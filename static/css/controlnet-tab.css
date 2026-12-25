@@ -42,8 +42,10 @@
     position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center;
     padding-top: 24px; border: 1px solid var(--wfm-border); border-radius: var(--wfm-radius); overflow: hidden;
 }
-.wfm-cn-image img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.wfm-cn-image img { width: 100%; height: 100%; object-fit: contain; }
 .wfm-cn-image img.wfm-cn-stale { opacity: 0.4; }
+.wfm-cn-mask-box { position: absolute; inset: 24px 0 0; pointer-events: none; }
+.wfm-cn-mask { width: 100%; height: 100%; object-fit: contain; opacity: 0.6; cursor: crosshair; touch-action: none; pointer-events: auto; }
 .wfm-cn-image-title { position: absolute; top: 4px; left: 8px; font-size: 11px; color: var(--wfm-text-secondary); }
 .wfm-cn-empty { padding: 12px; font-size: 12px; color: var(--wfm-text-secondary); text-align: center; }
 .wfm-cn-drop { border: 2px dashed var(--wfm-border); cursor: pointer; }
@@ -57,4 +59,4 @@
 .wfm-cn-check { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 12px; cursor: pointer; }
 .wfm-cn-model { display: flex; gap: 6px; margin-bottom: 8px; }
 .wfm-cn-model > select, .wfm-cn-model > input { flex: 1; min-width: 0; font-size: 12px; }
-.wfm-cn-note { margin-bottom: 8px; font-size: 11px; color: var(--wfm-warning); }
+.wfm-cn-note { margin-bottom: 8px; overflow-wrap: anywhere; font-size: 11px; color: var(--wfm-warning); }

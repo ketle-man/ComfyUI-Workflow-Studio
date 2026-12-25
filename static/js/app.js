@@ -578,6 +578,7 @@ function applyI18nToHtml() {
         "wfm-help-cn-4": "helpCn4",
         "wfm-help-cn-5": "helpCn5",
         "wfm-help-cn-6": "helpCn6",
+        "wfm-help-cn-9": "helpCn9",
         "wfm-help-cn-7": "helpCn7",
         "wfm-help-cn-8": "helpCn8",
         "wfm-help-feeder-title": "helpFeederTitle",

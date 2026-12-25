@@ -1503,7 +1503,7 @@ async function _coreGenerate(silent = false, workflowOverride = null, genOptions
     const workflowStyled = _applyStyleToWorkflow({ ...baseWorkflow });
     const workflowExpanded = await _expandWildcardsInWorkflow(workflowStyled);
     // ControlNet subtab: added last, to this copy only. Override workflows (chat, Gallery) bring their own setup.
-    const workflowForGenerate = workflowOverride ? workflowExpanded : applyControlNetUnits(workflowExpanded);
+    const workflowForGenerate = workflowOverride ? workflowExpanded : await applyControlNetUnits(workflowExpanded);
     // Video workflows (e.g. MiniMax H3) run far longer than a still image — use a longer
     // timeout so a multi-minute generation doesn't get force-rejected mid-run (see
     // comfyWorkflow.isVideoWorkflow and video-tab.js's own 30-minute timeout).
