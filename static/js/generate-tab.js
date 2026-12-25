@@ -2121,6 +2121,16 @@ async function handleGenerate(workflowOverride = null, genOptions = {}) {
 // Initialization
 // ============================================
 
+// モデル一覧の読み込み後に、開いているワークフローの欄を描き直す。一覧より先に開いた
+// ワークフローは、導入済みのモデルも「見つかりません」のまま残るため。
+function _rerenderLoadedWorkflow() {
+    if (!comfyUI.currentAnalysis) return;
+    // 読み込み後に変えた値で描き直す（読み込み時の解析結果のままだと、欄だけ元の値に戻って見える）
+    comfyEditor.syncToWorkflow();
+    comfyUI.currentAnalysis = comfyWorkflow.analyzeWorkflow(comfyUI.currentWorkflow);
+    comfyEditor.renderAll(comfyUI.currentAnalysis, comfyUI.currentWorkflow);
+}
+
 export async function initGenerateTab() {
     // Default to same origin
     comfyUI.updateUrl(window.location.origin);
@@ -2131,6 +2141,7 @@ export async function initGenerateTab() {
         updateStatus(connected);
         if (connected) {
             await comfyEditor.loadModelLists();
+            _rerenderLoadedWorkflow();
             showToast(t("connectedToComfyUI"), "success");
         } else {
             showToast(t("failedToConnect"), "error");
@@ -2140,12 +2151,7 @@ export async function initGenerateTab() {
     // Model refresh
     document.getElementById("wfm-gen-model-refresh-btn")?.addEventListener("click", async () => {
         await comfyEditor.loadModelLists();
-        if (comfyUI.currentAnalysis) {
-            // 読み込み後に変えた値で描き直す（読み込み時の解析結果のままだと、欄だけ元の値に戻って見える）
-            comfyEditor.syncToWorkflow();
-            comfyUI.currentAnalysis = comfyWorkflow.analyzeWorkflow(comfyUI.currentWorkflow);
-            comfyEditor.renderAll(comfyUI.currentAnalysis, comfyUI.currentWorkflow);
-        }
+        _rerenderLoadedWorkflow();
         showToast(t("modelListsRefreshed"), "success");
         _rebuildSamplerList();
         _rebuildSchedulerList();
@@ -2459,6 +2465,7 @@ export async function initGenerateTab() {
     updateStatus(connected);
     if (connected) {
         await comfyEditor.loadModelLists();
+        _rerenderLoadedWorkflow();
         _renderBatchPreview();
     }
 

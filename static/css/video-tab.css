@@ -135,12 +135,13 @@
     gap: 10px;
 }
 
-/* ── Plan: 2行目の追加設定(Width/Height/Turbo Mode/Strength/Steps/Prompt Enhance)。
+/* ── Plan: 2〜3行目の追加設定(Width/Height/Turbo/Prompt Enhance、Context Windows/
+   Latent Upscale/Sparse Attention)。
    basesettingsと同じ見た目だが、ワークフローによって対応する項目が変わる可変集合の
    ため別クラスに分けている ── */
 .wfm-video-plan-extrasettings {
     display: grid;
-    grid-template-columns: repeat(6, 130px);
+    grid-template-columns: repeat(6, minmax(0, 130px));
     gap: 10px;
 }
 

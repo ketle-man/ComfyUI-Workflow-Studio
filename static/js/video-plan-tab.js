@@ -22,7 +22,7 @@ import { t } from "./i18n.js";
 import { escapeHtml, embedPngTextChunk } from "./util.js";
 import { readAllPNGTextChunks } from "./metadata-tab.js";
 import { isVideoFilename, extractLastFrameBlob } from "./video-utils.js";
-import { locateVideoModelNodes, readTemplateDefaults, applyBlockToWorkflow } from "./video-workflow.js";
+import { locateVideoModelNodes, readTemplateDefaults, applyBlockToWorkflow, pruneUnusedSwitchBranches } from "./video-workflow.js";
 import { mountVideoInput } from "./video-input-field.js";
 import { VTEMP_GROUP } from "./gallery-tab.js";
 import { setResultPreview } from "./video-preview.js";
@@ -46,8 +46,35 @@ function _emptyBlock(colorIdx) {
     };
 }
 
-// width/height/turbo_mode/turbo_strength/turbo_steps/prompt_enhanceは、Aspect Ratio/
-// Megapixels/Multipleと同様にPlan全体で共有する値（モデル・LoRA・サンプラー設定に近く、
+// ワークフローによって有無が変わる設定。keyはvideo-workflow.jsのoptions、settingはPlanの
+// base_settings(保存ファイル)の名前。値がnullなら「ワークフローの値のまま」で、書き込まない。
+const _H3_FRAMES = (value) => Math.round((value - 5) / 17) * 17 + 5; // 17n+5しか受け付けない
+const _OPTION_FIELDS = [
+    { key: "turboMode", setting: "turbo_mode", id: "wfm-video-plan-turbo-mode", initial: false },
+    { key: "turboStrength", setting: "turbo_strength", id: "wfm-video-plan-turbo-strength", initial: 1, parse: (v) => Number(v) || 0 },
+    { key: "turboSteps", setting: "turbo_steps", id: "wfm-video-plan-turbo-steps", initial: 8, parse: (v) => Number(v) || 1 },
+    { key: "promptEnhance", setting: "prompt_enhance", id: "wfm-video-plan-prompt-enhance", initial: false },
+    { key: "contextWindows", setting: "context_windows", id: "wfm-video-plan-context-windows", initial: null },
+    { key: "contextLength", setting: "context_length", id: "wfm-video-plan-context-length", initial: null, parse: (v) => Math.max(22, _H3_FRAMES(Number(v) || 124)) },
+    { key: "contextOverlap", setting: "context_overlap", id: "wfm-video-plan-context-overlap", initial: null, parse: (v) => Math.max(5, _H3_FRAMES(Number(v) || 39)) },
+    { key: "latentUpscale", setting: "latent_upscale", id: "wfm-video-plan-latent-upscale", initial: null },
+    { key: "upscaleFactor", setting: "upscale_factor", id: "wfm-video-plan-upscale-factor", initial: null, parse: (v) => Math.min(2, Math.max(1, Number(v) || 1.5)) },
+    { key: "sparseAttention", setting: "sparse_attention", id: "wfm-video-plan-sparse-attention", initial: null },
+];
+
+// Planに値が無い設定を、開いているワークフローの値で埋める。これらの欄が増える前に保存された
+// Plan(legacy)のTurboは、Reference to Video系では使われていなかった値なので同様に置き換える。
+function _fillOptionsFromTemplate(legacy = false) {
+    const nodes = _templateWorkflow ? locateVideoModelNodes(_templateWorkflow) : null;
+    if (!nodes) return;
+    const { options } = readTemplateDefaults(nodes);
+    const replaceAll = legacy && nodes.family === "fasth3";
+    for (const { key, setting } of _OPTION_FIELDS) {
+        if (options[key] != null && (replaceAll || _plan.base_settings[setting] == null)) _plan.base_settings[setting] = options[key];
+    }
+}
+
+// width/heightと_OPTION_FIELDSの設定は、Aspect Ratio/Megapixels/Multipleと同様にPlan全体で共有する値（モデル・LoRA・サンプラー設定に近く、
 // ブロックごとに変える性質のものではない）。ワークフローが対応する項目を持たない場合は
 // UI側で無効化・非ハイライトになるだけで、この既定値はそのまま保持される。
 function _emptyPlanState() {
@@ -58,8 +85,7 @@ function _emptyPlanState() {
         base_settings: {
             aspect_ratio: "", megapixels: 0.2, multiple: 32,
             width: 1280, height: 720,
-            turbo_mode: false, turbo_strength: 1, turbo_steps: 8,
-            prompt_enhance: false,
+            ...Object.fromEntries(_OPTION_FIELDS.map((f) => [f.setting, f.initial])),
         },
         seed_mode: "random",
         seed_value: 0,
@@ -170,10 +196,7 @@ const _FIELD_LABEL_IDS = [
     "wfm-video-plan-seed-value-label",
     "wfm-video-plan-width-label",
     "wfm-video-plan-height-label",
-    "wfm-video-plan-turbo-mode-label",
-    "wfm-video-plan-turbo-strength-label",
-    "wfm-video-plan-turbo-steps-label",
-    "wfm-video-plan-prompt-enhance-label",
+    ..._OPTION_FIELDS.map((f) => `${f.id}-label`),
 ];
 
 function _setFieldActive(id, active) {
@@ -192,18 +215,13 @@ function _updateFieldHighlights() {
     const nodes = _templateWorkflow ? locateVideoModelNodes(_templateWorkflow) : null;
     if (!nodes) {
         _FIELD_LABEL_IDS.forEach((id) => _setFieldActive(id, false));
-        ["wfm-video-plan-width", "wfm-video-plan-height", "wfm-video-plan-turbo-mode",
-            "wfm-video-plan-turbo-strength", "wfm-video-plan-turbo-steps", "wfm-video-plan-prompt-enhance"]
+        ["wfm-video-plan-width", "wfm-video-plan-height", ..._OPTION_FIELDS.map((f) => f.id)]
             .forEach((id) => _setFieldEnabled(id, false));
         return;
     }
     const hasResolution = !!nodes.resolutionNode;
     const hasDirectResolution = nodes.widthIdx !== -1 && nodes.heightIdx !== -1;
     const hasNoiseSeed = nodes.noiseSeedIdx !== -1;
-    const hasTurboMode = nodes.turboModeIdx !== -1;
-    const hasTurboStrength = nodes.turboStrengthIdx !== -1;
-    const hasTurboSteps = nodes.turboStepsIdx !== -1;
-    const hasPromptEnhance = nodes.promptEnhanceIdx !== -1;
 
     // FastH3 OmniRef / Pika-H3-Flex(Reference to Video)では先頭/最終フレームではなく
     // 参照画像(ref_image_0/ref_image_1)として渡る。
@@ -223,17 +241,13 @@ function _updateFieldHighlights() {
     _setFieldActive("wfm-video-plan-seed-value-label", hasNoiseSeed);
     _setFieldActive("wfm-video-plan-width-label", hasDirectResolution);
     _setFieldActive("wfm-video-plan-height-label", hasDirectResolution);
-    _setFieldActive("wfm-video-plan-turbo-mode-label", hasTurboMode);
-    _setFieldActive("wfm-video-plan-turbo-strength-label", hasTurboStrength);
-    _setFieldActive("wfm-video-plan-turbo-steps-label", hasTurboSteps);
-    _setFieldActive("wfm-video-plan-prompt-enhance-label", hasPromptEnhance);
 
     _setFieldEnabled("wfm-video-plan-width", hasDirectResolution);
     _setFieldEnabled("wfm-video-plan-height", hasDirectResolution);
-    _setFieldEnabled("wfm-video-plan-turbo-mode", hasTurboMode);
-    _setFieldEnabled("wfm-video-plan-turbo-strength", hasTurboStrength);
-    _setFieldEnabled("wfm-video-plan-turbo-steps", hasTurboSteps);
-    _setFieldEnabled("wfm-video-plan-prompt-enhance", hasPromptEnhance);
+    _OPTION_FIELDS.forEach(({ key, id }) => {
+        _setFieldActive(`${id}-label`, key in nodes.options);
+        _setFieldEnabled(id, key in nodes.options);
+    });
 }
 
 function _frameFieldHtml(which, filename) {
@@ -451,17 +465,11 @@ function _initBaseSettings() {
     document.getElementById("wfm-video-plan-height")?.addEventListener("change", (e) => {
         _plan.base_settings.height = Number(e.target.value) || 720;
     });
-    document.getElementById("wfm-video-plan-turbo-mode")?.addEventListener("change", (e) => {
-        _plan.base_settings.turbo_mode = e.target.checked;
-    });
-    document.getElementById("wfm-video-plan-turbo-strength")?.addEventListener("change", (e) => {
-        _plan.base_settings.turbo_strength = Number(e.target.value) || 0;
-    });
-    document.getElementById("wfm-video-plan-turbo-steps")?.addEventListener("change", (e) => {
-        _plan.base_settings.turbo_steps = Number(e.target.value) || 1;
-    });
-    document.getElementById("wfm-video-plan-prompt-enhance")?.addEventListener("change", (e) => {
-        _plan.base_settings.prompt_enhance = e.target.checked;
+    _OPTION_FIELDS.forEach(({ setting, id, parse }) => {
+        document.getElementById(id)?.addEventListener("change", (e) => {
+            _plan.base_settings[setting] = parse ? parse(e.target.value) : e.target.checked;
+            if (parse) e.target.value = _plan.base_settings[setting];
+        });
     });
 }
 
@@ -471,19 +479,17 @@ function _applyBaseSettingsToUI() {
     const multEl = document.getElementById("wfm-video-plan-multiple");
     const widthEl = document.getElementById("wfm-video-plan-width");
     const heightEl = document.getElementById("wfm-video-plan-height");
-    const turboModeEl = document.getElementById("wfm-video-plan-turbo-mode");
-    const turboStrengthEl = document.getElementById("wfm-video-plan-turbo-strength");
-    const turboStepsEl = document.getElementById("wfm-video-plan-turbo-steps");
-    const promptEnhanceEl = document.getElementById("wfm-video-plan-prompt-enhance");
     if (aspectEl && _plan.base_settings.aspect_ratio) aspectEl.value = _plan.base_settings.aspect_ratio;
     if (mpEl) mpEl.value = _plan.base_settings.megapixels;
     if (multEl) multEl.value = _plan.base_settings.multiple;
     if (widthEl) widthEl.value = _plan.base_settings.width;
     if (heightEl) heightEl.value = _plan.base_settings.height;
-    if (turboModeEl) turboModeEl.checked = !!_plan.base_settings.turbo_mode;
-    if (turboStrengthEl) turboStrengthEl.value = _plan.base_settings.turbo_strength;
-    if (turboStepsEl) turboStepsEl.value = _plan.base_settings.turbo_steps;
-    if (promptEnhanceEl) promptEnhanceEl.checked = !!_plan.base_settings.prompt_enhance;
+    _OPTION_FIELDS.forEach(({ setting, id, parse }) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (parse) el.value = _plan.base_settings[setting] ?? el.defaultValue;
+        else el.checked = !!_plan.base_settings[setting];
+    });
 }
 
 async function _populateAspectRatioOptions() {
@@ -534,10 +540,9 @@ export async function loadWorkflowIntoVideoEditor(workflow, filename) {
     if (defaults.multiple != null) _plan.base_settings.multiple = defaults.multiple;
     if (defaults.width != null) _plan.base_settings.width = defaults.width;
     if (defaults.height != null) _plan.base_settings.height = defaults.height;
-    if (defaults.turboMode != null) _plan.base_settings.turbo_mode = defaults.turboMode;
-    if (defaults.turboStrength != null) _plan.base_settings.turbo_strength = defaults.turboStrength;
-    if (defaults.turboSteps != null) _plan.base_settings.turbo_steps = defaults.turboSteps;
-    if (defaults.promptEnhance != null) _plan.base_settings.prompt_enhance = defaults.promptEnhance;
+    _OPTION_FIELDS.forEach(({ key, setting }) => {
+        if (defaults.options[key] != null) _plan.base_settings[setting] = defaults.options[key];
+    });
 
     const block = _plan.blocks[0];
     block.prompt = defaults.prompt;
@@ -590,6 +595,9 @@ async function _loadPlanWorkflow() {
         _templateFilename = filename;
         const nameEl = document.getElementById("wfm-video-wf-name");
         if (nameEl) nameEl.textContent = filename;
+        _fillOptionsFromTemplate(_plan.legacyOptions);
+        _plan.legacyOptions = false;
+        _applyBaseSettingsToUI();
         _renderBlockEditor();
         showToast(t("videoWorkflowLoaded", filename), "success");
     } catch (err) {
@@ -780,19 +788,16 @@ async function _runVideoPlanBatch() {
                 multiple: _plan.base_settings.multiple,
                 width: _plan.base_settings.width,
                 height: _plan.base_settings.height,
-                turboMode: _plan.base_settings.turbo_mode,
-                turboStrength: _plan.base_settings.turbo_strength,
-                turboSteps: _plan.base_settings.turbo_steps,
-                promptEnhance: _plan.base_settings.prompt_enhance,
+                options: Object.fromEntries(_OPTION_FIELDS.map((f) => [f.key, _plan.base_settings[f.setting]])),
                 firstImageFilename,
                 lastImageFilename: block.last_image_filename || null,
                 inputVideoFilename: block.input_video_filename || null,
             });
 
             try {
-                const apiWorkflow = await comfyWorkflow.convertUiToApi(clone);
+                const apiWorkflow = pruneUnusedSwitchBranches(await comfyWorkflow.convertUiToApi(clone));
                 // Same template for every block, so asking once is enough
-                const modelSubs = i === 0 ? comfyWorkflow.getLastModelSubstitutions() : [];
+                const modelSubs = i === 0 ? comfyWorkflow.getLastModelSubstitutions(apiWorkflow) : [];
                 if (modelSubs.length > 0 && !window.confirm(t("videoConfirmModelSubstituted", modelSubs))) {
                     _aborted = true;
                     break;
@@ -1022,11 +1027,14 @@ function _applyPlanData(filename, data) {
         multiple: data.base_settings?.multiple ?? 32,
         width: data.base_settings?.width ?? 1280,
         height: data.base_settings?.height ?? 720,
-        turbo_mode: data.base_settings?.turbo_mode ?? false,
-        turbo_strength: data.base_settings?.turbo_strength ?? 1,
-        turbo_steps: data.base_settings?.turbo_steps ?? 8,
-        prompt_enhance: data.base_settings?.prompt_enhance ?? false,
+        ...Object.fromEntries(_OPTION_FIELDS.map((f) => [f.setting, data.base_settings?.[f.setting] ?? f.initial])),
     };
+    // 記録されたワークフローを後から開く場合に備えて残す(_loadPlanWorkflow)
+    _plan.legacyOptions = !("context_windows" in (data.base_settings || {}));
+    if (_templateWorkflow && (!_plan.workflowFilename || _plan.workflowFilename === _templateFilename)) {
+        _fillOptionsFromTemplate(_plan.legacyOptions);
+        _plan.legacyOptions = false;
+    }
     _plan.seed_mode = data.seed_mode || "random";
     _plan.seed_value = data.seed_value ?? 0;
     _plan.blocks = (Array.isArray(data.blocks) && data.blocks.length > 0) ? data.blocks : [_emptyBlock(0)];
@@ -1089,7 +1097,9 @@ export async function openSavedVideoPlan(filename) {
 
 function _clearPlan() {
     if (!window.confirm(t("videoConfirmClearPlan"))) return;
-    _plan = _emptyPlanState();
+    // 設定欄は画面に残るので、値もそのまま引き継ぐ(初期値に戻すと、表示と違う値で生成される)
+    const { base_settings } = _plan;
+    _plan = { ..._emptyPlanState(), base_settings };
     _selectedBlockId = _plan.blocks[0].id;
     _syncNoteAndSeedUI();
     _renderTimeline();

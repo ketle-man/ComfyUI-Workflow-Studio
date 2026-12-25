@@ -2,6 +2,26 @@
 
 ---
 
+## v0.12.6（2026-12-25）
+
+### Video Plan: MiniMax H3 の高速化設定
+
+- 設定欄に Context Windows（Window Length / Overlap）、Latent Upscale（Upscale Factor）、Sparse Attention を追加。Turbo Mode / Strength / Steps は R2V 系の公式テンプレート（R2V、Character Swap、Multiframe Reference、Fun ControlNet Union）でも効く
+- R2V 系はサブグラフを使わず、`PrimitiveBoolean` → `ComfySwitchNode` で切り替える。未接続の同名ノードを含むテンプレートがあるため、題名ではなくスイッチの `on_true` につながるノードで役割を決める（`_locateSwitchOptions`）
+- Sparse Attention は切り替え用の入力が無いので、`BlockSparseAttention` のバイパスで切り替える
+- 書き込み先は `locateVideoModelNodes()` の `options`、画面側は `video-plan-tab.js` の `_OPTION_FIELDS` にまとめた。欄を足すときは両方に1行ずつ足す
+- 以前保存した Plan に無い設定は、ワークフローの値を使う。R2V 系では、以前は使われていなかった Plan の Turbo の値もワークフローの値に置き換える
+- **オフの機能のモデルが無いと実行できなかった**: ComfyUI はスイッチの使わない側も検査するため、公式の T2V / I2V はアップスケールを使わなくてもアップスケーラーが無いと拒否された。Video Plan は送信前に、オフ側のノードを外す（`pruneUnusedSwitchBranches`）。生成した動画に記録されるワークフローにも、オフ側は含まれない。生成UIは未対応
+- Plan の Clear で内部の設定だけ初期値に戻り、画面の表示と違う値で生成されていたのを修正
+
+**確認**: 公式テンプレートと手持ちのファイルで旧版と比べ、変換結果の差は R2V 系の Turbo だけ。実生成（RTX 4070 12GB、608×352）: T2V 3秒 Turbo 8ステップ（アップスケーラー未導入の状態で成功）、Latent Upscale 1.5倍（896×512 で出力）、Context Windows 56 / 22（2区間に分かれることをログで確認）、R2V Turbo（R2V 用モデルが無いため FL2VA 本体と FL2V 用 4step LoRA で配線のみ確認）、FastH3 OmniRef 5秒 0.4MP の Sparse Attention オン / オフ（サンプリング 49秒 / 64秒、各1回）
+
+### 生成UI: 導入済みのモデルが「見つかりません」と出たままになる
+
+- ページを開いた直後、モデル一覧の読み込みが終わる前にワークフローを開くと、一覧がそろっても警告が消えなかった。起動時と Connect の後に描き直す（更新ボタンと同じ処理）。入力途中のプロンプトは残る
+
+---
+
 ## v0.12.5（2026-12-24）
 
 ### 生成UI: ControlNet の選択と設定
@@ -51,7 +71,7 @@ ComfyUI v0.50.0 と公式テンプレート（v0.11.145）を実コードに通�
 
 1. （v0.12.5 で対応）**Fun ControlNet の操作欄**: `ModelPatchLoader`（ControlNet 本体の選択）と `MiniMaxH3FunControlNetApply`（`strength` / `start_percent` / `end_percent`）を生成UIに出す。今の解析はどちらも ControlNet として拾わない。Z-Image / Qwen の `ModelPatchLoader` にも効く
 2. （v0.12.5 で対応）**制御用・参照用の動画の選択**: `LoadVideo` の入力欄が生成UIと Video Plan に無い。ControlNet、Character Swap、動画参照で必要
-3. **高速化の設定を Video Plan に出す**: R2V 系の Turbo（`PrimitiveBoolean` + `ComfySwitchNode` の構成）、2段階アップスケール、Context Windows（長尺）、Sparse Attention（`BlockSparseAttention`）
+3. （v0.12.6 で対応）**高速化の設定を Video Plan に出す**: R2V 系の Turbo（`PrimitiveBoolean` + `ComfySwitchNode` の構成）、2段階アップスケール、Context Windows（長尺）、Sparse Attention（`BlockSparseAttention`）
 
 **優先度 低・見送り**
 

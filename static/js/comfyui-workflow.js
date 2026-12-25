@@ -686,8 +686,10 @@ export const comfyWorkflow = {
 
     // Replaced model files only (checkpoint / UNET / LoRA / VAE / text encoder / ControlNet...),
     // one entry per file: the result differs a lot from what the workflow's author intended.
-    getLastModelSubstitutions() {
+    // Pass the API workflow to ignore nodes that were pruned from it after the conversion.
+    getLastModelSubstitutions(api = null) {
         const byName = new Map(_lastComboSubstitutions
+            .filter((s) => !api || s.nodeId in api)
             .filter((s) => s.input === "ckpt_name" || _MODEL_FILE_RE.test(String(s.original)))
             .map((s) => [`${s.input}\n${s.original}`, s]));
         return [...byName.values()];

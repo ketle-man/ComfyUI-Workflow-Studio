@@ -26,6 +26,9 @@ const _DEFAULT_WIDGET_ORDER = {
     PrimitiveString: ["value"],
     PrimitiveFloat: ["value"],
     PrimitiveInt: ["value"],
+    PrimitiveBoolean: ["value"],
+    LoraLoaderModelOnly: ["lora_name", "strength_model"],
+    MiniMaxH3ContextWindows: ["context_length", "context_overlap"],
 };
 
 // 上と同じ並び順ルールで、名前から直接インデックスを引く版（ResolutionSelectorや
@@ -87,6 +90,71 @@ function _writeValue(nodes, node, idx, value) {
     const name = nodes.portNames[idx];
     (node.widgets_values_named ||= {})[name] = value;
     if (node.widgets_values?.length === nodes.portNames.length) node.widgets_values[idx] = value;
+}
+
+// Planの任意設定(Turbo/Context Windows/2段階アップスケール/Sparse Attention/Prompt Enhance)の
+// 書き込み先。{ node, idx } はwidgetの値、{ node, bypass: true } はノードのバイパスで切り替える。
+// ワークフローに無い設定はキー自体を持たず、UI側で無効化される。
+function _readOption(nodes, { node, idx, bypass }) {
+    return bypass ? node.mode !== 4 : _readValue(nodes, node, idx);
+}
+
+function _writeOption(nodes, { node, idx, bypass }, value) {
+    if (bypass) node.mode = value ? 0 : 4;
+    else _writeValue(nodes, node, idx, value);
+}
+
+// BlockSparseAttentionは切り替え用の入力を持たないため、ノードのバイパスを使う。
+function _sparseAttentionOption(graphNodes) {
+    const node = (graphNodes || []).find((n) => n.type === "BlockSparseAttention" && n.mode !== 2);
+    return node ? { node, bypass: true } : null;
+}
+
+// 見つかった設定だけを残す
+const _compactOptions = (options) => Object.fromEntries(Object.entries(options).filter(([, target]) => target));
+
+// サブグラフを使わないReference to Video系の公式テンプレートは、PrimitiveBoolean→
+// ComfySwitchNodeで機能を切り替える。同じ題名の未接続ノードを含むものがあるため、題名では
+// なく「on_true側に何がつながっているか」で役割を決める。
+function _locateSwitchOptions(workflow, sourceOf) {
+    const target = (node, name) => {
+        const idx = widgetIndex(node, name);
+        const linked = (node?.inputs || []).some((i) => i.name === name && i.link != null);
+        return idx !== -1 && !linked && Array.isArray(node.widgets_values) ? { node, idx } : null;
+    };
+    const active = (node) => node && node.mode !== 4 && node.mode !== 2;
+    const switches = workflow.nodes
+        .filter((n) => n.type === "ComfySwitchNode" && active(n))
+        .map((n) => ({ flag: sourceOf(n, "switch"), on: sourceOf(n, "on_true") }))
+        .filter(({ flag, on }) => active(flag) && flag.type === "PrimitiveBoolean" && active(on));
+
+    // Turbo: 同じスイッチがLoRAとステップ数の両方を切り替える
+    const steps = switches.find((s) => s.on.type === "PrimitiveInt"
+        && switches.some((l) => l.flag === s.flag && l.on.type === "LoraLoaderModelOnly"));
+    const lora = steps && switches.find((s) => s.flag === steps.flag && s.on.type === "LoraLoaderModelOnly");
+    const windows = switches.find((s) => s.on.type === "MiniMaxH3ContextWindows");
+    const upscaleOf = (s) => {
+        const latent = sourceOf(s.on, "latent_image");
+        return latent?.type === "MiniMaxH3LatentUpscaleWithModel" ? latent : null;
+    };
+    const upscale = switches.find(upscaleOf);
+    // 倍率は幅の計算式(ComfyMathExpression)に入るPrimitiveFloat。高さも同じノードを使うときだけ扱う。
+    const factorOf = (input) => {
+        const src = sourceOf(sourceOf(upscaleOf(upscale), input), "values.b");
+        return src?.type === "PrimitiveFloat" ? src : null;
+    };
+    const factor = upscale && factorOf("width");
+
+    return {
+        turboMode: steps && target(steps.flag, "value"),
+        turboStrength: steps && target(lora.on, "strength_model"),
+        turboSteps: steps && target(steps.on, "value"),
+        contextWindows: windows && target(windows.flag, "value"),
+        contextLength: windows && target(windows.on, "context_length"),
+        contextOverlap: windows && target(windows.on, "context_overlap"),
+        latentUpscale: upscale && target(upscale.flag, "value"),
+        upscaleFactor: factor && factor === factorOf("height") ? target(factor, "value") : null,
+    };
 }
 
 function _detectVideoSubgraph(workflow) {
@@ -184,7 +252,10 @@ function _locateFastH3Nodes(workflow) {
         loadImageNode, lastLoadImageNode, resolutionNode,
         firstFrameSlot, lastFrameSlot, promptIdx, durationIdx,
         widthIdx, heightIdx, noiseSeedIdx: hasRandomNoise ? 0 : -1,
-        turboModeIdx: -1, turboStrengthIdx: -1, turboStepsIdx: -1, promptEnhanceIdx: -1,
+        options: _compactOptions({
+            ..._locateSwitchOptions(workflow, sourceOf),
+            sparseAttention: _sparseAttentionOption(workflow.nodes),
+        }),
         // 参照画像は任意(0枚でも可)。PlanでNone/Clearにした欄は、テンプレートのLoadImageが
         // 接続されていても外す — 外さないとUI上は未指定なのにテンプレートの画像が使われてしまう。
         disconnectUnsetFrames: true,
@@ -231,12 +302,26 @@ function _locateModelNodes(workflow) {
     // 呼び出し側(UI)はその項目を無効化・非ハイライトにする。
     // noise_seedはLTX-2.5のText to Videoだけlabel="seed"を持つため、nameで探す。
     const noiseSeedIdx = portNames.indexOf("noise_seed");
+    const isLinked = (p) => instanceNode.inputs?.[slotOf(p)]?.link != null;
+    const option = (...labels) => {
+        const p = port(...labels);
+        const idx = idxOf(p);
+        return idx !== -1 && !isLinked(p) ? { node: instanceNode, idx } : null;
+    };
     // MiniMax H3は"turbo_mode"、Wan2.2は"enable_turbo_mode" — 同じ意味のトグルをUI上は
     // 1つのフィールドとして兼用するため、どちらか見つかった方を使う。
-    const turboModeIdx = idxOf(port("turbo_mode", "enable_turbo_mode"));
-    const turboStrengthIdx = idxOf(port("turbo_model_strength"));
-    const turboStepsIdx = idxOf(port("turbo_steps"));
-    const promptEnhanceIdx = idxOf(port("prompt_enhance"));
+    const options = _compactOptions({
+        turboMode: option("turbo_mode", "enable_turbo_mode"),
+        turboStrength: option("turbo_model_strength"),
+        turboSteps: option("turbo_steps"),
+        promptEnhance: option("prompt_enhance"),
+        contextWindows: option("enable_context_windows"),
+        contextLength: option("context_length"),
+        contextOverlap: option("context_overlap"),
+        latentUpscale: option("enable_latent_upscale"),
+        upscaleFactor: option("upscale_factor"),
+        sparseAttention: _sparseAttentionOption(sgDef.nodes),
+    });
 
     const findLinkedNode = (targetSlot) => {
         if (targetSlot === -1) return null;
@@ -265,7 +350,6 @@ function _locateModelNodes(workflow) {
 
     // width/heightが他ノード(ResolutionSelectorや画像サイズの取得など)に接続されていると、値を
     // 書いても実行時に接続元の出力が使われる。未接続のワークフローでのみ直接編集できる。
-    const isLinked = (p) => instanceNode.inputs?.[slotOf(p)]?.link != null;
     const widthIdx = isLinked(widthPort) ? -1 : idxOf(widthPort);
     const heightIdx = isLinked(heightPort) ? -1 : idxOf(heightPort);
 
@@ -273,7 +357,7 @@ function _locateModelNodes(workflow) {
         family, sgDef, portNames, instanceNode, promptNode: instanceNode, durationNode: instanceNode, durationAsFrames: false,
         loadImageNode, lastLoadImageNode, resolutionNode,
         firstFrameSlot, lastFrameSlot, promptIdx, durationIdx,
-        widthIdx, heightIdx, noiseSeedIdx, turboModeIdx, turboStrengthIdx, turboStepsIdx, promptEnhanceIdx,
+        widthIdx, heightIdx, noiseSeedIdx, options,
     };
 }
 
@@ -284,7 +368,7 @@ export function readTemplateDefaults(nodes) {
     const {
         family, instanceNode, promptNode, durationNode, durationAsFrames, resolutionNode, loadImageNode, lastLoadImageNode,
         promptIdx, durationIdx,
-        widthIdx, heightIdx, noiseSeedIdx, turboModeIdx, turboStrengthIdx, turboStepsIdx, promptEnhanceIdx,
+        widthIdx, heightIdx, noiseSeedIdx, options,
     } = nodes;
     const rawDuration = _readValue(nodes, durationNode, durationIdx);
     const arIdx = widgetIndex(resolutionNode, "aspect_ratio");
@@ -311,14 +395,7 @@ export function readTemplateDefaults(nodes) {
         height: heightIdx !== -1 ? _readValue(nodes, instanceNode, heightIdx) : null,
         hasNoiseSeed: noiseSeedIdx !== -1,
         noiseSeed: (noiseSeedIdx !== -1 && family !== "fasth3") ? _readValue(nodes, instanceNode, noiseSeedIdx) : null,
-        hasTurboMode: turboModeIdx !== -1,
-        turboMode: turboModeIdx !== -1 ? _readValue(nodes, instanceNode, turboModeIdx) : null,
-        hasTurboStrength: turboStrengthIdx !== -1,
-        turboStrength: turboStrengthIdx !== -1 ? _readValue(nodes, instanceNode, turboStrengthIdx) : null,
-        hasTurboSteps: turboStepsIdx !== -1,
-        turboSteps: turboStepsIdx !== -1 ? _readValue(nodes, instanceNode, turboStepsIdx) : null,
-        hasPromptEnhance: promptEnhanceIdx !== -1,
-        promptEnhance: promptEnhanceIdx !== -1 ? _readValue(nodes, instanceNode, promptEnhanceIdx) : null,
+        options: Object.fromEntries(Object.entries(options).map(([key, target]) => [key, _readOption(nodes, target)])),
     };
 }
 
@@ -389,7 +466,7 @@ export function applyBlockToWorkflow(clone, nodes, params) {
     const {
         instanceNode, promptNode, durationNode, durationAsFrames, resolutionNode, loadImageNode, lastLoadImageNode,
         promptIdx, durationIdx, firstFrameSlot, lastFrameSlot,
-        widthIdx, heightIdx, turboModeIdx, turboStrengthIdx, turboStepsIdx, promptEnhanceIdx,
+        widthIdx, heightIdx, options,
     } = nodes;
 
     _writeValue(nodes, promptNode, promptIdx, params.prompt || "");
@@ -409,10 +486,9 @@ export function applyBlockToWorkflow(clone, nodes, params) {
     // noise_seedはここでは書かない — comfyUI.generate()がAPI変換後のワークフロー全体から
     // "noise_seed"/"seed"キーを持つ全ノードを一括で上書きする(applySeedToWorkflow)ため、
     // ここで書いてもその後必ず上書きされる。Plan全体のシード管理は引き続きそちら任せでよい。
-    if (turboModeIdx !== -1 && params.turboMode != null) _writeValue(nodes, instanceNode, turboModeIdx, params.turboMode);
-    if (turboStrengthIdx !== -1 && params.turboStrength != null) _writeValue(nodes, instanceNode, turboStrengthIdx, params.turboStrength);
-    if (turboStepsIdx !== -1 && params.turboSteps != null) _writeValue(nodes, instanceNode, turboStepsIdx, params.turboSteps);
-    if (promptEnhanceIdx !== -1 && params.promptEnhance != null) _writeValue(nodes, instanceNode, promptEnhanceIdx, params.promptEnhance);
+    for (const [key, target] of Object.entries(options)) {
+        if (params.options?.[key] != null) _writeOption(nodes, target, params.options[key]);
+    }
 
     if (params.firstImageFilename) {
         if (loadImageNode) {
@@ -443,10 +519,42 @@ export function applyBlockToWorkflow(clone, nodes, params) {
     // instance's widget values (widgets_values_named), and convertUiToApi() prefers that
     // copy. Without mirroring the writes above into it, the template's own prompt /
     // duration / turbo values were sent instead of the Plan's (e.g. minimax_turbo.json).
-    new Set([instanceNode, promptNode, durationNode, resolutionNode, loadImageNode, lastLoadImageNode, nodes.loadVideoNode]).forEach((node) => {
+    new Set([instanceNode, promptNode, durationNode, resolutionNode, loadImageNode, lastLoadImageNode, nodes.loadVideoNode,
+        ...Object.values(options).filter((o) => !o.bypass).map((o) => o.node)]).forEach((node) => {
         // A subgraph instance was already written by name (_writeValue)
         if (!nodes.portNames || node !== instanceNode) _syncNamedWidgetValues(node);
     });
+}
+
+// API形式のワークフローから、オフにした機能(ComfySwitchNodeの使われない側)のノードを外す。
+// ComfyUIは使わない側のモデルの有無も検査するため、残すと「アップスケールはオフなのに
+// アップスケーラーが無くて実行できない」ことになる。apiを直接書き換える。
+export function pruneUnusedSwitchBranches(api) {
+    const isLink = (v) => Array.isArray(v) && v.length === 2 && api[v[0]];
+    const constantOf = (v) => {
+        const value = isLink(v) && api[v[0]].class_type === "PrimitiveBoolean" ? api[v[0]].inputs.value : v;
+        return typeof value === "boolean" ? value : null;
+    };
+    const orphans = [];
+    for (const node of Object.values(api)) {
+        if (node.class_type !== "ComfySwitchNode") continue;
+        const on = constantOf(node.inputs.switch);
+        if (on === null) continue;
+        const unused = on ? "on_false" : "on_true";
+        if (isLink(node.inputs[unused])) orphans.push(node.inputs[unused][0]);
+        delete node.inputs[unused];
+    }
+    // 出力先を失ったノードだけを、上流へたどって消す(元から出力先の無い保存ノードなどは残る)
+    while (orphans.length) {
+        const id = String(orphans.pop());
+        if (!api[id]) continue;
+        const used = Object.values(api).some((n) => Object.values(n.inputs || {}).some((v) => isLink(v) && String(v[0]) === id));
+        if (used) continue;
+        const sources = Object.values(api[id].inputs || {}).filter(isLink).map((v) => v[0]);
+        delete api[id];
+        orphans.push(...sources);
+    }
+    return api;
 }
 
 function _syncNamedWidgetValues(node) {
