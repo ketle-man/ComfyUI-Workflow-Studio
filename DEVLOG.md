@@ -2,6 +2,18 @@
 
 ---
 
+## v0.14.1（2026-12-26）
+
+### 修正: ControlNet用サンプルのPNGを取り込めない
+
+`workflows/ws_cn_*.png` にワークフローの埋め込み（tEXt `workflow`）がなく、ワークフロータブの「インポート」で「No ComfyUI metadata found in PNG」になった（`.json` は可）。10枚すべてに埋め込みを追加し、取り込みAPIで確認した。v0.14.0 のみ該当。
+
+### マニュアル
+
+日英を v0.14.0 版に改訂（5-12 ControlNetサブタブ ほか）。
+
+---
+
 ## v0.14.0（2026-12-25）
 
 ### 生成UI: ControlNet サブタブ
@@ -36,7 +48,6 @@ ComfyUI-CNCC の画面をもとに、生成UIへ ControlNet サブタブを追�
 - Qwen-Image DiffSynth の canny / depth は、Qwen-Image 2512 では強さ 1 だと効きが弱く、2 で構図に沿う（ControlNet なし・1・2 を同じシードで比較）
 - 未対応: 動画用、XL の ControlLLLite
 - **サンプル**: `workflows/ws_cn_*.json` を10本追加（SD1.5 / SDXL / FLUX.1 dev / Anima / MOSS-Image / Qwen-Image 2512 は1本、Z-Image と Qwen-Image 2.1 は通常版と Turbo）。ControlNet のノードは入れず、使うファイルの配布元・置き場所・強さの目安をメモに書いた。ComfyUI 本体の `graphToPrompt()` と WFS の変換結果が、手元に無いモデル名の差し替えを除いて一致することを確認。10本とも、対応する ControlNet（MOSS-Image は深度、ほかは Canny）を差し込んで実生成し、構図に沿うことを確認（SD1.5・SDXL・FLUX.1 dev・Anima のベースモデルは手元の同系統で代用）
-- v0.14.0 のリリース後の修正: サンプルの `.png` にワークフローの埋め込みがなく、ワークフロータブの「インポート」で取り込めなかった（`.json` は可）。埋め込みを追加し、取り込みAPIで10本とも確認
 
 ---
 
