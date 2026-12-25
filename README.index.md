@@ -10,7 +10,7 @@ A comprehensive workflow, asset management, and generation UI plugin for [ComfyU
 
 - Workflow, model, image, and prompt management
 - AI-powered prompt writing assistance, translation, and tag generation
-- File drop & Gallery-linked metadata viewing — inspect and reuse generation settings instantly
+- File drop & Gallery-linked metadata viewing — inspect and reuse generation settings instantly. Works with local models, partner API nodes (model name, prompt, seed) and helper models such as ControlNet, CLIP Vision and upscalers
 - Semantic image search in the Gallery — find images by describing them, or list images similar to a selected one
 
 **⚡ GenerateUI** — a productivity-focused generation tab connected to every other tab

@@ -7,6 +7,7 @@
 import { t } from "./i18n.js";
 import { escapeHtml } from "./util.js";
 import { comfyWorkflow } from "./comfyui-workflow.js";
+import { enrichMetadata, enrichPrompts } from "./metadata-extra.js";
 
 // ── File size limit ───────────────────────────────────────────
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
@@ -355,7 +356,7 @@ function resolveEditPlusText(mode, textEdit, text1, text2) {
 
 export function extractPrompts(wf) {
     if (!wf || typeof wf !== "object") return { positives: [], negatives: [] };
-    return Array.isArray(wf.nodes) ? extractPromptsLiteGraph(wf) : extractPromptsAPI(wf);
+    return Array.isArray(wf.nodes) ? extractPromptsLiteGraph(wf) : enrichPrompts(extractPromptsAPI(wf), wf);
 }
 
 // LiteGraph形式: リンクを辿ってテキストを解決（ComfySwitchNode等の中継ノードにも対応）
@@ -673,7 +674,8 @@ function extractPromptsAPI(wf) {
             // TextEncodeFibo2(Fibo 2.0)も同形。promptはPreviewAny→プロンプト強化スイッチ経由でリンクされる。
             if (srcNode?.class_type === "TextEncodeMageFlowEdit" || srcNode?.class_type === "TextEncodeBooguEdit"
                 || srcNode?.class_type === "TextEncodeFibo2" || srcNode?.class_type === "PH3ImageConditioning"
-                || srcNode?.class_type === "MiniMaxH3ImageConditioning") {
+                || srcNode?.class_type === "MiniMaxH3ImageConditioning"
+                || (/TextEncode/.test(srcNode?.class_type ?? "") && "negative_prompt" in (srcNode.inputs ?? {}))) {
                 const raw = isPos ? srcNode.inputs?.prompt : srcNode.inputs?.negative_prompt;
                 const text = Array.isArray(raw) ? resolveLinkedText(wf, raw[0], raw[1] ?? 0) : raw;
                 if (text && typeof text === "string") { if (isPos) pos.add(text); else neg.add(text); }
@@ -822,6 +824,8 @@ export async function extractAllMetadata(file) {
         // LoRA stack rows (DynamicGroup) are only addressable by name after conversion
         const hasLoraStack = Object.values(apiWf || {}).some((n) => /^LoadLora(Model|TextEncoder)$/.test(n?.class_type));
         const base = { source, checkpoints: extractCheckpoints(wf), vaes: extractVAEs(wf), diffusionModels: extractDiffusionModels(wf), textEncoders: extractTextEncoders(wf), loras: extractLoRAs(hasLoraStack ? apiWf : wf), samplerSettings: extractSamplerSettings(apiWf), ...extractPrompts(wf) };
+        // 登録の無いノード（パートナーAPI、補助モデルなど）のモデル・プロンプト・設定を補う
+        enrichMetadata(base, apiWf);
         // MarkdownNote からモデル情報を補完（subgraph形式の flux/qwen/z-image など）。
         // API変換後は nodes 情報が失われるため、常に元のUI形式ワークフローから抽出する。
         const mdm = extractMarkdownNoteModels(originalWf);
@@ -895,6 +899,13 @@ function buildModelItem(label) {
     return el;
 }
 
+function buildOtherModelItem({ name, kind }) {
+    const el = buildModelItem(name);
+    el.title = `${kind}: ${name}`;
+    el.insertAdjacentHTML("beforeend", `<span class="wfm-meta-item-badge">${escapeHtml(kind)}</span>`);
+    return el;
+}
+
 function buildLoRAItem(lora) {
     const el = document.createElement("div");
     el.className = "wfm-meta-item";
@@ -956,6 +967,7 @@ export function initMetadataTab() {
     const diffSection = document.getElementById("wfm-meta-diff-section");
     const teSection = document.getElementById("wfm-meta-te-section");
     const loraSection = document.getElementById("wfm-meta-lora-section");
+    const otherSection = document.getElementById("wfm-meta-other-section");
     const promptSection = document.getElementById("wfm-meta-prompt-section");
 
     const ckptList = document.getElementById("wfm-meta-ckpt-list");
@@ -963,6 +975,7 @@ export function initMetadataTab() {
     const diffList = document.getElementById("wfm-meta-diff-list");
     const teList = document.getElementById("wfm-meta-te-list");
     const loraList = document.getElementById("wfm-meta-lora-list");
+    const otherList = document.getElementById("wfm-meta-other-list");
     const promptList = document.getElementById("wfm-meta-prompt-list");
     const promptFull = document.getElementById("wfm-meta-prompt-full");
     const promptFullLabel = document.getElementById("wfm-meta-prompt-full-label");
@@ -996,6 +1009,7 @@ export function initMetadataTab() {
         "wfm-meta-diff-section": "metaSectionDiff",
         "wfm-meta-te-section": "metaSectionTe",
         "wfm-meta-lora-section": "metaSectionLora",
+        "wfm-meta-other-section": "metaSectionOther",
         "wfm-meta-prompt-section": "metaSectionPrompt",
         "wfm-meta-settings-section": "metaSectionSettings",
         "wfm-meta-nb-section": "metaSectionNanobanana",
@@ -1036,8 +1050,8 @@ export function initMetadataTab() {
     }
 
     function clearAll() {
-        [ckptList, vaeList, diffList, teList, loraList, promptList].forEach(l => { if (l) l.innerHTML = ""; });
-        [ckptSection, vaeSection, diffSection, teSection, loraSection, promptSection].forEach(s => { if (s) s.classList.add("wfm-meta-section-empty"); });
+        [ckptList, vaeList, diffList, teList, loraList, otherList, promptList].forEach(l => { if (l) l.innerHTML = ""; });
+        [ckptSection, vaeSection, diffSection, teSection, loraSection, otherSection, promptSection].forEach(s => { if (s) s.classList.add("wfm-meta-section-empty"); });
         if (promptFull) promptFull.value = "";
         if (promptFullLabel) promptFullLabel.textContent = "";
         renderSettings(null, null);
@@ -1181,6 +1195,7 @@ export function initMetadataTab() {
         renderSection(diffSection, diffList, meta.diffusionModels, n => buildModelItem(n));
         renderSection(teSection, teList, meta.textEncoders, n => buildModelItem(n));
         renderSection(loraSection, loraList, meta.loras, l => buildLoRAItem(l));
+        if (otherSection && otherList) renderSection(otherSection, otherList, meta.otherModels ?? [], buildOtherModelItem);
         renderSettings(meta.samplerSettings, dims);
 
         // Prompts
@@ -1259,7 +1274,7 @@ export function initMetadataTab() {
     fileInput.addEventListener("change", () => { handleFile(fileInput.files?.[0]); fileInput.value = ""; });
 
     // Prevent scroll passthrough in lists
-    [ckptList, vaeList, diffList, teList, loraList, promptList].forEach(l => {
+    [ckptList, vaeList, diffList, teList, loraList, otherList, promptList].forEach(l => {
         if (l) l.addEventListener("wheel", e => e.stopPropagation(), { passive: true });
     });
 

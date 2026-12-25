@@ -3153,7 +3153,8 @@ function _extractPromptsAPI(wf) {
             // TextEncodeFibo2(Fibo 2.0)も同形。promptはPreviewAny→プロンプト強化スイッチ経由でリンクされる。
             if (srcNode?.class_type === "TextEncodeMageFlowEdit" || srcNode?.class_type === "TextEncodeBooguEdit"
                 || srcNode?.class_type === "TextEncodeFibo2" || srcNode?.class_type === "PH3ImageConditioning"
-                || srcNode?.class_type === "MiniMaxH3ImageConditioning") {
+                || srcNode?.class_type === "MiniMaxH3ImageConditioning"
+                || (/TextEncode/.test(srcNode?.class_type ?? "") && "negative_prompt" in (srcNode.inputs ?? {}))) {
                 const raw = isPos ? srcNode.inputs?.prompt : srcNode.inputs?.negative_prompt;
                 const txt = Array.isArray(raw) ? _resolveLinkedText(wf, raw[0], raw[1] ?? 0) : raw;
                 if (txt && typeof txt === "string") { if (isPos) pos.add(txt); else neg.add(txt); }
@@ -3266,6 +3267,13 @@ async function _extractAllMetadata(file) {
             } catch { /* 変換失敗時は元のUI形式のまま抽出（既存ロジックにフォールバック） */ }
         }
         const base = { source, checkpoints: _extractCheckpoints(wf), vaes: _extractVAEs(wf), diffusionModels: _extractDiffusionModels(wf), textEncoders: _extractTextEncoders(wf), loras: _extractLoRAs(wf), ..._extractPrompts(wf) };
+        // 登録の無いノード（パートナーAPI、補助モデルなど）を補う。SPAのMetadataタブと同じ処理を使う
+        try {
+            const { enrichMetadata } = await import("/wfm_static/js/metadata-extra.js");
+            let apiWf = wf;
+            if (Array.isArray(wf?.nodes)) apiWf = await _wfmConvertUiToApi(wf);
+            enrichMetadata(base, apiWf);
+        } catch { /* 補完できなくても、従来の抽出結果は表示する */ }
         // MarkdownNote は常に元のUI形式ワークフローから抽出する（API変換後は nodes 情報が失われるため）
         const mdm = _extractMarkdownNoteModels(originalWf);
         if (mdm) {
@@ -3439,6 +3447,15 @@ const renderInfoModels = (container, meta) => {
             item.addEventListener("dblclick", () => placeModelNode(name, modelType));
             sec.appendChild(item);
         }
+        container.appendChild(sec);
+    }
+    // 補助モデル（CLIP Vision, ControlNet, アップスケーラーなど）とLLM。置くノードが決まらないため表示だけ
+    if (meta.otherModels?.length) {
+        hasAny = true;
+        const sec = document.createElement("div");
+        sec.className = "wfm-nlp-info-section";
+        sec.innerHTML = `<div class="wfm-nlp-info-section-title">Other models</div>` + meta.otherModels.map(({ name, kind }) =>
+            `<div class="wfm-nlp-info-item" title="${esc(name)}"><span class="wfm-nlp-info-item-name">${esc(name)}</span><span class="wfm-nlp-info-item-badge">${esc(kind)}</span></div>`).join("");
         container.appendChild(sec);
     }
     if (!hasAny) container.innerHTML = `<div class="wfm-nlp-info-empty">No model info found</div>`;

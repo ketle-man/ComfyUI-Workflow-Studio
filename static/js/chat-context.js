@@ -12,6 +12,7 @@
 
 import { comfyUI } from "./comfyui-client.js";
 import { comfyWorkflow } from "./comfyui-workflow.js";
+import { pruneUnusedSwitchBranches } from "./switch-prune.js";
 
 const MAX_NODES = 60;
 const MAX_DETAIL_CHARS = 9000;
@@ -81,16 +82,23 @@ export function describeWorkflowDetail(wf, objectInfo) {
     const lines = ["## Workflow facts (checked by Workflow Studio against this ComfyUI install)"];
     lines.push(`- ${entries.length} nodes.`);
 
+    // Nodes behind a switch that is off: Workflow Studio leaves them out when ComfyUI rejects the run
+    const active = pruneUnusedSwitchBranches(wf);
+    const isOff = (id) => !!active && !active[id];
+
     const types = [...new Set(entries.map(([, n]) => n.class_type))];
     const missingTypes = types.filter((ty) => !objectInfo?.[ty]);
-    lines.push(missingTypes.length
-        ? `- NOT INSTALLED node types (ComfyUI does not know them): ${missingTypes.join(", ")}`
-        : "- All node types are installed.");
+    const neededTypes = missingTypes.filter((ty) => entries.some(([id, n]) => n.class_type === ty && !isOff(id)));
+    lines.push(neededTypes.length
+        ? `- NOT INSTALLED node types (ComfyUI does not know them): ${neededTypes.join(", ")}`
+        : missingTypes.length ? "- All node types that are used are installed." : "- All node types are installed.");
 
     const problems = [];
     const nodeLines = [];
     const ids = new Set(entries.map(([id]) => id));
+    const offProblems = [];
     for (const [id, node] of entries.slice(0, MAX_NODES)) {
+        const problemsHere = isOff(id) ? offProblems : problems;
         const info = objectInfo?.[node.class_type];
         const title = node._meta?.title && node._meta.title !== node.class_type ? ` "${_trunc(node._meta.title, 40)}"` : "";
         const values = [];
@@ -99,7 +107,7 @@ export function describeWorkflowDetail(wf, objectInfo) {
             if (Array.isArray(v) && v.length === 2 && (typeof v[0] === "string" || typeof v[0] === "number")) {
                 const src = String(v[0]);
                 links.push(`${k}<-#${src}`);
-                if (!ids.has(src)) problems.push(`#${id} ${node.class_type}: input "${k}" is linked to node #${src}, which does not exist.`);
+                if (!ids.has(src)) problemsHere.push(`#${id} ${node.class_type}: input "${k}" is linked to node #${src}, which does not exist.`);
                 continue;
             }
             if (v === null || typeof v === "object") continue;
@@ -107,7 +115,7 @@ export function describeWorkflowDetail(wf, objectInfo) {
             const options = info ? _comboOptions(_inputSpec(info, k)) : null;
             if (options && typeof v === "string" && options.length && !options.includes(v)) {
                 const near = closestOptions(v, options);
-                problems.push(`#${id} ${node.class_type}: ${k}="${v}" is NOT in ComfyUI's list for this input${near.length ? ` (closest existing: ${near.map((o) => `"${o}"`).join(", ")})` : " (no similar name found)"}.`);
+                problemsHere.push(`#${id} ${node.class_type}: ${k}="${v}" is NOT in ComfyUI's list for this input${near.length ? ` (closest existing: ${near.map((o) => `"${o}"`).join(", ")})` : " (no similar name found)"}.`);
             }
         }
         if (info) {
@@ -117,14 +125,17 @@ export function describeWorkflowDetail(wf, objectInfo) {
             // under other keys - checking them produced false alarms on ~1/3 of real workflows.
             for (const [name, spec] of Object.entries(info.input?.required || {})) {
                 if (name in (node.inputs || {}) || !_isConnectionType(spec)) continue;
-                problems.push(`#${id} ${node.class_type}: required ${spec[0]} input "${name}" is not connected.`);
+                problemsHere.push(`#${id} ${node.class_type}: required ${spec[0]} input "${name}" is not connected.`);
             }
         }
-        nodeLines.push(`#${id} ${node.class_type}${title}${missingTypes.includes(node.class_type) ? " [NOT INSTALLED]" : ""}: ${[...values, ...links].join(", ") || "(no inputs)"}`);
+        nodeLines.push(`#${id} ${node.class_type}${title}${missingTypes.includes(node.class_type) ? " [NOT INSTALLED]" : ""}${isOff(id) ? " [SWITCHED OFF]" : ""}: ${[...values, ...links].join(", ") || "(no inputs)"}`);
     }
     if (entries.length > MAX_NODES) nodeLines.push(`… ${entries.length - MAX_NODES} more nodes not listed.`);
 
     lines.push(problems.length ? `- Detected problems:\n${problems.slice(0, 30).map((p) => `  - ${p}`).join("\n")}` : "- No missing files, options or links detected.");
+    if (offProblems.length) {
+        lines.push(`- Only in SWITCHED OFF features (NOT the cause of a failure: Workflow Studio runs the workflow without these nodes; they matter only if the user turns the feature on):\n${offProblems.slice(0, 10).map((p) => `  - ${p}`).join("\n")}`);
+    }
     lines.push("- Nodes (#id ClassType: widget values, input<-#source node):");
     let text = `${lines.join("\n")}\n${nodeLines.map((l) => `  ${l}`).join("\n")}`;
     if (text.length > MAX_DETAIL_CHARS) text = `${text.slice(0, MAX_DETAIL_CHARS)}\n  … (truncated)`;

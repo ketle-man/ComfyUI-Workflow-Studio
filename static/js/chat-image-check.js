@@ -227,27 +227,36 @@ export function failedItems(result) {
 // SVG part list ("Parts: body, head (circle), beak" line written by the SVG skill)
 // ---------------------------------------------------------------------------
 
-export function parseSvgParts(text) {
-    const m = (text || "").match(/^\s*\**parts?\**\s*:\s*(.+)$/im);
+export const parseSvgParts = (text) => _parseSvgList(text, "parts?", 40, 7);
+/** "Features: ..." line of the SVG Illustrator skill: what tells the subject apart from similar ones. */
+export const parseSvgFeatures = (text) => _parseSvgList(text, "features?", 60, 5);
+
+function _parseSvgList(text, label, maxLength, maxItems) {
+    const m = (text || "").match(new RegExp(`^[\\s*_-]*${label}[*_]*\\s*:[*_]*\\s*(.+)$`, "im"));
     if (!m) return [];
     // Split on commas outside parentheses, then drop "(how it is drawn)" notes.
     const parts = [];
     let depth = 0, cur = "";
-    for (const ch of m[1]) {
-        if (ch === "(") depth++;
-        if (ch === ")") depth = Math.max(0, depth - 1);
-        if ((ch === "," || ch === ";") && depth === 0) { parts.push(cur); cur = ""; } else cur += ch;
+    // "1. tail 2. body" -> "tail, body"
+    const line = m[1].replace(/(^|\s|[,;、，])\d{1,2}[.)]\s*/g, (_, before) => (/\s/.test(before) ? ", " : before));
+    for (const ch of line) {
+        if (ch === "(" || ch === "（") depth++;
+        if (ch === ")" || ch === "）") depth = Math.max(0, depth - 1);
+        if (",;、，；".includes(ch) && depth === 0) { parts.push(cur); cur = ""; } else cur += ch;
     }
     parts.push(cur);
     return parts
-        .map((p) => p.replace(/\([^)]*\)/g, "").replace(/[.*_`]/g, "").replace(/\s+/g, " ").trim())
-        .filter((p) => p && p.length <= 40)
-        .slice(0, 7);
+        .map((p) => p.replace(/[(（][^)）]*[)）]/g, "").replace(/[.。*_`]/g, "").replace(/\s+/g, " ").trim())
+        .filter((p) => p && p.length <= maxLength)
+        .slice(0, maxItems);
 }
 
 /** Checklist for a rendered SVG: one question per part plus "is it recognisable as <request>". */
-export function svgChecklist(parts, request) {
-    const items = parts.map((p) => ({ question: `Does the drawing clearly show a ${p}?`, label: p, expect: "yes" }));
+export function svgChecklist(parts, request, features = []) {
+    // Features are what makes the subject recognizable; the parts of an illustration ("far back leg") are too fine to judge
+    const items = features.length
+        ? features.map((f) => ({ question: `Does the drawing clearly show this: ${f}?`, label: f, expect: "yes" }))
+        : parts.map((p) => ({ question: `Does the drawing clearly show a ${p}?`, label: p, expect: "yes" }));
     const subject = (request || "").replace(/\s+/g, " ").trim().slice(0, 200);
     if (subject) items.unshift({ question: `Is this drawing recognizable as: "${subject}"?`, label: subject.slice(0, 40), expect: "yes" });
     return items.slice(0, 8);

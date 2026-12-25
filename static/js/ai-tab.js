@@ -7,16 +7,19 @@ import { showToast } from "./app.js";
 import { t, getLang } from "./i18n.js";
 import { readJsonStorage, getAiBackendDefaultUrl, escapeHtml, unloadAiModel } from "./util.js";
 import { unloadAllOllamaModels } from "./vram-prepare.js";
-import { comfyUI } from "./comfyui-client.js";
+import { comfyUI, notifyOutputSaved } from "./comfyui-client.js";
 import { comfyEditor } from "./comfyui-editor.js";
 import { comfyWorkflow } from "./comfyui-workflow.js";
 import {
     getJudgeConfig, listJudgeModels, buildChecklist, judgeImage, failedItems, renderCheckCard,
-    imageUrlToJpegBase64, svgToJpegBase64, parseSvgParts, svgChecklist, DEFAULT_JUDGE_MODEL,
+    imageUrlToJpegBase64, svgToJpegBase64, parseSvgParts, parseSvgFeatures, svgChecklist, DEFAULT_JUDGE_MODEL,
 } from "./chat-image-check.js";
 import { renderMarkdown } from "./chat-markdown.js";
 import { isPlamoModel, buildPlamoMessages, cleanPlamoOutput } from "./plamo-chat.js";
 import { buildWorkflowDetailContext, buildLogsContext } from "./chat-context.js";
+import { pruneUnusedSwitchBranches } from "./switch-prune.js";
+import { describePromptStyle } from "./prompt-style.js";
+import { repairSvg, sanitizeSvgCode, svgDataUrl } from "./chat-svg.js";
 import { openLabPlanData } from "./lab-tab.js";
 import { loadWorkflowIntoEditor } from "./generate-tab.js";
 import {
@@ -903,10 +906,16 @@ async function generateImageFromChat(prompt, negativePrompt, params = {}, opts =
 function _extractSvgCode(text) {
     if (!text) return null;
     const fenced = text.match(/```(?:svg|xml)?\s*([\s\S]*?<svg[\s\S]*?<\/svg>)[\s\S]*?```/i);
-    if (fenced) return fenced[1].trim();
-    const bare = text.match(/<svg[\s\S]*?<\/svg>/i);
-    if (bare) return bare[0].trim();
-    return null;
+    const code = fenced ? fenced[1] : text.match(/<svg[\s\S]*?<\/svg>/i)?.[0];
+    if (code) return repairSvg(code.trim());
+    // ```svg の中に、外側の <svg> を書かず図形だけを並べるモデルがある（ornith-1.5:9b の自転車）
+    const inner = text.match(/```svg\s*(<(?!svg\b)[a-z][\s\S]*?)```/i)?.[1].replace(/<\/svg>/gi, "").trim();
+    if (!inner) return null;
+    // 大きさは座標の最大値から選ぶ（アイコンは 24 か 100、イラストは 400）
+    const coords = [...inner.matchAll(/\s(?:x|y|x1|y1|x2|y2|cx|cy|d|points)="([^"]*)"/gi)].flatMap((m) => m[1].match(/\d+(?:\.\d+)?/g) || []);
+    const max = Math.max(0, ...coords.map(Number));
+    const size = [24, 100, 400].find((n) => max <= n) || Math.ceil(max);
+    return repairSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}">\n${inner}\n</svg>`);
 }
 
 // SVGコードをプレビュー表示し、Galleryへ保存するボタンを追加する。
@@ -915,10 +924,8 @@ function _appendSvgPreview(container, svgCode) {
     const wrapper = document.createElement("div");
     wrapper.className = "wfm-ai-chat-svg-wrapper";
 
-    const dataUrl = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svgCode)))}`;
-
     const img = document.createElement("img");
-    img.src = dataUrl;
+    img.src = svgDataUrl(svgCode);
     img.className = "wfm-ai-chat-svg-img";
     img.alt = "Generated SVG";
     wrapper.appendChild(img);
@@ -932,10 +939,11 @@ function _appendSvgPreview(container, svgCode) {
             const res = await fetch("/wfm/gallery/image/save", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ filename: `chat_svg_${Date.now()}.svg`, imageData: dataUrl }),
+                body: JSON.stringify({ filename: `chat_svg_${Date.now()}.svg`, imageData: svgDataUrl(sanitizeSvgCode(svgCode)) }),
             });
             const data = await res.json();
             if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
+            notifyOutputSaved();
             showToast(t("aiChatSvgSaved"), "success");
         } catch (e) {
             showToast(t("aiChatSvgSaveFailed") + e.message, "error");
@@ -1261,11 +1269,22 @@ function _mentionsCurrentPrompt(text) {
     return CURRENT_PROMPT_RE.test(String(text || ""));
 }
 
+// モデルのバッジ（Models タブ）を引く関数を返す。取れなければファイル名だけで判定する
+async function _modelBadges() {
+    let all = {};
+    try {
+        const res = await fetch("/api/wfm/models/metadata");
+        if (res.ok) all = await res.json();
+    } catch { /* 無視 */ }
+    return (name) => (all[name] || all[name.replace(/\\/g, "/")])?.badges;
+}
+
 // GenerateUIで読み込み中のワークフローを短い英語の要約にする（system promptへ注入）。
 // 送信のたびに作り直す（ワークフローは会話中に差し替わり得るため）。
 // includePrompts: 現在のプロンプト文も入れるか（スキルの context: [current-prompt]、または発言が今のプロンプトに触れたとき）
-function _buildWorkflowContext({ includePrompts = false } = {}) {
-    const wf = comfyUI.currentWorkflow;
+async function _buildWorkflowContext({ includePrompts = false } = {}) {
+    // オフにした機能のモデルは、使うモデルと取り違えないよう外しておく
+    const wf = comfyUI.currentWorkflow && (pruneUnusedSwitchBranches(comfyUI.currentWorkflow) || comfyUI.currentWorkflow);
     const an = comfyUI.currentAnalysis;
     if (!wf || !an) {
         return "## Current workflow context\nNo workflow is loaded in GenerateUI. If the target model matters, ask the user or assume a NATURAL-language model.";
@@ -1286,6 +1305,8 @@ function _buildWorkflowContext({ includePrompts = false } = {}) {
         if (isLoader || /Loader|TextEncode|CLIP/i.test(node.class_type)) loaderTypes.add(node.class_type);
     }
     const lines = ["## Current workflow context (auto-generated by Workflow Studio)"];
+    const styleLine = describePromptStyle(wf, await _modelBadges());
+    if (styleLine) lines.push(styleLine);
     if (models.size) lines.push(`- Model files: ${[...models].slice(0, 12).join("; ")}`);
     if (loaderTypes.size) lines.push(`- Loader / text-encoder node types: ${[...loaderTypes].slice(0, 12).join(", ")}`);
     const prompts = (an.prompt_nodes || []).slice(0, 4);
@@ -1521,7 +1542,7 @@ async function _prepareChatCall({ studio = false, canGenerate = false } = {}) {
     if (contexts.includes("workflow-detail")) systemPrompt += `\n\n${await buildWorkflowDetailContext()}`;
     else if (contexts.includes("workflow") || contexts.includes("current-prompt")) {
         const includePrompts = contexts.includes("current-prompt") || _mentionsCurrentPrompt(_chat.lastRequest);
-        systemPrompt += `\n\n${_buildWorkflowContext({ includePrompts })}`;
+        systemPrompt += `\n\n${await _buildWorkflowContext({ includePrompts })}`;
     }
     if (contexts.includes("logs")) systemPrompt += `\n\n${await buildLogsContext()}`;
     // フォルダ形式スキル: 参照ファイルは一覧だけを伝え、中身は必要なときにツールで読ませる（progressive disclosure）
@@ -1538,8 +1559,17 @@ async function _prepareChatCall({ studio = false, canGenerate = false } = {}) {
         }
         if (studioTools.length) systemPrompt += `\n\n${buildToolRules(studioTools.map((d) => d.name), { canGenerate, language: detectLanguage(_chat.lastRequest, getLang()) })}`;
     }
+    // 会話の途中でSVGのスキルから切り替えると、前のSVGの続きを書くモデルがある。
+    // 注意書きでは直らず、コードだけ外しても Features / Parts の行をまねる（ornith-1.5:9b で8回中2回）。
+    // 別の形式を出すスキルには、SVGの返答を丸ごと短い印に置き換えて送る（8回とも直った。保存する履歴は変えない）
+    const dropSvg = typeof meta.output === "string" && meta.output.toLowerCase() !== "svg";
+    const history = () => (dropSvg
+        ? _chat.history.map((m) => (m.role === "assistant" && /<svg[\s>]|```svg/i.test(m.content || "")
+            ? { ...m, content: "(SVG drawing)" }
+            : m))
+        : _chat.history);
     const buildMessages = () => systemPrompt.trim()
-        ? [{ role: "system", content: systemPrompt.trim() }, ..._chat.history]
+        ? [{ role: "system", content: systemPrompt.trim() }, ...history()]
         : _chat.history;
 
     // スキルを使わない単発呼び出し（チェックリスト作成用）
@@ -1818,7 +1848,7 @@ async function _refineAndRegenerate(ctx, result, round) {
 // SVG をレンダリングして判定モデルで「部位が見えるか・依頼の対象に見えるか」をチェックする
 async function _runSvgCheck(svgCode, replyText, round = 0) {
     const cfg = getJudgeConfig(loadAiSettings());
-    const items = svgChecklist(parseSvgParts(replyText), _chat.lastRequest);
+    const items = svgChecklist(parseSvgParts(replyText), _chat.lastRequest, parseSvgFeatures(replyText));
     if (!items.length) return;
     try {
         _setChatStatus(t("aiStatusChecking"));
@@ -1851,7 +1881,7 @@ async function _refineSvg(result, round) {
         const call = await _prepareChatCall();
         const labels = failedItems(result).map((it) => it.label).join(" / ");
         appendChatBubble(_chat.messagesEl, "notice", t("aiChatCheckRefining", labels));
-        const feedback = `[Workflow Studio visual check] Your SVG was rendered and checked by an image-judging model.\n${_describeCheck(result)}\n\nRedraw the SVG so the items that are not met are clearly recognizable (correct shape, size and position relative to the other parts) while keeping what was met. Start with a "Parts:" line, then output the complete SVG in a \`\`\`svg block.`;
+        const feedback = `[Workflow Studio visual check] Your SVG was rendered and checked by an image-judging model.\n${_describeCheck(result)}\n\nRedraw the SVG so the items that are not met are clearly recognizable (correct shape, size and position relative to the other parts) while keeping what was met. Start with the same short lines as before ("Parts:" and, if you wrote it, "Features:"), then output the complete SVG in a \`\`\`svg block.`;
         _chat.history.push({ role: "user", content: feedback });
         _setChatStatus(t("aiStatusAutoFixing"));
         const reply = await callChat(call.url, call.backend, call.model, call.buildMessages(), undefined, call.chatSettings);
@@ -1917,6 +1947,11 @@ let skillFiles = [];
 let skillEditingFilename = null; // null = new file
 let _activeSkillCache = null; // { filename, content } キャッシュ（送信毎の再フェッチを避ける）
 
+// 説明は、画面の言語の訳（metadata の description-ja / description-zh）があればそれを出す
+function _skillDescription(f) {
+    return String(f.metadata?.[`description-${getLang()}`] || f.description || "");
+}
+
 function skillRenderList() {
     const list = document.getElementById("wfm-ai-skill-list");
     if (!list) return;
@@ -1932,7 +1967,7 @@ function skillRenderList() {
         item.className = "wfm-wc-file-item";
         item.innerHTML = `
             <div class="wfm-wc-file-item-info">
-                <span class="wfm-wc-file-name" title="${escapeHtml(f.description || "")}">${escapeHtml(f.name)}</span>
+                <span class="wfm-wc-file-name" title="${escapeHtml(_skillDescription(f))}">${escapeHtml(f.name)}</span>
                 <span class="wfm-wc-file-ext">${f.folder ? escapeHtml(t("aiSkillFolderBadge", f.resources?.length || 0)) : ".md"}</span>
                 ${f.builtin ? `<span class="wfm-ai-skill-badge" title="${escapeHtml(t("aiSkillBuiltinTip"))}">${escapeHtml(t("aiSkillBuiltin"))}</span>` : ""}
             </div>
@@ -1992,7 +2027,7 @@ function skillPopulateSelect() {
     const wanted = sel.value || settings.activeSkillFilename || "";
 
     sel.innerHTML = `<option value="">-- ${t("aiSkillNone")} --</option>` +
-        skillFiles.map((f) => `<option value="${escapeHtml(f.filename)}" title="${escapeHtml(f.description || "")}">${escapeHtml(f.name)}</option>`).join("");
+        skillFiles.map((f) => `<option value="${escapeHtml(f.filename)}" title="${escapeHtml(_skillDescription(f))}">${escapeHtml(f.name)}</option>`).join("");
 
     sel.value = skillFiles.some((f) => f.filename === wanted) ? wanted : "";
     _activeSkillCache = null;

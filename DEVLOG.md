@@ -2,6 +2,33 @@
 
 ---
 
+## v0.13.0（2026-12-25）
+
+### Gallery / Metadata: 新しいテンプレートのモデル・プロンプト・設定を表示
+
+ノード名を1つずつ登録する方式だったため、新しいノードのモデルやプロンプトが表示されなかった。入力の名前と値から判断する共通処理 `static/js/metadata-extra.js` を追加し、Metadata タブ・Gallery の Prompt タブ・WS Library の Iタブで使う（Iタブも同じファイルを `/wfm_static` から読み込む）。
+
+- **パートナーAPI**（Seedance・GPT Image・Kling・Seedream・Grok・Tripo など）: モデル名・プロンプト・seed を表示。`model.prompt` のような動的な入力名にも対応。モデル名の入力を持たないノードは、ほかに何も出せないときだけノード名を出す
+- **「その他のモデル」欄**を追加: ControlNet・CLIP Vision・アップスケーラー・Model Patch・検出用モデル・LLM などを、種類を添えて表示
+- LTX の `LTXAVTextEncoderLoader`、音楽系（ACE Step など）のタグと歌詞、`CLIPTextEncodeFlux` に対応
+- 途中に別のノードを挟む配線（Wan・LTX・Flux Fill・OmniGen2・Bernini など）でも、POS/NEG を区別する。一部ではネガティブだけが表示されていた
+- 修正: Qwen Image 2.1 で、ネガティブ欄にもポジティブと同じ文章が出ていた
+- 確認: ComfyUI v0.50.0 の同梱テンプレート（`comfyui-workflow-templates` 0.11.145）818件をAPI形式に変換して集計。プロンプトが出るもの 300 → 656件。モデルファイルの表示漏れは 15種類のノード → 0。手元の実画像1,642枚（ノード構成691種類）の新旧比較で、消えたモデル・文章は0件
+- 表示できないもの: LLM が実行時に書いた文章（ワークフローに残らない）、プロンプトの無いテンプレート（3D化・アップスケールなど）
+
+### AI TOOL: 同梱スキルの見直しと SVG Illustrator の追加
+
+- **SVG Illustrator** を追加（7本目）。Comic Creator の「SVGイラスト」を移植したもので、特徴と部品を先に書かせ、脚・頭・尾などを胴の座標から計算してつなげさせる。**SVG Icon Generator** v3 はアイコン・ロゴ・ピクトグラムに絞った
+- 比較（3題材を各1枚、目視、think=false）: `ornith-1.5:9b` と `gemma4 e4b` のどちらも、旧スキルより部品がおおむねつながるようになった。e4b の自転車と象は、まだ崩れる
+- **壊れたSVGの修復**（`static/js/chat-svg.js`、Comic Creator から移植）: `xmlns` / `viewBox` の書き忘れ、属性の重複、外側の `<svg>` の抜け（`ornith-1.5:9b` の自転車で3回中3回）は、聞き直さずに直して表示する。Gallery へ保存するSVGは、スクリプト・イベント属性・外部参照を外す
+- **プロンプトの書き方の判定**（`static/js/prompt-style.js`）: T2I Prompt Enhancer・Image to Prompt・Storyboard to Lab は、モデルのファイル名からの推測を LLM に任せていた。Models タブのバッジとファイル名からコードで判定し、結果を渡す。gemma4 e4b で5モデル各1回: 3/5 → 5/5（Anima と Z-Image のチェックポイントを取り違えていた）。3本とも MiniMax-H3-Image・P-H3・Fibo 2・Krea 2・Chroma を追記
+- **Workflow Doctor** v3: オフにした機能だけで使うノードやモデルの不足を、エラーの原因として扱わない（v0.12.8 から、それらが無くても実行できるため）
+- SVGを描いた会話の途中でプロンプト系のスキルに切り替えると、SVGの続きを書くモデルがあった。SVG以外を出すスキルには、過去のSVGの返答を「(SVG drawing)」に置き換えて送る（保存する履歴は変えない）。`ornith-1.5:9b` で 0/3 → 8/8。コードだけ外すと 6/8
+- 画像チェックは、`Features:` の行と、「、」区切りや番号付きの一覧も読む
+- 同梱スキルの説明（一覧に重ねると出る）を日本語・中国語でも表示。`metadata` の `description-ja` / `description-zh` で、自作スキルにも付けられる
+
+---
+
 ## v0.12.9（2026-12-25）
 
 ### Gallery: 一覧の自動更新

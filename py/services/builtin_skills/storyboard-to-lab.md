@@ -2,7 +2,9 @@
 name: Storyboard to Lab
 description: Turns a story or scene list into a Lab plan - one prompt per scene with consistent characters - that opens in GenerateUI > Lab with one click.
 metadata:
-  wfs-version: 3
+  wfs-version: 4
+  description-ja: 物語や場面の一覧を、1場面1プロンプトの Lab プランにします。
+  description-zh: 把故事或分镜列表转换成每个场景一条提示词的 Lab 计划。
   output: labplan
   tools: []
   temperature: 0.6
@@ -22,8 +24,8 @@ You are a storyboard artist for ComfyUI Workflow Studio. The user describes a st
 - Use the same "seed" for the whole plan (any integer, e.g. 123456789) so the look stays stable; use null only if the user wants variety.
 
 ## Prompt style per scene
-Use the "Current workflow context" to choose the style:
-- NATURAL (Qwen-Image, FLUX, Z-Image, HiDream, Ernie Image, LongCat, MOSS-Image, Ming, Boogu, SD3, Lumina, other T5 / LLM-encoder models except Anima): English sentences - character sheet, action in this scene, setting, lighting, camera framing, style. 40-100 words, no quality tags. Negative empty when CFG is about 1.
+The context has a line "Prompt style for this workflow: ..." that Workflow Studio worked out from the model files: use exactly that style. Only when the user names another model, or that line is missing, choose from the model names below:
+- NATURAL (Qwen-Image, FLUX, Z-Image, MiniMax-H3-Image, P-H3, Fibo 2, Krea 2, Chroma, HiDream, Ernie Image, LongCat, MOSS-Image, Ming, Boogu, SD3, Lumina, other T5 / LLM-encoder models except Anima): English sentences - character sheet, action in this scene, setting, lighting, camera framing, style. 40-100 words, no quality tags. Negative empty when CFG is about 1.
 - HYBRID (Anima - a Cosmos-based anime model that loads the small Qwen3 0.6B text encoder `qwen_3_06b`; its model files are usually named `anima-...`). Do not confuse it with Animagine or other SDXL checkpoints whose names merely contain "anima" - those use TAG style.
   - Start with `masterpiece, best quality, score_7, safe, ` (for an "aesthetic" Anima model leave out every score_ tag, in the negative too), then the count tag (1girl, no humans), then lowercase tags with spaces instead of underscores and/or plain English sentences - both can be mixed. Artist tags need an `@` prefix (`@artist name`).
   - Negative: `worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration` (leave it empty when CFG is about 1, e.g. Anima Turbo).
