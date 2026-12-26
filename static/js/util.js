@@ -283,3 +283,13 @@ export function inputImageUrl(value) {
     const filename = parts.pop();
     return `/api/view?${new URLSearchParams({ filename, subfolder: parts.join("/"), type })}`;
 }
+
+/** Saves a blob through the browser's download. */
+export function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+}

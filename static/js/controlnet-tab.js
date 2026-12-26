@@ -2,12 +2,13 @@
  * controlnet-tab.js — ControlNet tab: makes control images (UI based on ComfyUI-CNCC).
  *
  * Drop an image, run a preprocessor (or try the presets) and send the result to a unit of
- * GenerateUI > ControlNet (controlnet-units.js). No workflow is needed here.
+ * GenerateUI > ControlNet (controlnet-units.js). The result can also be saved, downloaded or opened
+ * in Image Edit. No workflow is needed here.
  */
 
 import { showToast } from "./app.js";
 import { comfyUI } from "./comfyui-client.js";
-import { escapeHtml } from "./util.js";
+import { downloadBlob, escapeHtml } from "./util.js";
 import { t } from "./i18n.js";
 import { buildPreviewGraph } from "./controlnet-inject.js";
 import { bindDrop, option, readNumber, sendTargets, sendToUnit, showError, uploadControlImage, viewUrl } from "./controlnet-units.js";
@@ -169,17 +170,45 @@ const _send = (target) => _whileBusy(async () => {
         return;
     }
     const label = _work.preprocessor ? labelOf(_work.preprocessor) : t("cnInvert");
-    if (_work.result?.key !== _settingsKey()) await _makeResult();
     // The result is in ComfyUI's temp folder, which is emptied on restart: keep a copy in input
+    const control = await uploadControlImage(await _resultBlob(), `${_resultName()}.png`);
+    await sendToUnit(target, { control, source, label });
+});
+
+/** The result for the current settings. The preprocessor is run when it is missing, old or already deleted. */
+async function _resultBlob() {
+    if (_work.result?.key !== _settingsKey()) await _makeResult();
     let res = await fetch(_work.result.url);
     if (!res.ok) {
         await _makeResult();
         res = await fetch(_work.result.url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
     }
-    const blob = await res.blob();
-    const control = await uploadControlImage(blob, `${label.replace(/[^\w-]+/g, "_")}.png`);
-    await sendToUnit(target, { control, source, label });
-});
+    return res.blob();
+}
+
+/** File name of the result without extension: source image + preprocessor. */
+function _resultName() {
+    const base = _work.image.split("/").pop().replace(/\.[^.]+$/, "");
+    const label = _work.preprocessor ? labelOf(_work.preprocessor).replace(/[^\w-]+/g, "_").replace(/^_+|_+$/g, "") : "";
+    return [base, label, _work.invert && "invert"].filter(Boolean).join("_");
+}
+
+const _exports = {
+    async save() {
+        const { name } = await uploadControlImage(await _resultBlob(), `${_resultName()}.png`);
+        showToast(t("cnResultSaved", `input/${name}`), "success");
+    },
+    async download() {
+        downloadBlob(await _resultBlob(), `${_resultName()}.png`);
+        showToast(t("downloadStarted"), "success");
+    },
+    async edit() {
+        await _resultBlob();     // makes sure the picture exists
+        document.querySelector('.wfm-tab[data-tab="image-edit"]')?.click();
+        await window._wfmImageEditTab.loadFromUrl(_work.result.url, _resultName());
+    },
+};
 
 const _previewAll = () => _whileBusy(async () => {
     const { image } = _work;
@@ -350,6 +379,7 @@ function _renderCenter() {
     $("result").classList.toggle("wfm-cn-stale", stale);
     $("clear").disabled = !_work.image;
     $("run").disabled = $("preview-all").disabled = _busy;
+    _root.querySelectorAll("[data-export]").forEach((b) => { b.disabled = _busy || !_work.image; });
     $("status").textContent = _busy ? t("cnRunning") : stale ? t("cnStale") : "";
     _renderSend();
 }
@@ -441,6 +471,12 @@ function _template() {
             <div class="wfm-cn-units wfm-cn-send" data-cn-view="image">
                 <strong>${e("cnSendTo")}</strong>
                 <span class="wfm-cn-actions" data-cn="send"></span>
+                <strong class="wfm-cn-export">${e("cnResult")}:</strong>
+                <span class="wfm-cn-actions">
+                    <button type="button" class="wfm-btn wfm-btn-sm" data-export="save" title="${e("cnSaveResultHint")}">${e("save")}</button>
+                    <button type="button" class="wfm-btn wfm-btn-sm" data-export="download" title="${e("cnDownloadHint")}">${e("cnDownload")}</button>
+                    <button type="button" class="wfm-btn wfm-btn-sm" data-export="edit" title="${e("cnEditHint")}">Image Edit</button>
+                </span>
             </div>
         </div>
         <div class="wfm-cn-right">
@@ -481,6 +517,7 @@ export function initControlNetTab() {
         const btn = e.target.closest("[data-send]");
         if (btn) _send(btn.dataset.send);
     });
+    _root.querySelectorAll("[data-export]").forEach((btn) => btn.addEventListener("click", () => _whileBusy(_exports[btn.dataset.export])));
     $("run").addEventListener("click", _run);
     $("preview-all").addEventListener("click", _previewAll);
     $("cncc-import").addEventListener("click", _importCncc);

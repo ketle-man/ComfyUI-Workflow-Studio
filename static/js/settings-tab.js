@@ -6,7 +6,7 @@ import { showToast } from "./app.js";
 import { comfyUI } from "./comfyui-client.js";
 import { t, getLang, getSummaryLang, setLang, setSummaryLang, getLanguageOptions, getSummaryLanguageOptions } from "./i18n.js";
 
-import { getSettings, readJsonStorage, escapeHtml } from "./util.js";
+import { downloadBlob, getSettings, readJsonStorage, escapeHtml } from "./util.js";
 import { DECISION_BACKENDS, getDecisionSettings, saveDecisionSettings, testDecisionConnection, listDecisionModels } from "./decision-client.js";
 import { initVramSettings } from "./vram-prepare.js";
 import { initPromptTranslateSettings, promptTranslateSettingsHtml } from "./prompt-translate-settings.js";
@@ -471,15 +471,6 @@ function appendBrowserRestoreNote(statusEl, count) {
     btn.textContent = t("reloadPage");
     btn.addEventListener("click", () => location.reload());
     statusEl.append(btn);
-}
-
-function downloadBlob(blob, filename) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
 }
 
 export async function initSettingsTab() {

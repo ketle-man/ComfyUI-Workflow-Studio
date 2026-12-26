@@ -45,15 +45,19 @@ export class DrawTool {
         this._imgStampImg   = null;
         this._imgStampColor = null;
 
-        // Stroke buffer: prevents intra-stroke opacity accumulation (image brush only)
+        // Stroke buffer: prevents intra-stroke opacity accumulation
         this._baseCanvas   = null;
         this._strokeCanvas = null;
         this._strokeCtx    = null;
+        this._strokeAlpha  = null;   // circle brush: opacity of each pixel of the stroke (0-1)
+        this._scratchCtx   = null;   // circle brush: one stamp at its sub-pixel position
 
         this._onChange   = null;
     }
 
     setCanvas(canvas) {
+        // The stroke buffer belongs to the previous canvas: end the stroke before switching
+        if (canvas !== this.canvas) this.onMouseUp();
         this.canvas = canvas;
         this.ctx    = canvas.getContext("2d");
         this._stamp    = null;
@@ -90,23 +94,20 @@ export class DrawTool {
         this._lastX         = x;
         this._lastY         = y;
         this._lastPressure  = pressure;
-        if (this.brushImage) {
-            this._initStrokeBuffer();
-            this._paintToStroke(x, y, pressure);
-            this._mergeStroke();
-        } else {
-            this._paint(x, y, pressure);
-        }
+        this._initStrokeBuffer();
+        if (this.brushImage) this._paintToStroke(x, y, pressure);
+        else this._paint(x, y, pressure);
+        this._mergeStroke();
     }
 
     onMouseMove(x, y, pressure = 0.5) {
         if (!this._drawing) return;
         if (this.brushImage) {
             this._paintLineToStroke(this._lastX, this._lastY, x, y, this._lastPressure, pressure);
-            this._mergeStroke();
         } else {
             this._paintLine(this._lastX, this._lastY, x, y, this._lastPressure, pressure);
         }
+        this._mergeStroke();
         this._lastX        = x;
         this._lastY        = y;
         this._lastPressure = pressure;
@@ -138,7 +139,7 @@ export class DrawTool {
         return Math.max(0, Math.min(1, this.opacity * (0.4 + p * 1.2))); // p=0.5 -> 1.0x
     }
 
-    // ── Stroke buffer (image brush only) ─────────────────────────────
+    // ── Stroke buffer ────────────────────────────────────────────────
 
     _initStrokeBuffer() {
         const w = this.canvas.width;
@@ -151,12 +152,14 @@ export class DrawTool {
         this._strokeCanvas.width  = w;
         this._strokeCanvas.height = h;
         this._strokeCtx = this._strokeCanvas.getContext("2d");
+        this._strokeAlpha = this.brushImage ? null : new Float32Array(w * h);
     }
 
     _clearStrokeBuffer() {
         this._baseCanvas   = null;
         this._strokeCanvas = null;
         this._strokeCtx    = null;
+        this._strokeAlpha  = null;
     }
 
     _mergeStroke() {
@@ -171,7 +174,7 @@ export class DrawTool {
         } else {
             ctx.globalCompositeOperation = "source-over";
         }
-        ctx.globalAlpha = this.opacity;
+        ctx.globalAlpha = this._strokeAlpha ? 1 : this.opacity;   // the circle brush has it in its pixels
         ctx.drawImage(this._strokeCanvas, 0, 0);
         ctx.restore();
     }
@@ -224,7 +227,7 @@ export class DrawTool {
         const sctx = sc.getContext("2d");
         const cx = size / 2, cy = size / 2, r = size / 2;
 
-        const innerR = r * (1 - Math.min(this.hardness, 0.99)) * 0.95;
+        const innerR = r * this.hardness * 0.95;
         const grd = sctx.createRadialGradient(cx, cy, innerR, cx, cy, r);
         grd.addColorStop(0, this.color);
         grd.addColorStop(1, this.color + "00");
@@ -240,17 +243,40 @@ export class DrawTool {
         return sc;
     }
 
+    /**
+     * Adds a stamp to the stroke. The stamps of a line overlap, so each one only moves a pixel towards
+     * the opacity (which varies with pen pressure) and never past it: 50% stays 50%.
+     */
     _paint(x, y, pressure = 0.5) {
-        const size  = this._effectiveSize(pressure);
-        const stamp = this._getStamp(size);
-        const s     = stamp.width;
-        this.ctx.save();
-        this.ctx.globalAlpha = this._effectiveOpacity(pressure);
-        if (this.mode === "erase") {
-            this.ctx.globalCompositeOperation = "destination-out";
+        const stamp   = this._getStamp(this._effectiveSize(pressure));
+        const opacity = this._effectiveOpacity(pressure);
+        const left = Math.floor(x - stamp.width / 2);
+        const top  = Math.floor(y - stamp.height / 2);
+        const size = stamp.width + 1;   // +1: sub-pixel position
+
+        const W  = this._strokeCanvas.width;
+        const x0 = Math.max(0, left), x1 = Math.min(W, left + size);
+        const y0 = Math.max(0, top),  y1 = Math.min(this._strokeCanvas.height, top + size);
+        if (x0 >= x1 || y0 >= y1) return;
+
+        this._scratchCtx ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+        const sctx = this._scratchCtx;
+        if (sctx.canvas.width < size) sctx.canvas.width = sctx.canvas.height = size;
+        sctx.clearRect(0, 0, size, size);
+        sctx.drawImage(stamp, x - stamp.width / 2 - left, y - stamp.height / 2 - top);
+
+        const w = x1 - x0;
+        const imgData = sctx.getImageData(x0 - left, y0 - top, w, y1 - y0);
+        const d = imgData.data;
+        const [cr, cg, cb] = [1, 3, 5].map(i => parseInt(this.color.slice(i, i + 2), 16));
+        for (let i = 0, n = d.length / 4; i < n; i++) {
+            const at = (y0 + Math.floor(i / w)) * W + x0 + (i % w);
+            const a  = this._strokeAlpha[at];
+            if (a < opacity) this._strokeAlpha[at] = a + (opacity - a) * d[i * 4 + 3] / 255;
+            d[i * 4] = cr; d[i * 4 + 1] = cg; d[i * 4 + 2] = cb;
+            d[i * 4 + 3] = Math.round(this._strokeAlpha[at] * 255);
         }
-        this.ctx.drawImage(stamp, x - s / 2, y - s / 2);
-        this.ctx.restore();
+        this._strokeCtx.putImageData(imgData, x0, y0);
     }
 
     _paintLine(x0, y0, x1, y1, p0 = 0.5, p1 = 0.5) {

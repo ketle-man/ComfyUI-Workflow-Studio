@@ -37,6 +37,7 @@
 .wfm-cn-center { flex: 1; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
 .wfm-cn-units { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px; }
 .wfm-cn-send { justify-content: center; font-size: 12px; }
+.wfm-cn-export { margin-left: 16px; }
 .wfm-cn-unit-btn.active { border-color: var(--wfm-primary); color: var(--wfm-primary); }
 .wfm-cn-unit-btn.wfm-cn-on::after { content: " ●"; color: var(--wfm-success); }
 .wfm-cn-status { flex: 1; font-size: 11px; color: var(--wfm-text-secondary); text-align: right; }

@@ -13,7 +13,7 @@ export class MaskTool {
         this.canvas      = canvas;
         this.ctx         = canvas?.getContext("2d");
         this.brushSize   = 30;
-        this.hardness    = 0.85;
+        this.hardness    = 0.85;   // 0.0 = very soft, 1.0 = hard edge
         this.spacing     = 0.25;   // stamp interval as fraction of brushSize (image brush only)
         this.mode        = "paint"; // "paint" | "erase"
 
@@ -215,7 +215,7 @@ export class MaskTool {
         const color      = this.mode === "paint" ? "#ffffff" : "#000000";
         const colorAlpha = this.mode === "paint" ? "rgba(255,255,255,0)" : "rgba(0,0,0,0)";
 
-        const innerR = r * (1 - Math.min(this.hardness, 0.99)) * 0.95;
+        const innerR = r * this.hardness * 0.95;
         const grd = sctx.createRadialGradient(cx, cy, innerR, cx, cy, r);
         grd.addColorStop(0, color);
         grd.addColorStop(1, colorAlpha);
