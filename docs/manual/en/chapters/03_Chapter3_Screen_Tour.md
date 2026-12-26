@@ -20,6 +20,7 @@ It is enough to learn the tabs marked with a star under "Often used" first.
 | Nodes | Listing nodes and registering favorites | | Chapter 11 |
 | Models | Listing and organizing models such as Checkpoints and LoRAs | * | Chapter 6 |
 | GenerateUI | Generating images without touching the node screen | * | Chapter 5 |
+| ControlNet | Extracting poses, line art, depth and so on from an image and sending them to GenerateUI (v0.15.0 and later) | | Chapter 5 |
 | Prompt | Saving and sorting prompts, AI assistance | * | Chapter 7 |
 | Gallery | Browsing generated images, checking their settings | * | Chapter 8 |
 | Image Edit | Simple image editing, making masks | | Chapter 11 |
@@ -36,7 +37,7 @@ If the number of tabs makes you lose your way, it helps to think of them in thes
 
 - **Organize** - Workflow / Nodes / Models / Prompt / Gallery
   Tabs that list your materials so they are easy to find.
-- **Create** - GenerateUI / Image Edit / Video
+- **Create** - GenerateUI / ControlNet / Image Edit / Video
   Tabs for actually making images and videos, or touching them up.
 - **Support** - AI TOOL / Tagger / TagSpace / Settings / Help
   Tabs that help with work in other tabs, or hold overall settings.

@@ -290,11 +290,12 @@ Choose according to the kind of model you have (SDXL or SD1.5).
 
 There are also more advanced samples, such as pose specification and inpainting (redrawing part of an image).
 
-The ten samples whose names start with `ws_cn_` are for the ControlNet subtab (Chapter 5, section 5-12) (v0.14.0 and later).
+The ten samples whose names start with `ws_cn_` are for ControlNet (Chapter 5, section 5-12) (v0.14.0 and later).
 There is one or two for each model family, and a note in each one lists where to download the ControlNet files, where to put them, and suggested strengths.
+Make a control image in the ControlNet tab, send it to GenerateUI, and choose the model in the ControlNet subtab.
 
 > **Caution**
-> The `ws_cn_` samples included in v0.14.0 cannot be imported from the `.png`. Choose the `.json` of the same name.
+> The `ws_cn_` samples included in v0.14.0 could not be imported from the `.png` (fixed in v0.14.1). If the import fails, update Workflow Studio or choose the `.json` of the same name.
 
 > **Caution**
 > Some samples require additional custom nodes.

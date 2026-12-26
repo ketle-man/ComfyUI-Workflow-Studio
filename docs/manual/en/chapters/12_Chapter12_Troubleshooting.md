@@ -81,7 +81,7 @@ Looking at the **Raw JSON** on the right lets you check the values actually refl
 
 ### It generates something different from the loaded workflow
 If a batch kind's checkbox in the **Batch** subtab stays on,
-a batch generation runs when you press Generate (Chapter 5, section 5-5). From v0.12.1 the Generate button then shows "Batch: <kind>" with an amber outline.
+a batch generation runs when you press Generate (Chapter 5, section 5-5). From v0.12.1 the Generate button then shows "Batch: (kind)" with an amber outline.
 Open the Batch subtab and turn off all the Batch Queue column checkboxes.
 
 ### It generates with a different model than you expected
@@ -98,17 +98,18 @@ Up to v0.12.7, generation could fail when the model for a feature such as upscal
 This is fixed in v0.12.8, so update Workflow Studio (Chapter 5, section 5-3).
 If the error remains after updating, check that the feature is not turned on.
 
-### The result does not follow the image in the ControlNet subtab (v0.14.0 and later)
-- Check that the name of the subtab shows "●1". If it does not, check **Enable this unit**.
+### The result does not follow the image although ControlNet is used (v0.14.0 and later)
+- Check that the name of the ControlNet subtab in GenerateUI shows "●1". If it does not, check **Enable this unit**.
 - If a message says the ControlNet seems to be made for a different model family, choose one that matches the model you use.
-- Look at the image in **Result**. If the lines or skeleton are not clear, there is nothing to follow.
+- Look at the image in the subtab. If the lines or skeleton are not clear, there is nothing to follow. If it is an ordinary photo or illustration, convert it in the ControlNet tab and send it from there (an image dropped directly on the subtab is not converted).
 - For Union models, set **Union type** to match the preprocessor.
 - Raise Strength. Qwen-Image DiffSynth canny and depth are weak at 1 and start to follow the image at about 2.
 - With Anima, describe the composition in the prompt too, such as "from above".
 
-### What you want is not in the lists of the ControlNet subtab (v0.14.0 and later)
+### What you want is not in the ControlNet lists (v0.14.0 and later)
 - If a model is missing, check the folder (Chapter 5, section 5-12) and press the **↻** button next to the list. When a file is in the wrong folder, the screen may tell you where to move it.
 - ControlNets for video are not listed here.
+- If the workflow has a ControlNet but no **Workflow 1** button appears, check that its node is installed. Nodes for MOSS-Image and for video are not supported here.
 - If Canny is the only preprocessor, install the comfyui_controlnet_aux custom node and restart ComfyUI.
 
 ### "(not found)" appears although you have the model

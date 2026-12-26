@@ -63,7 +63,7 @@ The **Batch** area of the generate panel shows which one is being generated now,
 > **Caution**
 > If a Batch Queue column's checkbox stays on, the next time you press Generate it will run as a batch again.
 > If you want to generate just one image, turn the column's checkbox off.
-> While a batch kind is on, the Generate button shows "**Batch: <kind>**" with an amber outline (v0.12.1 and later).
+> While a batch kind is on, the Generate button shows "**Batch: (kind)**" with an amber outline (v0.12.1 and later).
 
 > **Tip: LoRA batches**
 > In a Lora batch, the format of the chosen LoRA (`<lora:name:strength>`) and the trigger words obtained from Civitai
@@ -367,6 +367,8 @@ For workflows that contain ControlNet or video-loading nodes, you can choose the
 Your changes are written to the workflow right away.
 If the workflow has several ControlNets, the three fields appear for each of them.
 
+For workflows that generate images, you can also change these settings, together with the guide image, on one screen in the **ControlNet** subtab (v0.15.0 and later; section 5-12). The result is the same whichever you use.
+
 There are two kinds of ControlNet. Which list appears is decided automatically by the nodes in the workflow.
 
 | Kind | Where to put the file |
@@ -394,14 +396,19 @@ You can choose an input video in the Video tab in the same way (Chapter 11, sect
 
 ---
 
-## 5-12 Copying the composition of an image with the ControlNet subtab (v0.14.0 and later)
+## 5-12 Copying the composition of an image with ControlNet (v0.14.0 and later)
 
-With the **ControlNet** subtab, you drop one image and generate a picture that follows its pose or outlines, even if the workflow has no ControlNet nodes.
-ControlNet is added only while generating, so the workflow you loaded does not change.
+With ControlNet, you can generate a picture that follows the pose or outlines of a guide image.
+It works even if the workflow has no ControlNet nodes.
+From v0.15.0, the work is split between two screens.
 
-> **Tip: this section or 5-11?**
-> - The workflow **has** ControlNet nodes: 5-11 (adjust them in the Model subtab)
-> - The workflow **has no** ControlNet nodes: this section (the ControlNet subtab)
+| Screen | What you do there |
+| --- | --- |
+| The **ControlNet** tab at the top | Make a **control image**, such as a skeleton, line art or depth map, from the guide image |
+| The **ControlNet** subtab of GenerateUI | Choose which model uses the control image, and how strongly |
+
+A control image is the picture that ControlNet reads as its guide.
+The flow is: make it in the tab, send it to GenerateUI, choose a model in the subtab, and press Generate.
 
 ### Getting ready
 1. Get a **ControlNet model**. It must be made for the same model family as the model you use.
@@ -419,52 +426,94 @@ ControlNet is added only while generating, so the workflow you loaded does not c
 
 If this is your first time, start from the bundled samples (names starting with `ws_cn_`; Chapter 4, section 4-8).
 
-### How to use it
-1. Load a workflow into GenerateUI and open the **ControlNet** subtab.
-2. Drop the image to follow on the **Source image** box (you can also click it to choose a file).
+### Step 1: Make the control image (ControlNet tab)
+This step works even when no workflow is loaded.
+
+1. Open the **ControlNet** tab at the top of the screen.
+2. Drop the guide image on the **Source image** box in the center (you can also click it to choose a file).
 3. Choose a **preprocessor** from the list on the left. It converts the image to something ControlNet can read, such as line art or a skeleton.
 4. Press **Run**. The converted image appears in the **Result** box. Check that it came out as you expected.
-5. Under **Apply when generating** on the right, choose a ControlNet model.
-6. Write a prompt as usual and press **Generate**.
+5. Under **Send to GenerateUI** at the bottom, press **Unit 1**. The ControlNet subtab of GenerateUI opens.
 
 | Preprocessor | What it copies | Good for |
 | --- | --- | --- |
 | Canny, LineArt and others (Line) | Outlines | Keeping shapes and composition as they are |
 | Depth Anything V2 and others (Depth) | Depth | Keeping the layout while changing the contents a lot |
 | DWPose, OpenPose (Pose) | The skeleton of a person | Copying only the pose |
-| None | - | You already have a line art or skeleton image |
+| None | - | Using the image without converting it |
 
-Run in step 4 is only for checking, so you can skip it. The image is also converted when you generate.
-Steps 2 to 4 work even when no workflow is loaded.
+You can change the detailed settings on the right. After changing them, press **Run** again to check the result.
+If you send the image without running the preprocessor, it is converted automatically first.
 
+### Step 2: Choose a model and generate (ControlNet subtab)
+1. If no workflow is loaded in GenerateUI, load one first.
+2. Open the **ControlNet** subtab and choose a **ControlNet model** under **Apply when generating** at the left edge.
+3. Write a prompt as usual and press **Generate**.
+
+A ControlNet you add this way is added only while generating, so the workflow you loaded does not change.
 While a unit is enabled, the name of the subtab changes to **ControlNet ●1**.
 To stop using it, clear the **Enable this unit** check box.
 
+To change the guide, press **Make in ControlNet tab** to go to the ControlNet tab. The model and strength you chose are kept when you send another image.
+
+> **Caution: an image dropped on the subtab is not converted**
+> If you already have a line art or skeleton image, you can drop it directly on the box in the subtab.
+> To use an ordinary photo or illustration as the guide, convert it in the ControlNet tab and send it from there.
+
 ### Adjusting the effect
+Adjust it under **Apply when generating** in the subtab.
+
 | Field | Meaning |
 | --- | --- |
 | Strength | How strongly the image is followed. 1 is standard. Lower it to about 0.7 when the result sticks to the image too closely |
 | Start / End | The range in which it works. 0 is the start of generation and 1 is the end. With End at 0.8 or so, the model finishes the picture freely |
 | Union type | Appears for "Union" models, which do several jobs in one file. Choose the type that matches the preprocessor |
 | Map type | Appears for MOSS-Image `color_depth_control`. Choose Depth or Color regions |
-| Invert black and white | Turn it on when you use Canny with a model that reads black lines on white (such as Anima `any-test-like`) |
+
+When you use Canny with a model that reads black lines on white (such as Anima `any-test-like`), turn on **Invert black and white** on the right side of the ControlNet tab before sending the image.
 
 ### Combining two or more
-Switch between **Unit 1 to 3** at the top to use up to three at the same time.
-For example, copy the pose with unit 1 and the depth of the background with unit 2. Each unit has its own image, preprocessor and model.
+With **Unit 1 to 3**, you can add up to three at the same time.
+For example, copy the pose with unit 1 and the depth of the background with unit 2. Choose the unit to send to in the ControlNet tab, and set the model for each unit in the subtab.
 
 ### Saving settings as a preset
-To keep a preprocessor and its settings, type a name in the field at the bottom right and press **Save**. Call it up from **Presets** at the top left.
-**Preview all presets** converts the source image with every preset so that you can compare them.
+To keep a preprocessor and its settings, type a name on the right side of the ControlNet tab and press **Save**.
+Switch the center from **Image** to **Presets** to see your presets as large tiles.
+
+- Click a tile to load its settings and return to the Image view.
+- **Preview all presets** converts the source image with every preset so that you can compare them.
+- If **Save the result as its thumbnail** is on when you save, the current result becomes the picture on the tile.
+- **Import presets from CNCC** brings in the presets of the CNCC custom node (if you have it installed).
+
+### Using a ControlNet that is in the workflow (v0.15.0 and later)
+When you load a workflow that has ControlNet nodes, buttons such as **Workflow 1** appear in the subtab.
+Choose one to change the image, model, strength and range of that ControlNet on the same screen as the units.
+
+| | Workflow 1, 2... | Unit 1 to 3 |
+| --- | --- | --- |
+| What it is | A ControlNet that is already in the workflow | A ControlNet added only while generating |
+| Your changes | Written to the workflow and kept by **Save** | Not written to the workflow |
+| When turned off | Left out only while generating (the nodes stay) | Not added |
+
+There are two ways to replace the image.
+
+- **Drop it on the subtab** - It goes into the image-loading node of the workflow. If the workflow has nodes that convert the image, they convert it.
+- **Send it from the ControlNet tab** - Choose **Workflow 1** as the destination. The control image is used as it is, without the conversion in the workflow.
+
+> **Tip: workflows that use CNCC nodes**
+> CNCC nodes convert the image with their own preset while generating. For this reason, the original image is used even when you send it from the ControlNet tab.
+> Choose the preset in **CNCC preset** in the subtab. If you pick a preset in the ControlNet tab and send the image, the CNCC preset switches automatically when CNCC has one with the same name and the same preprocessor.
 
 ### Redrawing only part of an image (inpaint)
-When you choose a ControlNet model for inpainting, you can paint a **mask** on the source image.
+When you choose a ControlNet model for inpainting, you can paint a **mask** on the image in the subtab.
 
-1. Drop the source image and choose an inpaint model.
-2. Paint the part to redraw on the source image. Drag with the right button, or use **Eraser**, to erase.
-3. Describe what you want in the painted part in the prompt, and press **Generate**.
+1. Choose **Unit 1** in the subtab and drop the image to redraw on the box.
+2. Choose an inpaint model.
+3. Paint the part to redraw on the image. Drag with the right button, or use **Eraser**, to erase.
+4. Describe what you want in the painted part in the prompt, and press **Generate**.
 
-The part you did not paint stays as it is, and the output takes the aspect ratio of the source image. The preprocessor is not used.
+The part you did not paint stays as it is, and the output takes the aspect ratio of the image.
+The preprocessor is not used. Even for an image sent from the ControlNet tab, the original image before conversion is used.
 You can also use a black and white image as the mask with **Load mask image** (white is the part to redraw).
 
 | Model | How to inpaint with it |
@@ -475,8 +524,9 @@ You can also use a black and white image as the mask with **Load mask image** (w
 
 > **Caution**
 > - Inpainting with SD1.5 and SDXL needs comfyui_controlnet_aux.
-> - The ControlNet subtab is used by Generate and Batch. Lab, chat and the Video tab do not use it.
-> - A workflow saved with Save does not include the ControlNet. The generated image records the workflow with the ControlNet added.
+> - ControlNets added with Unit 1 to 3 are used by Generate and Batch. Lab, chat and the Video tab do not use them.
+> - A workflow saved with Save does not include Unit 1 to 3. The generated image records the workflow with the ControlNet added.
+> - The mask of a ControlNet that is in the workflow cannot be changed in the subtab.
 
 If it does not work well, see Chapter 12, section 12-3.
 
@@ -488,4 +538,5 @@ If it does not work well, see Chapter 12, section 12-3.
 > - Partner API nodes (Nano Banana and others) run once `COMFY_API_KEY` is set in `.env`. They consume credits
 > - With Prompt Translation on, the globe button turns a prompt written in your own language into English. Prompt syntax is kept, and Generate, Lab and Video Plan runs can translate automatically
 > - For workflows with ControlNet nodes, choose the ControlNet model, strength and range in the Model subtab, and the input video in the Input subtab
-> - With the ControlNet subtab, even a workflow without such nodes can follow the pose or outlines of an image, or redraw only part of it
+> - Make a skeleton or line art from a guide image in the ControlNet tab and send it to the ControlNet subtab of GenerateUI, and even a workflow without such nodes can follow the pose or outlines
+> - The ControlNet subtab can also redraw only part of an image, and change the ControlNets that are in the workflow
