@@ -35,6 +35,10 @@ A comprehensive workflow, asset management, and generation UI plugin for [ComfyU
 | :----------------------------------------------------------: | :-------------------------------------: |
 | ![Prompt Input Assistance](docs/3_PromptInputAssistance.png) | ![GenUI Batch](docs/10_GenUI_Batch.png) |
 
+|                   ControlNet Tab                   |                 GenerateUI - ControlNet Subtab                 |
+| :------------------------------------------------: | :------------------------------------------------------------: |
+| ![ControlNet Tab](docs/22_controlnet_tab.png) | ![GenerateUI ControlNet Subtab](docs/23_controlnet_subtab.png) |
+
 |            Top Bar            |              Image Edit Tab              |
 | :----------------------------: | :--------------------------------------: |
 | ![Top Bar](docs/5_topbar.png) | ![Image Edit Tab](docs/13_ImageEdit.png) |
@@ -692,7 +696,9 @@ An EPUB edition with screenshots (v0.15.0) is also available:
 - English: [Workflow_Studio_manual_v0.15.0_en.epub](https://github.com/ketle-man/ComfyUI-Workflow-Studio/releases/download/v0.15.0/Workflow_Studio_manual_v0.15.0_en.epub)
 - 日本語: [Workflow_Studio_manual_v0.15.0_ja.epub](https://github.com/ketle-man/ComfyUI-Workflow-Studio/releases/download/v0.15.0/Workflow_Studio_manual_v0.15.0_ja.epub)
 
-The same files, along with earlier editions, are on [Google Drive](https://drive.google.com/drive/folders/14mOHcnLYrFgNrOo6fy7ELyFjjWrAoU-_?usp=sharing).
+> **Distribution through Google Drive has ended.** Starting with v0.15.0, the EPUB manual is distributed as an attachment to the [GitHub Releases](https://github.com/ketle-man/ComfyUI-Workflow-Studio/releases).
+>
+> **Googleドライブでの配布は終了しました。** v0.15.0以降のEPUB版マニュアルは、[GitHubのリリース](https://github.com/ketle-man/ComfyUI-Workflow-Studio/releases)に添付して配布します。
 
 ---
 
