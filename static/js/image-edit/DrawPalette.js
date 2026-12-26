@@ -5,6 +5,7 @@
  * 基本色・カスタム色はユーザー設定として localStorage に保存する（作品データには含めない）。
  */
 
+import { escapeHtml } from "../util.js";
 import { t } from "../i18n.js";
 
 const STORAGE_KEY = "ie_draw_palette_v1";
@@ -99,7 +100,7 @@ export class DrawPalette {
         const wells = this._wells.map((color, i) => {
             const label = t(i === 0 ? "imageEditPaletteColor1" : "imageEditPaletteColor2");
             return `<button type="button" class="ie-palette-well${i === this._activeWell ? " is-active" : ""}"
-                data-well="${i}" style="--swatch:${color}" title="${label} (X): ${color}" aria-label="${label}"></button>`;
+                data-well="${i}" style="--swatch:${escapeHtml(color)}" title="${label} (X): ${escapeHtml(color)}" aria-label="${label}"></button>`;
         }).join("");
         this._content.innerHTML = `
             <div class="ie-opt-group ie-palette-wells">${wells}</div>
@@ -125,7 +126,7 @@ export class DrawPalette {
             const current = color === this.currentColor ? " is-current" : "";
             const title = `${color} — ${t("imageEditPaletteSwatchTitle")}`;
             return `<button type="button" class="ie-palette-swatch${current}" ${attrs}
-                style="--swatch:${color}" title="${title}" aria-label="${color}"></button>`;
+                style="--swatch:${escapeHtml(color)}" title="${escapeHtml(title)}" aria-label="${escapeHtml(color)}"></button>`;
         }).join("");
     }
 

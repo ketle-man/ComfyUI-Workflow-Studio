@@ -240,7 +240,7 @@ async function _loadModels() {
             const sel = document.getElementById(selId);
             if (!sel) return;
             sel.innerHTML = `<option value="">${t("taggerNoModel")}</option>` +
-                models.map(m => `<option value="${m.name}">[${m.type}] ${m.name}</option>`).join("");
+                models.map(m => `<option value="${_esc(m.name)}">[${_esc(m.type)}] ${_esc(m.name)}</option>`).join("");
         });
         _pixaiModels = new Set(models.filter(m => m.pixai).map(m => m.name));
         _setupModelThresholdDefaults();

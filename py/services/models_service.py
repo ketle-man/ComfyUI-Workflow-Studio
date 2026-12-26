@@ -8,7 +8,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ..config import MODEL_METADATA_FILE
+from ..config import MODEL_METADATA_FILE, is_safe_rel
 
 logger = logging.getLogger(__name__)
 
@@ -336,6 +336,9 @@ class ModelsService:
 
         Returns (Path, is_enabled) or (None, None) if not found.
         """
+        # An absolute name would replace the folder it is joined to (Path("models") / "C:/x" == "C:/x")
+        if not is_safe_rel(model_name):
+            return None, None
         dirs = _get_model_dirs(model_type)
         for d in dirs:
             enabled = d / model_name
@@ -427,6 +430,8 @@ class ModelsService:
 
         Returns: absolute Path to preview image, or None.
         """
+        if not is_safe_rel(model_name):
+            return None
         dirs = _get_model_dirs(model_type)
         if not dirs:
             logger.debug("Preview: no dirs for model_type=%s", model_type)
@@ -461,7 +466,7 @@ class ModelsService:
         Also removes the model's metadata entry.
         Returns dict with deleted file paths.
         """
-        if ".." in model_name:
+        if not is_safe_rel(model_name):
             raise ValueError(f"Invalid model name: {model_name}")
 
         path, _ = self.find_model_file(model_type, model_name)
@@ -522,6 +527,8 @@ class ModelsService:
         """
         # Validate dest_subdir: must be a plain folder name (no separators, no "..", not absolute)
         if dest_subdir:
+            if not is_safe_rel(dest_subdir):   # also rejects drive-relative names such as "C:x"
+                return {"moved": [], "errors": [{"model": "*", "error": "Invalid destination"}]}
             if ".." in dest_subdir:
                 return {"moved": [], "errors": [{"model": "*", "error": "Invalid destination: '..' not allowed"}]}
             if "/" in dest_subdir or "\\" in dest_subdir:
@@ -538,7 +545,7 @@ class ModelsService:
         renames = []  # [(old_name, new_name)]
 
         for model_name in model_names:
-            if ".." in model_name:
+            if not is_safe_rel(model_name):
                 errors.append({"model": model_name, "error": "Invalid model name"})
                 continue
 

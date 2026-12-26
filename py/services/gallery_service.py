@@ -345,10 +345,10 @@ class GalleryService:
     def list_folder_tree(self, root_path: str) -> dict:
         """outputフォルダのフォルダツリーを返す"""
         root = self._resolve_untrusted(root_path)
+        if not self._check_path_allowed(root):
+            return {"error": "Access denied"}
         if not root.is_dir():
             return {"error": f"Directory not found: {root_path}"}
-        if self._allowed_root is None:
-            self._allowed_root = root
 
         def build_tree(path: Path, rel_base: Path) -> dict:
             rel = str(path.relative_to(rel_base)).replace("\\", "/")
@@ -1300,7 +1300,8 @@ class GalleryService:
             return {"ok": False, "error": "Directory not found"}
         if not self._check_path_allowed(folder):
             return {"ok": False, "error": "Access denied"}
-        if self._allowed_root and folder == self._allowed_root:
+        # Neither a root itself nor a folder that contains one
+        if any(root and root.is_relative_to(folder) for root in (self._allowed_root, self._comfy_output_root)):
             return {"ok": False, "error": "Cannot delete root folder"}
         try:
             parent = folder.parent

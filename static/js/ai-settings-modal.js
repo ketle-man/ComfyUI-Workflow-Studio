@@ -6,7 +6,7 @@
 
 import { openModal, closeModal, showToast } from "./app.js";
 import { t } from "./i18n.js";
-import { readJsonStorage, getAiBackendDefaultUrl, unslothProxy, unloadAiModel } from "./util.js";
+import { readJsonStorage, getAiBackendDefaultUrl, unslothProxy, unloadAiModel, escapeHtml } from "./util.js";
 import { unloadAllOllamaModels } from "./vram-prepare.js";
 
 function loadCfg(storageKey) {
@@ -81,7 +81,7 @@ export function openAiBackendSettingsModal(storageKey, title, onSaved) {
                 <div class="wfm-ai-settings-title">${t("aiSettingsConnection")}</div>
                 <div class="wfm-ai-settings-row">
                     <label class="wfm-ai-label">URL</label>
-                    <input type="text" id="wfm-aism-url" class="wfm-input wfm-ai-url-input" value="${saved.backendUrl || getAiBackendDefaultUrl(backend)}">
+                    <input type="text" id="wfm-aism-url" class="wfm-input wfm-ai-url-input" value="${escapeHtml(saved.backendUrl || getAiBackendDefaultUrl(backend))}">
                 </div>
                 <div class="wfm-ai-settings-row">
                     <button id="wfm-aism-test-btn" class="wfm-btn">${t("aiSettingsTestBtn")}</button>
@@ -137,7 +137,7 @@ export function openAiBackendSettingsModal(storageKey, title, onSaved) {
         try {
             const models = await fetchBackendModels(url, currentBackend());
             modelSelect.innerHTML = models.length
-                ? models.map(name => `<option value="${name}" ${name === selectedModel ? "selected" : ""}>${name}</option>`).join("")
+                ? models.map(name => `<option value="${escapeHtml(name)}" ${name === selectedModel ? "selected" : ""}>${escapeHtml(name)}</option>`).join("")
                 : `<option value="">${t("noModelsFound")}</option>`;
         } catch {
             modelSelect.innerHTML = `<option value="">${t("noModelsFound")}</option>`;

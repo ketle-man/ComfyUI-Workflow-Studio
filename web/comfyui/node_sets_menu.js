@@ -962,7 +962,7 @@ function buildThemePanel(panel) {
         <div class="wfm-nlp-theme-row">
             <span class="wfm-nlp-theme-label">${label}</span>
             <input type="color" class="wfm-nlp-theme-color" data-key="${key}"
-                value="${theme[key] || def}">
+                value="${esc(theme[key] || def)}">
         </div>`).join("")}
         <div class="wfm-nlp-theme-actions">
             <button class="wfm-nlp-theme-reset-btn">Reset</button>
@@ -2204,7 +2204,7 @@ const renderFavorites = (container) => {
 
     container.innerHTML = "";
     for (const node of items) {
-        const el = createDraggableItem(node.display_name || node.name, "single", { classType: node.name });
+        const el = createDraggableItem(esc(node.display_name || node.name), "single", { classType: node.name });
         el.addEventListener("dblclick", () => {
             placeSingleNode(node.name);
         });
@@ -2283,7 +2283,7 @@ const renderGroups = (container) => {
         list.className = "wfm-nlp-group-list";
         list.style.display = "none";
         for (const nodeName of nodes) {
-            const el = createDraggableItem(nodeName, "single", { classType: nodeName });
+            const el = createDraggableItem(esc(nodeName), "single", { classType: nodeName });
             el.addEventListener("dblclick", () => placeSingleNode(nodeName));
             list.appendChild(el);
         }
@@ -2423,6 +2423,7 @@ const renderNodesByPackageList = (container) => {
 // Draggable item factory (nodes)
 // ============================================
 
+// label is HTML: callers escape names themselves
 const createDraggableItem = (label, type, data, subtitle) => {
     const el = document.createElement("div");
     el.className = "wfm-nlp-item";
@@ -4398,7 +4399,7 @@ const setupAiHandlers = (container) => {
             const item = document.createElement("div");
             item.className = "wfm-nlp-ai-skill-item";
             item.title = f.description || "";
-            item.innerHTML = `<span class="wfm-nlp-ai-skill-item-name">${f.name}</span><span>&#9998;</span>`;
+            item.innerHTML = `<span class="wfm-nlp-ai-skill-item-name">${esc(f.name)}</span><span>&#9998;</span>`;
             item.addEventListener("click", async () => {
                 const content = await aiSkillFetchContent(f.filename);
                 openSkillEditor(f.filename, content ?? "");
@@ -4427,7 +4428,7 @@ const setupAiHandlers = (container) => {
         const c = loadAiCfg();
         const wanted = skillSelectEl.value || c.activeSkillFilename || "";
         skillSelectEl.innerHTML = `<option value="">-- No skill --</option>` +
-            skillFilesNlp.map(f => `<option value="${f.filename}" title="${f.description || ""}">${f.name}</option>`).join("");
+            skillFilesNlp.map(f => `<option value="${esc(f.filename)}" title="${esc(f.description || "")}">${esc(f.name)}</option>`).join("");
         skillSelectEl.value = skillFilesNlp.some(f => f.filename === wanted) ? wanted : "";
         activeSkillCacheNlp = null;
     }

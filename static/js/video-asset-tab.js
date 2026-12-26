@@ -8,6 +8,7 @@
  * to the real Gallery tab via the "Open in Gallery" button.
  */
 
+import { escapeHtml } from "./util.js";
 import { VIDEO_GROUP, VTEMP_GROUP, ensureVideoGroup, isVideoFile, isAudioFile } from "./gallery-tab.js";
 import { setSourcePreview } from "./video-preview.js";
 import { showToast } from "./app.js";
@@ -117,7 +118,7 @@ async function _loadImages() {
         if (statusEl) statusEl.textContent = `${_s.images.length} video(s)`;
     } catch (err) {
         _s.images = [];
-        grid.innerHTML = `<div class="wfm-placeholder" style="color:var(--wfm-danger)">Load failed: ${err.message}</div>`;
+        grid.innerHTML = `<div class="wfm-placeholder" style="color:var(--wfm-danger)">Load failed: ${escapeHtml(err.message)}</div>`;
         if (statusEl) statusEl.textContent = "";
     }
 }

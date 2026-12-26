@@ -5,7 +5,9 @@ import logging
 
 from aiohttp import web
 
-from ..config import TAGGER_DB_FILE, TAGGER_MODELS_DIR, TAGGER_SETTINGS_FILE
+from ..config import TAGGER_DB_FILE, TAGGER_MODELS_DIR, TAGGER_SETTINGS_FILE, resolve_untrusted
+from ..services.gmic_path import is_local_request
+from ..services.request_guard import folder_change_refused, may_change_folders
 from ..services.tagger_db_service import TaggerDbService
 from ..services.tagger_service import TaggerService
 
@@ -13,6 +15,26 @@ logger = logging.getLogger(__name__)
 
 _svc = TaggerService(TAGGER_MODELS_DIR, TAGGER_SETTINGS_FILE)
 _db = TaggerDbService(TAGGER_DB_FILE)
+
+
+def _may_use_path(request: web.Request, path: str) -> bool:
+    """The user at the PC running ComfyUI may tag any folder (e.g. a training dataset). From other
+    PCs only the Gallery folders and ComfyUI's input folder can be read or written."""
+    if is_local_request(request):
+        return True
+    from .gallery_routes import _service as gallery
+    try:
+        resolved = resolve_untrusted(path)
+    except ValueError:
+        return False
+    if gallery._check_path_allowed(resolved):
+        return True
+    import folder_paths  # type: ignore
+    return resolved.is_relative_to(resolve_untrusted(folder_paths.get_input_directory()))
+
+
+_PATH_REFUSED = {"error": "Access denied: outside the Gallery folder and ComfyUI's input folder "
+                          "(other folders can only be used on the PC running ComfyUI)"}
 
 
 def setup_routes(app: web.Application):
@@ -94,6 +116,8 @@ async def handle_vlm_predict(request: web.Request) -> web.Response:
 async def handle_batch_start(request: web.Request) -> web.Response:
     try:
         body = await request.json()
+        if not await asyncio.to_thread(_may_use_path, request, body.get("folder", "")):
+            return web.json_response(_PATH_REFUSED, status=403)
         result = await asyncio.to_thread(
             _svc.batch_start,
             body.get("folder", ""),
@@ -220,6 +244,8 @@ async def handle_db_save(request: web.Request) -> web.Response:
 async def handle_write_meta(request: web.Request) -> web.Response:
     try:
         body = await request.json()
+        if not await asyncio.to_thread(_may_use_path, request, body.get("path", "")):
+            return web.json_response(_PATH_REFUSED, status=403)
         result = await asyncio.to_thread(
             _svc.write_meta_to_file,
             body.get("path", ""),
@@ -237,6 +263,11 @@ async def handle_settings_get(request: web.Request) -> web.Response:
 async def handle_settings_save(request: web.Request) -> web.Response:
     try:
         body = await request.json()
+        if not isinstance(body, dict):
+            return web.json_response({"error": "body must be a JSON object"}, status=400)
+        current = (await asyncio.to_thread(_svc.load_settings)).get("models_dir") or ""
+        if (body.get("models_dir") or "") != current and not may_change_folders(request):
+            return folder_change_refused()
         await asyncio.to_thread(_svc.save_settings, body)
         return web.json_response({"ok": True})
     except Exception as e:

@@ -899,7 +899,7 @@ function _renderTrimPanel() {
         return;
     }
     if (clip.error) {
-        panel.innerHTML = `<span class="wfm-placeholder" style="color:var(--wfm-danger)">✗ ${clip.error}</span>`;
+        panel.innerHTML = `<span class="wfm-placeholder" style="color:var(--wfm-danger)">✗ ${escapeHtml(clip.error)}</span>`;
         return;
     }
 
@@ -952,12 +952,12 @@ function _renderTrimPanel() {
         <div class="wfm-video-edit-trim-row wfm-video-edit-tool-trim" style="margin-top:20px;">
             <div class="wfm-video-edit-trim-field">
                 <label>${t("videoEditTrimStart")}</label>
-                <input type="number" id="wfm-video-edit-trim-start" class="wfm-input" step="0.1" min="0" max="${clip.duration}" value="${clip.trimStart.toFixed(2)}">
+                <input type="number" id="wfm-video-edit-trim-start" class="wfm-input" step="0.1" min="0" max="${escapeHtml(clip.duration)}" value="${clip.trimStart.toFixed(2)}">
                 <button type="button" class="wfm-btn wfm-btn-xs wfm-video-edit-playhead-btn" id="wfm-video-edit-trim-start-set">${t("videoEditSetFromPlayhead")}</button>
             </div>
             <div class="wfm-video-edit-trim-field">
                 <label>${t("videoEditTrimEnd")}</label>
-                <input type="number" id="wfm-video-edit-trim-end" class="wfm-input" step="0.1" min="0" max="${clip.duration}" value="${clip.trimEnd.toFixed(2)}">
+                <input type="number" id="wfm-video-edit-trim-end" class="wfm-input" step="0.1" min="0" max="${escapeHtml(clip.duration)}" value="${clip.trimEnd.toFixed(2)}">
                 <button type="button" class="wfm-btn wfm-btn-xs wfm-video-edit-playhead-btn" id="wfm-video-edit-trim-end-set">${t("videoEditSetFromPlayhead")}</button>
             </div>
         </div>

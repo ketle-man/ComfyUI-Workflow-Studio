@@ -256,7 +256,7 @@ function _frameFieldHtml(which, filename) {
     const previewSrc = filename ? `${comfyUI.baseUrl}/api/view?filename=${encodeURIComponent(filename)}&type=input` : "";
     return `
         <div class="wfm-i2i-preview-wrap" id="wfm-video-block-${which}-wrap" style="${previewStyle}">
-            <img class="wfm-i2i-preview-img" id="wfm-video-block-${which}-preview" src="${previewSrc}">
+            <img class="wfm-i2i-preview-img" id="wfm-video-block-${which}-preview" src="${escapeHtml(previewSrc)}">
         </div>
         <div class="wfm-i2i-drop-zone" id="wfm-video-block-${which}-drop">
             <label class="wfm-i2i-drop-label">

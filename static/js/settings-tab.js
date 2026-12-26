@@ -40,6 +40,10 @@ async function loadServerSettings() {
     }
 }
 
+function folderErrorText(data) {
+    return data.error_code === "folder_local_only" ? t("folderErr_local_only") : data.error;
+}
+
 async function saveServerSettings(patch) {
     try {
         const res = await fetch("/api/wfm/settings", {
@@ -537,7 +541,7 @@ export async function initSettingsTab() {
                             const saved = settings.themeCustom?.colors?.[ct.varName] || "";
                             return `<div class="wfm-color-item">
                                 <label>${t(ct.key)}</label>
-                                <input type="color" data-var="${ct.varName}" value="${saved || getComputedStyle(document.documentElement).getPropertyValue(ct.varName).trim()}" title="${ct.varName}">
+                                <input type="color" data-var="${ct.varName}" value="${escapeHtml(saved || getComputedStyle(document.documentElement).getPropertyValue(ct.varName).trim())}" title="${ct.varName}">
                             </div>`;
                         }).join("")}
                     </div>
@@ -564,26 +568,26 @@ export async function initSettingsTab() {
                     <div class="wfm-pattern-options" id="wfm-pattern-options" style="${(!settings.themeCustom?.pattern?.id || settings.themeCustom?.pattern?.id === 'none') ? 'display:none;' : ''}">
                         <label>
                             ${t("themePatternColor")}
-                            <input type="color" id="wfm-pattern-color" value="${settings.themeCustom?.pattern?.color || '#ffffff'}">
+                            <input type="color" id="wfm-pattern-color" value="${escapeHtml(settings.themeCustom?.pattern?.color || '#ffffff')}">
                         </label>
                         <label>
                             ${t("themePatternOpacity")}
-                            <input type="range" id="wfm-pattern-opacity" min="0.02" max="0.5" step="0.02" value="${settings.themeCustom?.pattern?.opacity ?? 0.1}">
+                            <input type="range" id="wfm-pattern-opacity" min="0.02" max="0.5" step="0.02" value="${escapeHtml(settings.themeCustom?.pattern?.opacity ?? 0.1)}">
                             <span id="wfm-pattern-opacity-val">${settings.themeCustom?.pattern?.opacity ?? 0.1}</span>
                         </label>
                         <label>
                             ${t("themePatternScale")}
-                            <input type="range" id="wfm-pattern-scale" min="8" max="80" step="2" value="${settings.themeCustom?.pattern?.scale ?? 20}">
+                            <input type="range" id="wfm-pattern-scale" min="8" max="80" step="2" value="${escapeHtml(settings.themeCustom?.pattern?.scale ?? 20)}">
                             <span id="wfm-pattern-scale-val">${settings.themeCustom?.pattern?.scale ?? 20}px</span>
                         </label>
                         <label>
                             ${t("themePatternGap")}
-                            <input type="range" id="wfm-pattern-gap" min="0" max="60" step="2" value="${settings.themeCustom?.pattern?.gap ?? 0}">
+                            <input type="range" id="wfm-pattern-gap" min="0" max="60" step="2" value="${escapeHtml(settings.themeCustom?.pattern?.gap ?? 0)}">
                             <span id="wfm-pattern-gap-val">${settings.themeCustom?.pattern?.gap ?? 0}px</span>
                         </label>
                     </div>
                     <div id="wfm-svg-name" style="font-size:11px;color:var(--wfm-text-secondary);margin-top:6px;${settings.themeCustom?.pattern?.id === 'svg' ? '' : 'display:none;'}">
-                        ${settings.themeCustom?.pattern?.svgName ? `SVG: ${settings.themeCustom.pattern.svgName}` : ''}
+                        ${settings.themeCustom?.pattern?.svgName ? `SVG: ${escapeHtml(settings.themeCustom.pattern.svgName)}` : ''}
                     </div>
                 </div>
 
@@ -647,7 +651,7 @@ export async function initSettingsTab() {
             <div class="wfm-form-group">
                 <label style="display:flex;align-items:center;justify-content:space-between;">
                     <span>${t("textSizeTextarea") || "Prompt / Chat Textarea"}</span>
-                    <span id="wfm-ta-font-size-val" style="font-size:12px;color:var(--wfm-text-secondary);">${settings.textareaFontSize || TEXTAREA_FONT_SIZE_DEFAULT}px</span>
+                    <span id="wfm-ta-font-size-val" style="font-size:12px;color:var(--wfm-text-secondary);">${escapeHtml(settings.textareaFontSize || TEXTAREA_FONT_SIZE_DEFAULT)}px</span>
                 </label>
                 <input type="range" class="wfm-range" id="wfm-ta-font-size"
                     min="10" max="28" step="1"
@@ -686,7 +690,7 @@ export async function initSettingsTab() {
                         const saved = settings.jsonColors?.[d.id] || d.def;
                         return `<div class="wfm-color-item">
                             <label>${d.label()}</label>
-                            <input type="color" data-json-color="${d.id}" value="${saved}">
+                            <input type="color" data-json-color="${d.id}" value="${escapeHtml(saved)}">
                         </div>`;
                     }).join("")}
                 </div>
@@ -700,7 +704,7 @@ export async function initSettingsTab() {
             <div class="wfm-form-group">
                 <label>${t("modelTabColorLabel") || "ワークフローに含まれる項目の色"}</label>
                 <div style="display:flex;align-items:center;gap:8px;">
-                    <input type="color" id="wfm-model-active-color" value="${settings.modelTabActiveColor || MODEL_ACTIVE_COLOR_DEFAULT}">
+                    <input type="color" id="wfm-model-active-color" value="${escapeHtml(settings.modelTabActiveColor || MODEL_ACTIVE_COLOR_DEFAULT)}">
                     <button class="wfm-btn wfm-btn-sm" id="wfm-model-active-color-reset">${t("jsonColorReset") || "デフォルトに戻す"}</button>
                 </div>
                 <small style="color:var(--wfm-text-secondary);font-size:11px;display:block;margin-top:4px;">
@@ -716,8 +720,8 @@ export async function initSettingsTab() {
                 <label>${t("workflowsDirLabel")}</label>
                 <div style="display:flex;gap:8px;">
                     <input type="text" class="wfm-input" id="wfm-settings-workflows-dir"
-                        value="${serverSettings.workflows_dir || ""}"
-                        placeholder="${workflowsDirInfo.default}">
+                        value="${escapeHtml(serverSettings.workflows_dir || "")}"
+                        placeholder="${escapeHtml(workflowsDirInfo.default)}">
                     <button class="wfm-btn wfm-btn-primary wfm-btn-sm" id="wfm-settings-workflows-dir-apply">${t("workflowsDirApply")}</button>
                     <button class="wfm-btn wfm-btn-sm" id="wfm-settings-workflows-dir-reset">${t("workflowsDirDefault")}</button>
                 </div>
@@ -725,7 +729,7 @@ export async function initSettingsTab() {
                     ${t("workflowsDirHint")}
                 </small>
                 <div style="font-size:11px;color:var(--wfm-text-secondary);margin-top:6px;">
-                    ${t("workflowsDirCurrent")}: <code id="wfm-settings-workflows-dir-current" style="color:var(--wfm-primary);word-break:break-all;">${workflowsDirInfo.current}</code>
+                    ${t("workflowsDirCurrent")}: <code id="wfm-settings-workflows-dir-current" style="color:var(--wfm-primary);word-break:break-all;">${escapeHtml(workflowsDirInfo.current)}</code>
                 </div>
             </div>
         </details>
@@ -737,7 +741,7 @@ export async function initSettingsTab() {
                 <label>${t("modelsDirLabel")}</label>
                 <div style="display:flex;gap:8px;">
                     <input type="text" class="wfm-input" id="wfm-settings-models-dir"
-                        value="${serverSettings.models_dir || ""}"
+                        value="${escapeHtml(serverSettings.models_dir || "")}"
                         placeholder="C:\\Users\\...\\StabilityMatrix\\Models">
                     <button class="wfm-btn wfm-btn-primary wfm-btn-sm" id="wfm-settings-models-dir-apply">${t("workflowsDirApply")}</button>
                     <button class="wfm-btn wfm-btn-sm" id="wfm-settings-models-dir-reset">${t("workflowsDirDefault")}</button>
@@ -769,8 +773,8 @@ export async function initSettingsTab() {
                 <label>${t("galleryOutputDirLabel")}</label>
                 <div style="display:flex;gap:8px;">
                     <input type="text" class="wfm-input" id="wfm-settings-output-dir"
-                        value="${serverSettings.gallery_output_dir || ""}"
-                        placeholder="${outputDirInfo.default}">
+                        value="${escapeHtml(serverSettings.gallery_output_dir || "")}"
+                        placeholder="${escapeHtml(outputDirInfo.default)}">
                     <button class="wfm-btn wfm-btn-primary wfm-btn-sm" id="wfm-settings-output-dir-apply">${t("workflowsDirApply")}</button>
                     <button class="wfm-btn wfm-btn-sm" id="wfm-settings-output-dir-reset">${t("workflowsDirDefault")}</button>
                 </div>
@@ -778,7 +782,7 @@ export async function initSettingsTab() {
                     ${t("galleryOutputDirHint")}
                 </small>
                 <div style="font-size:11px;color:var(--wfm-text-secondary);margin-top:6px;">
-                    ${t("workflowsDirCurrent")}: <code id="wfm-settings-output-dir-current" style="color:var(--wfm-primary);word-break:break-all;">${outputDirInfo.current}</code>
+                    ${t("workflowsDirCurrent")}: <code id="wfm-settings-output-dir-current" style="color:var(--wfm-primary);word-break:break-all;">${escapeHtml(outputDirInfo.current)}</code>
                 </div>
             </div>
         </details>
@@ -790,7 +794,7 @@ export async function initSettingsTab() {
                 <label>${t("comfyuiUrl")}</label>
                 <div style="display:flex;gap:8px;">
                     <input type="text" class="wfm-input" id="wfm-settings-comfyui-url"
-                        value="${settings.comfyuiUrl || ""}"
+                        value="${escapeHtml(settings.comfyuiUrl || "")}"
                         placeholder="${t("comfyuiUrlHint")}">
                     <button class="wfm-btn" id="wfm-settings-test-url">${t("test")}</button>
                 </div>
@@ -850,8 +854,8 @@ export async function initSettingsTab() {
                 </small>
                 <div style="display:flex;gap:8px;">
                     <input type="password" class="wfm-input" id="wfm-settings-civitai-api-key"
-                        value="${serverSettings.civitai_api_key || ""}"
-                        placeholder="${t("civitaiApiKeyPlaceholder")}"
+                        autocomplete="off"
+                        placeholder="${t(serverSettings.civitai_api_key_set ? "civitaiApiKeyStored" : "civitaiApiKeyPlaceholder")}"
                         style="flex:1;">
                     <button class="wfm-btn wfm-btn-primary wfm-btn-sm" id="wfm-settings-civitai-api-key-save">
                         ${t("civitaiApiKeySave")}
@@ -866,7 +870,7 @@ export async function initSettingsTab() {
             <summary class="wfm-settings-summary">${t("defaultWorkflow")}</summary>
             <div class="wfm-form-group">
                 <div style="display:flex;align-items:center;gap:8px;">
-                    <span style="font-size:13px;" id="wfm-settings-default-wf-name">${settings.defaultWorkflow || t("defaultWorkflowNone")}</span>
+                    <span style="font-size:13px;" id="wfm-settings-default-wf-name">${escapeHtml(settings.defaultWorkflow || t("defaultWorkflowNone"))}</span>
                     <button class="wfm-btn wfm-btn-sm" id="wfm-settings-clear-wf" ${settings.defaultWorkflow ? "" : "disabled"}>${t("clear")}</button>
                 </div>
                 <small style="color:var(--wfm-text-secondary);font-size:11px;display:block;margin-top:6px;">
@@ -882,7 +886,7 @@ export async function initSettingsTab() {
                 <label>${t("eagleUrl")}</label>
                 <div style="display:flex;gap:8px;">
                     <input type="text" class="wfm-input" id="wfm-settings-eagle-url"
-                        value="${settings.eagleUrl || "http://localhost:41595"}"
+                        value="${escapeHtml(settings.eagleUrl || "http://localhost:41595")}"
                         placeholder="http://localhost:41595">
                     <button class="wfm-btn" id="wfm-settings-test-eagle">${t("test")}</button>
                 </div>
@@ -913,7 +917,7 @@ export async function initSettingsTab() {
                 <label>${t("decisionUrl")}</label>
                 <div style="display:flex;gap:8px;">
                     <input type="text" class="wfm-input" id="wfm-settings-decision-url"
-                        value="${decisionSettings.baseUrl}"
+                        value="${escapeHtml(decisionSettings.baseUrl)}"
                         placeholder="${DECISION_BACKENDS[decisionSettings.backend].defaultUrl}">
                     <button class="wfm-btn" id="wfm-settings-decision-test">${t("test")}</button>
                 </div>
@@ -932,7 +936,7 @@ export async function initSettingsTab() {
             <div class="wfm-form-group">
                 <label>${t("decisionThreshold")}</label>
                 <input type="number" class="wfm-input" id="wfm-settings-decision-threshold"
-                    value="${decisionSettings.threshold}" min="0.5" max="0.99" step="0.05" style="width:100px;">
+                    value="${escapeHtml(decisionSettings.threshold)}" min="0.5" max="0.99" step="0.05" style="width:100px;">
                 <small style="color:var(--wfm-text-secondary);font-size:11px;display:block;margin-top:4px;">
                     ${t("decisionThresholdHint")}
                 </small>
@@ -1269,7 +1273,7 @@ export async function initSettingsTab() {
             });
             const data = await res.json();
             if (data.error) {
-                showToast(`${t("workflowsDirError")}: ${data.error}`, "error");
+                showToast(`${t("workflowsDirError")}: ${folderErrorText(data)}`, "error");
             } else {
                 if (currentEl) currentEl.textContent = data.workflows_dir;
                 showToast(t("workflowsDirChanged"), "success");
@@ -1326,7 +1330,7 @@ export async function initSettingsTab() {
             });
             const data = await res.json();
             if (data.error) {
-                showToast(`${t("workflowsDirError")}: ${data.error}`, "error");
+                showToast(`${t("workflowsDirError")}: ${folderErrorText(data)}`, "error");
                 return;
             }
             const input = document.getElementById("wfm-settings-models-dir");
@@ -1358,7 +1362,7 @@ export async function initSettingsTab() {
             });
             const data = await res.json();
             if (data.error) {
-                showToast(`${t("workflowsDirError")}: ${data.error}`, "error");
+                showToast(`${t("workflowsDirError")}: ${folderErrorText(data)}`, "error");
             } else {
                 if (currentEl) currentEl.textContent = data.current;
                 showToast(t("workflowsDirChanged"), "success");
@@ -1404,12 +1408,20 @@ export async function initSettingsTab() {
 
     // Save CivitAI API key
     document.getElementById("wfm-settings-civitai-api-key-save")?.addEventListener("click", async () => {
-        const apiKey = document.getElementById("wfm-settings-civitai-api-key")?.value.trim() || "";
+        // The server never sends the stored key back, so an empty field means "remove it"
+        const input = document.getElementById("wfm-settings-civitai-api-key");
+        const apiKey = input?.value.trim() || "";
         const statusEl = document.getElementById("wfm-settings-civitai-api-key-status");
+        if (!apiKey && (!serverSettings.civitai_api_key_set || !confirm(t("civitaiApiKeyRemoveConfirm")))) return;
         try {
-            await saveServerSettings({ civitai_api_key: apiKey });
-            serverSettings.civitai_api_key = apiKey;
-            showToast(t("civitaiApiKeySaved"), "success");
+            const res = await saveServerSettings({ civitai_api_key: apiKey });
+            if (res.status !== "ok") throw new Error(res.error || "Save failed");
+            serverSettings.civitai_api_key_set = !!apiKey;
+            if (input) {
+                input.value = "";
+                input.placeholder = t(apiKey ? "civitaiApiKeyStored" : "civitaiApiKeyPlaceholder");
+            }
+            showToast(t(apiKey ? "civitaiApiKeySaved" : "civitaiApiKeyRemoved"), "success");
             if (statusEl) { statusEl.textContent = ""; }
         } catch (err) {
             if (statusEl) {
@@ -1440,7 +1452,7 @@ export async function initSettingsTab() {
             const list = await comfyUI.fetchCheckpoints();
             const saved = serverSettings.default_checkpoint_name || "";
             defaultCkptSelect.innerHTML = `<option value="">${t("selectModel")}</option>` +
-                (list || []).map((m) => `<option value="${m}" ${m === saved ? "selected" : ""}>${m}</option>`).join("");
+                (list || []).map((m) => `<option value="${escapeHtml(m)}" ${m === saved ? "selected" : ""}>${escapeHtml(m)}</option>`).join("");
         } catch { /* ignore */ }
     }
     loadDefaultCkptOptions();
@@ -1666,7 +1678,7 @@ export async function initSettingsTab() {
             const data = await res.json();
             wcRenderLinkStatus(el, data);
         } catch (e) {
-            el.innerHTML = `<span style="color:var(--wfm-error,#f44336)">Error: ${e.message}</span>`;
+            el.innerHTML = `<span style="color:var(--wfm-error,#f44336)">Error: ${escapeHtml(e.message)}</span>`;
         }
     }
 
@@ -1687,7 +1699,7 @@ export async function initSettingsTab() {
             el.innerHTML = `
                 <p style="margin:0 0 4px;color:var(--wfm-success,#4caf50);">✓ リンク済み</p>
                 <p style="margin:0 0 8px;font-size:12px;color:var(--wfm-text-secondary);">
-                    WFS wildcard → ${data.link_target || data.impact_pack_wildcards_dir}
+                    WFS wildcard → ${escapeHtml(data.link_target || data.impact_pack_wildcards_dir)}
                 </p>
                 <button class="wfm-btn wfm-btn-sm wfm-btn-danger" id="wfm-wc-remove-link">リンクを解除</button>
                 <div id="wfm-wc-link-msg" style="font-size:12px;margin-top:8px;"></div>`;
@@ -1708,7 +1720,7 @@ export async function initSettingsTab() {
         } else {
             el.innerHTML = `
                 <p style="margin:0 0 4px;">Impact Pack wildcards ディレクトリ:</p>
-                <p style="margin:0 0 8px;font-size:12px;color:var(--wfm-text-secondary);">${data.impact_pack_wildcards_dir}</p>
+                <p style="margin:0 0 8px;font-size:12px;color:var(--wfm-text-secondary);">${escapeHtml(data.impact_pack_wildcards_dir)}</p>
                 <p style="margin:0 0 8px;font-size:12px;color:var(--wfm-text-secondary);">
                     WFS の wildcard ディレクトリを Impact Pack の wildcards ディレクトリへのリンクに置き換えます。
                     既存の WFS ワイルドカードファイルは Impact Pack ディレクトリへ移行されます。

@@ -80,8 +80,8 @@ export function openAutoBadgeModal(onDone = null) {
     const rows = [...labels.entries()].sort((a, b) => b[1].count - a[1].count).map(([label, info]) => {
         const exists = label in palette;
         return `<div class="wfm-badge-color-row">
-            <span class="wfm-badge wfm-badge-model" style="background:${info.color};color:#fff;">${escapeHtml(label)}</span>
-            <span style="font-size:12px;">${info.count}</span>
+            <span class="wfm-badge wfm-badge-model" style="background:${escapeHtml(info.color)};color:#fff;">${escapeHtml(label)}</span>
+            <span style="font-size:12px;">${escapeHtml(info.count)}</span>
             <span style="font-size:11px;color:var(--wfm-text-secondary);">${exists ? t("autoBadgeExisting") : t("autoBadgeNew")}</span>
         </div>`;
     }).join("");

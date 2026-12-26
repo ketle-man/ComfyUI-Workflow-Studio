@@ -358,7 +358,7 @@ async function _buildSummarySourceText(wfJson, filename) {
 function badgeHtml(label) {
     const palette = getBadgePalette();
     const color = palette[label] || "";
-    const style = color ? ` style="background:${color};color:#fff;"` : "";
+    const style = color ? ` style="background:${escapeHtml(color)};color:#fff;"` : "";
     return `<span class="wfm-badge wfm-badge-model"${style}>${escapeHtml(label)}</span>`;
 }
 
@@ -388,7 +388,7 @@ function renderModelFilters() {
         <button class="wfm-filter-btn wfm-wf-batch-filter-btn${state.showBatchOnly ? " active" : ""}">B</button>
         ${badges.map((b) => {
             const color = palette[b] || "";
-            const style = color ? ` style="background:${color};color:#fff;"` : "";
+            const style = color ? ` style="background:${escapeHtml(color)};color:#fff;"` : "";
             return `<button class="wfm-filter-btn ${state.activeBadge === b ? "active" : ""}" data-filter="${escapeHtml(b)}"${style}>${escapeHtml(b)}</button>`;
         }).join("")}
     `;
@@ -506,11 +506,11 @@ function renderGrid() {
 
         card.innerHTML = `
                 <div class="wfm-card-thumb">
-                    ${hasThumb ? `<img src="${wf.thumbnail}" loading="lazy" />` : `<span class="wfm-card-thumb-placeholder">${t("noImage")}</span>`}
+                    ${hasThumb ? `<img src="${escapeHtml(wf.thumbnail)}" loading="lazy" />` : `<span class="wfm-card-thumb-placeholder">${t("noImage")}</span>`}
                     <button class="wfm-batch-btn${isInBatch(wf.filename) ? ' active' : ''}" title="Batch">B</button>
                 </div>
                 <div class="wfm-card-body">
-                    <div class="wfm-card-title" title="${wf.filename}">${wf.filename.replace(/\.json$/, "")}</div>
+                    <div class="wfm-card-title" title="${escapeHtml(wf.filename)}">${escapeHtml(wf.filename.replace(/\.json$/, ""))}</div>
                     <div class="wfm-card-meta">${badges}</div>
                 </div>
                 <button class="${favClass}" title="${t("favorite")}">${favStar}</button>`;
@@ -534,7 +534,7 @@ function renderGrid() {
 
     // Restore selection highlight
     if (state.selectedWf) {
-        const sel = grid.querySelector(`[data-filename="${state.selectedWf.filename}"]`);
+        const sel = grid.querySelector(`[data-filename="${CSS.escape(state.selectedWf.filename)}"]`);
         if (sel) sel.classList.add("wfm-card-selected");
     }
 }
@@ -561,9 +561,9 @@ function renderTableView(grid, filtered) {
         tr.className = "wfm-table-row";
         tr.dataset.filename = wf.filename;
         const badges = wfBadgesHtml(wf);
-        const tags = (wf.metadata.tags || []).map((t) => `<span class="wfm-tag">#${t}</span>`).join("");
+        const tags = (wf.metadata.tags || []).map((t) => `<span class="wfm-tag">#${escapeHtml(t)}</span>`).join("");
         const thumbHtml = wf.thumbnail
-            ? `<img src="${wf.thumbnail}" class="wfm-table-thumb" loading="lazy" />`
+            ? `<img src="${escapeHtml(wf.thumbnail)}" class="wfm-table-thumb" loading="lazy" />`
             : `<div class="wfm-table-no-thumb">-</div>`;
         const io = `P:${wf.analysis.inputs?.prompts || 0} I:${wf.analysis.inputs?.images || 0} → ${wf.analysis.outputs?.images || 0}`;
         const favStar = wf.metadata.favorite ? "\u2605" : "\u2606";
@@ -572,12 +572,12 @@ function renderTableView(grid, filtered) {
         tr.innerHTML = `
             <td><button class="${favClass}" title="${t("favorite")}">${favStar}</button></td>
             <td class="wfm-table-td-thumb">${thumbHtml}</td>
-            <td class="wfm-table-td-name" title="${wf.filename}">${wf.filename.replace(/\.json$/, "")}</td>
+            <td class="wfm-table-td-name" title="${escapeHtml(wf.filename)}">${escapeHtml(wf.filename.replace(/\.json$/, ""))}</td>
             <td>${badges}</td>
             <td class="wfm-table-td-io">${io}</td>
             <td>${tags}</td>
-            <td class="wfm-table-td-memo" title="${(wf.metadata.memo || "").replace(/"/g, "&quot;")}">${wf.metadata.memo || ""}</td>
-            <td class="wfm-table-td-summary" title="${(wf.metadata.summary || "").replace(/"/g, "&quot;")}">${wf.metadata.summary || ""}</td>
+            <td class="wfm-table-td-memo" title="${escapeHtml(wf.metadata.memo || "")}">${escapeHtml(wf.metadata.memo || "")}</td>
+            <td class="wfm-table-td-summary" title="${escapeHtml(wf.metadata.summary || "")}">${escapeHtml(wf.metadata.summary || "")}</td>
             <td class="wfm-table-td-batch"><button class="wfm-batch-btn${isInBatch(wf.filename) ? ' active' : ''}" title="Batch">B</button></td>`;
 
         tr.querySelector(".wfm-batch-btn")?.addEventListener("click", (e) => {
@@ -603,7 +603,7 @@ function renderTableView(grid, filtered) {
 
     // Restore selection highlight
     if (state.selectedWf) {
-        const sel = tbody.querySelector(`[data-filename="${state.selectedWf.filename}"]`);
+        const sel = tbody.querySelector(`[data-filename="${CSS.escape(state.selectedWf.filename)}"]`);
         if (sel) sel.classList.add("wfm-card-selected");
     }
 }
@@ -727,7 +727,7 @@ function sidePanelThumbUpdate(wf) {
     if (!imgWrap) return;
 
     if (wf && wf.thumbnail) {
-        imgWrap.innerHTML = `<img src="${wf.thumbnail}" alt="${wf.filename}" />`;
+        imgWrap.innerHTML = `<img src="${escapeHtml(wf.thumbnail)}" alt="${escapeHtml(wf.filename)}" />`;
     } else {
         imgWrap.innerHTML = `<span class="wfm-side-thumb-placeholder">${t("noImage")}</span>`;
     }
@@ -975,7 +975,7 @@ function openDetailModal(wf) {
         ? `<span style="color:var(--wfm-text-secondary);font-size:12px;">${t("badgeNoneHint")}</span>`
         : allBadgeLabels.map((label) => {
             const color = palette[label] || "";
-            const style = color ? ` style="background:${color};color:#fff;"` : "";
+            const style = color ? ` style="background:${escapeHtml(color)};color:#fff;"` : "";
             const checked = activeBadges.includes(label) ? " checked" : "";
             return `<label class="wfm-badge-check-label">
                 <input type="checkbox" class="wfm-badge-checkbox" value="${escapeHtml(label)}"${checked}>
@@ -992,7 +992,7 @@ function openDetailModal(wf) {
         </div>
         <div class="wfm-modal-thumb-section">
             ${thumbSrc
-                ? `<img src="${thumbSrc}" class="wfm-modal-thumb-img" />`
+                ? `<img src="${escapeHtml(thumbSrc)}" class="wfm-modal-thumb-img" />`
                 : `<div class="wfm-modal-thumb-placeholder">${t("noImage")}</div>`
             }
         </div>
@@ -1005,7 +1005,7 @@ function openDetailModal(wf) {
                 </section>
                 <section>
                     <h4>${t("tags")} <span style="font-weight:normal;font-size:11px;">${t("tagsHint")}</span></h4>
-                    <input type="text" class="wfm-input" id="wfm-detail-tags" value="${(meta.tags || []).join(", ")}" placeholder="${t("tagsPlaceholder")}">
+                    <input type="text" class="wfm-input" id="wfm-detail-tags" value="${escapeHtml(meta.tags || []).join(", ")}" placeholder="${t("tagsPlaceholder")}">
                 </section>
                 <section>
                     <h4>${t("memo")}</h4>
@@ -1144,7 +1144,7 @@ function openDetailModal(wf) {
                 ? `<span style="color:var(--wfm-text-secondary);font-size:12px;">${t("badgeNoneHint")}</span>`
                 : allLabels.map((label) => {
                     const color = palette[label] || "";
-                    const style = color ? ` style="background:${color};color:#fff;"` : "";
+                    const style = color ? ` style="background:${escapeHtml(color)};color:#fff;"` : "";
                     const checked = currentBadges.includes(label) ? " checked" : "";
                     return `<label class="wfm-badge-check-label">
                         <input type="checkbox" class="wfm-badge-checkbox" value="${escapeHtml(label)}"${checked}>
@@ -1222,7 +1222,7 @@ function openDetailModal(wf) {
                 if (modalThumbImg) modalThumbImg.src = newUrl;
                 const modalThumbPlaceholder = document.querySelector(".wfm-modal-thumb-placeholder");
                 if (modalThumbPlaceholder) {
-                    modalThumbPlaceholder.outerHTML = `<img src="${newUrl}" class="wfm-modal-thumb-img" />`;
+                    modalThumbPlaceholder.outerHTML = `<img src="${escapeHtml(newUrl)}" class="wfm-modal-thumb-img" />`;
                 }
                 showToast(t("thumbnailChanged"), "success");
             } catch (err) {

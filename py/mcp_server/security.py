@@ -122,14 +122,14 @@ def _is_loopback_host(host: str) -> bool:
 
 
 def _allowed_host_names() -> set:
-    raw = os.environ.get("WFS_MCP_ALLOWED_HOSTS", "")
+    raw = os.environ.get("WFS_ALLOWED_HOSTS", "") + "," + os.environ.get("WFS_MCP_ALLOWED_HOSTS", "")
     return {h.strip().lower() for h in raw.split(",") if h.strip()}
 
 
 def host_allowed(host_header: str) -> bool:
     """Host header check against DNS rebinding: a rebinding attack reaches us under the
     attacker's domain name, so accept only loopback names, IP literals (LAN access with
-    --listen) and names listed in WFS_MCP_ALLOWED_HOSTS (comma-separated)."""
+    --listen) and names listed in WFS_ALLOWED_HOSTS or WFS_MCP_ALLOWED_HOSTS (comma-separated)."""
     try:
         host = urlsplit("//" + (host_header or "")).hostname or ""
     except ValueError:

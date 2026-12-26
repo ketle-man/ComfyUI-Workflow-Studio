@@ -73,11 +73,11 @@ function packageColor(name) {
 }
 
 function packageBadgeHtml(name) {
-    return `<span class="wfm-badge" style="background:${packageColor(name)}">${name}</span>`;
+    return `<span class="wfm-badge" style="background:${packageColor(name)}">${escapeHtml(name)}</span>`;
 }
 
 function categoryBadgeHtml(cat) {
-    return `<span class="wfm-badge wfm-badge-category">${cat}</span>`;
+    return `<span class="wfm-badge wfm-badge-category">${escapeHtml(cat)}</span>`;
 }
 
 
@@ -1146,13 +1146,13 @@ function showEditSetModal(set) {
         row.style.cssText = "display:flex;gap:4px;margin-bottom:4px;align-items:center;font-size:12px;";
         row.innerHTML = `
             <span>From #</span>
-            <input type="number" class="wfm-input wfm-set-link-from" style="width:50px;" min="0" value="${fromNode ?? 0}">
+            <input type="number" class="wfm-input wfm-set-link-from" style="width:50px;" min="0" value="${escapeHtml(fromNode ?? 0)}">
             <span>slot</span>
-            <input type="number" class="wfm-input wfm-set-link-from-slot" style="width:50px;" min="0" value="${fromSlot ?? 0}">
+            <input type="number" class="wfm-input wfm-set-link-from-slot" style="width:50px;" min="0" value="${escapeHtml(fromSlot ?? 0)}">
             <span>→ To #</span>
-            <input type="number" class="wfm-input wfm-set-link-to" style="width:50px;" min="0" value="${toNode ?? 1}">
+            <input type="number" class="wfm-input wfm-set-link-to" style="width:50px;" min="0" value="${escapeHtml(toNode ?? 1)}">
             <span>slot</span>
-            <input type="number" class="wfm-input wfm-set-link-to-slot" style="width:50px;" min="0" value="${toSlot ?? 0}">
+            <input type="number" class="wfm-input wfm-set-link-to-slot" style="width:50px;" min="0" value="${escapeHtml(toSlot ?? 0)}">
             <button class="wfm-btn wfm-btn-sm wfm-btn-danger wfm-set-remove-link">&times;</button>`;
         row.querySelector(".wfm-set-remove-link").addEventListener("click", () => {
             linkRows = linkRows.filter(r => r !== row);

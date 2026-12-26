@@ -461,7 +461,7 @@ class ImageEditTab {
             el.innerHTML = `
                 <div class="ie-opt-group">
                     <label>Color</label>
-                    <input type="color" id="ie-text-color" value="${this._textTool.color}"
+                    <input type="color" id="ie-text-color" value="${escapeHtml(this._textTool.color)}"
                         style="width:30px;height:24px;padding:0;border:1px solid var(--wfm-border);cursor:pointer;border-radius:3px;">
                 </div>
                 <div class="ie-opt-group">
@@ -515,7 +515,7 @@ class ImageEditTab {
                 <div class="ie-opt-group" id="ie-shape-fill-wrap" style="display:${isLineKind?"none":""};">
                     <label>Fill</label>
                     <input type="checkbox" id="ie-shape-fill-none" ${t.fillNone?"checked":""}> <span style="font-size:11px;color:var(--wfm-text-secondary);">None</span>
-                    <input type="color" id="ie-shape-fill" value="${t.fillColor}" ${t.fillNone?"disabled":""}
+                    <input type="color" id="ie-shape-fill" value="${escapeHtml(t.fillColor)}" ${t.fillNone?"disabled":""}
                         style="width:28px;height:24px;padding:0;border:1px solid var(--wfm-border);cursor:pointer;border-radius:3px;margin-left:2px;">
                 </div>
                 <div class="ie-opt-group">
@@ -523,7 +523,7 @@ class ImageEditTab {
                     <div id="ie-shape-stroke-none-wrap" style="display:${isLineKind?"none":""};">
                         <input type="checkbox" id="ie-shape-stroke-none" ${t.strokeNone?"checked":""}> <span style="font-size:11px;color:var(--wfm-text-secondary);">None</span>
                     </div>
-                    <input type="color" id="ie-shape-stroke" value="${t.strokeColor}" ${(!isLineKind && t.strokeNone)?"disabled":""}
+                    <input type="color" id="ie-shape-stroke" value="${escapeHtml(t.strokeColor)}" ${(!isLineKind && t.strokeNone)?"disabled":""}
                         style="width:28px;height:24px;padding:0;border:1px solid var(--wfm-border);cursor:pointer;border-radius:3px;margin-left:2px;">
                     <input type="number" id="ie-shape-stroke-width" value="${t.strokeWidth}" min="1" max="200" ${(!isLineKind && t.strokeNone)?"disabled":""}
                         style="width:44px;margin-left:2px;" class="ie-opt-input">
@@ -620,7 +620,7 @@ class ImageEditTab {
                 </div>
                 <div class="ie-opt-group">
                     <label style="font-size:11px;color:var(--wfm-text-secondary);">Overlay</label>
-                    <input type="color" id="ie-mask-overlay-color" value="${this._maskOverlayColor}"
+                    <input type="color" id="ie-mask-overlay-color" value="${escapeHtml(this._maskOverlayColor)}"
                         style="width:28px;height:22px;padding:0;border:1px solid var(--wfm-border);cursor:pointer;border-radius:3px;">
                 </div>
                 <div class="ie-opt-group">
@@ -720,7 +720,7 @@ class ImageEditTab {
                 <div class="ie-props-row">
                     <label>Brush</label>
                     <span style="font-size:11px;color:var(--wfm-text-secondary);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
-                        title="${t.brushName ?? "Circle"}">${t.brushName ?? "Circle"}</span>
+                        title="${escapeHtml(t.brushName ?? "Circle")}">${escapeHtml(t.brushName ?? "Circle")}</span>
                     <button class="wfm-btn wfm-btn-sm" id="ie-mask-select-brush" style="font-size:10px;padding:1px 6px;flex-shrink:0;" ${this._abrAvailable ? "" : "disabled"}>Select</button>
                     ${t.brushImage ? `<button class="wfm-btn wfm-btn-sm" id="ie-mask-clear-brush" style="font-size:10px;padding:1px 5px;flex-shrink:0;">✕</button>` : ""}
                 </div>
@@ -976,7 +976,7 @@ class ImageEditTab {
             <div class="ie-props-row">
                 <label>Color</label>
                 <div style="display:flex;gap:4px;align-items:center;">
-                    <input type="color" id="ie-draw-color" value="${t.color}"
+                    <input type="color" id="ie-draw-color" value="${escapeHtml(t.color)}"
                         style="width:36px;height:24px;padding:0;border:1px solid var(--wfm-border);cursor:pointer;border-radius:3px;flex-shrink:0;">
                     <button class="wfm-btn wfm-btn-sm${this._eyedropperActive ? " ie-opt-active" : ""}" id="ie-draw-eyedropper"
                         title="Eyedropper" style="flex-shrink:0;width:auto;height:24px;padding:2px 6px;display:flex;align-items:center;justify-content:center;">${EYEDROPPER_ICON_SVG}</button>
@@ -1005,7 +1005,7 @@ class ImageEditTab {
             <div class="ie-props-row">
                 <label>Brush</label>
                 <span style="font-size:11px;color:var(--wfm-text-secondary);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
-                    title="${t.brushName ?? "Circle"}">${t.brushName ?? "Circle"}</span>
+                    title="${escapeHtml(t.brushName ?? "Circle")}">${escapeHtml(t.brushName ?? "Circle")}</span>
                 <button class="wfm-btn wfm-btn-sm" id="ie-draw-select-brush" title="B" style="font-size:10px;padding:1px 6px;flex-shrink:0;" ${this._abrAvailable ? "" : "disabled"}>Select</button>
                 ${t.brushImage ? `<button class="wfm-btn wfm-btn-sm" id="ie-draw-clear-brush" style="font-size:10px;padding:1px 5px;flex-shrink:0;">✕</button>` : ""}
             </div>
@@ -1100,7 +1100,7 @@ class ImageEditTab {
             ${!isGradient ? `
             <div class="ie-props-row">
                 <label>Color</label>
-                <input type="color" id="ie-fill-color" value="${t.color}"
+                <input type="color" id="ie-fill-color" value="${escapeHtml(t.color)}"
                     style="width:36px;height:24px;padding:0;border:1px solid var(--wfm-border);cursor:pointer;border-radius:3px;flex-shrink:0;">
             </div>` : `
             <div class="ie-props-row">
@@ -1115,7 +1115,7 @@ class ImageEditTab {
                 <div style="display:flex;flex-direction:column;gap:10px;flex:1;min-width:0;">
                     <canvas id="ie-fill-ramp" width="130" height="24" style="display:block;width:130px;height:24px;border:1px solid var(--wfm-border);border-radius:3px;cursor:pointer;"></canvas>
                     <div style="display:flex;align-items:center;gap:4px;">
-                        <input type="color" id="ie-fill-stop-color" value="${t.gradientStops[t.selectedStopIdx]?.color ?? "#ffffff"}"
+                        <input type="color" id="ie-fill-stop-color" value="${escapeHtml(t.gradientStops[t.selectedStopIdx]?.color ?? "#ffffff")}"
                             style="width:28px;height:22px;padding:0;border:1px solid var(--wfm-border);cursor:pointer;border-radius:3px;">
                         <button class="wfm-btn wfm-btn-sm" id="ie-fill-stop-add" title="Add stop">＋</button>
                         <button class="wfm-btn wfm-btn-sm" id="ie-fill-stop-remove" title="Remove stop">－</button>

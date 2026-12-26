@@ -6,6 +6,7 @@ import logging
 import os
 import urllib.request
 import urllib.error
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from aiohttp import web
 
@@ -104,33 +105,32 @@ def _eagle_add_from_path(eagle_url, file_path, name, tags):
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _image_source(url):
+    """What Eagle is asked to download: a data:image URL, or one of ComfyUI's own /view images, whose URL
+    is rebuilt here. Other URLs are refused, or Eagle would fetch any address a caller names."""
+    if url[:11].lower() == "data:image/":
+        return url
+    parsed = urlsplit(url)
+    if parsed.scheme or parsed.netloc or parsed.path not in ("/view", "/api/view"):
+        raise ValueError("Unsupported URL: only ComfyUI output images can be sent to Eagle")
+    query = parse_qs(parsed.query)
+    params = {k: query[k][0] for k in ("filename", "subfolder", "type") if query.get(k)}
+    if not params.get("filename"):
+        raise ValueError("Unsupported URL: filename is missing")
+    try:
+        from server import PromptServer  # type: ignore
+        port = int(PromptServer.instance.port)
+    except Exception:
+        port = 8188
+    # Eagle runs on the same machine
+    return f"http://127.0.0.1:{port}/api/view?{urlencode(params)}"
+
+
 def _eagle_add(eagle_url, image_url, name, tags):
     """Proxy request to Eagle API (runs in thread)."""
-    eagle_url = eagle_url.rstrip("/")
-
-    if image_url.startswith("/") and not image_url.startswith("//"):
-        # ComfyUI view URL -> convert to full URL for Eagle
-        # Since we're running inside ComfyUI, use localhost with the configured port
-        try:
-            from server import PromptServer  # type: ignore
-            port = PromptServer.instance.port
-        except Exception:
-            port = 8188
-        full_url = f"http://127.0.0.1:{port}{image_url}"
-        payload = json.dumps({"url": full_url, "name": name, "tags": tags}).encode("utf-8")
-        endpoint = f"{eagle_url}/api/item/addFromURL"
-    elif image_url.startswith("http://") or image_url.startswith("https://"):
-        payload = json.dumps({"url": image_url, "name": name, "tags": tags}).encode("utf-8")
-        endpoint = f"{eagle_url}/api/item/addFromURL"
-    elif image_url.startswith("data:"):
-        # base64 data URL
-        payload = json.dumps({"url": image_url, "name": name, "tags": tags}).encode("utf-8")
-        endpoint = f"{eagle_url}/api/item/addFromURL"
-    else:
-        raise ValueError(f"Unsupported URL format: {image_url[:50]}")
-
+    payload = json.dumps({"url": _image_source(image_url), "name": name, "tags": tags}).encode("utf-8")
     req = urllib.request.Request(
-        endpoint,
+        f"{eagle_url.rstrip('/')}/api/item/addFromURL",
         data=payload,
         headers={"Content-Type": "application/json"},
         method="POST",

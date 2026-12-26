@@ -202,7 +202,7 @@ const showSaveDialog = (defaultName) => {
         dialog.innerHTML = `
             <div style="font-size:14px;font-weight:bold;margin-bottom:12px;">Save Workflow</div>
             <label style="font-size:12px;color:var(--descrip-text,#999);display:block;margin-bottom:4px;">Filename</label>
-            <input type="text" id="wfm-save-dialog-input" value="${stem}" style="
+            <input type="text" id="wfm-save-dialog-input" value="${stem.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")}" style="
                 width:100%;padding:8px 10px;font-size:13px;
                 background:var(--comfy-input-bg,#1a1a1a);
                 border:1px solid var(--border-color,#4e4e4e);

@@ -83,6 +83,11 @@ class WorkflowStudio:
 
         app = PromptServer.instance.app
 
+        # Host / cross-site checks for every route below, and safe headers for user files
+        from .services import request_guard
+        app.middlewares.append(request_guard.guard)
+        app.on_response_prepare.append(request_guard.harden_files)
+
         # Static routes
         app.router.add_static("/wfm_static", str(STATIC_DIR))
 

@@ -5,7 +5,6 @@ import base64
 import datetime
 import json
 import logging
-import mimetypes
 import os
 import subprocess
 import threading
@@ -25,6 +24,9 @@ _settings = SettingsService()
 # key: job_id, value: dict {status, message, result_path, error}
 _gmic_jobs = {}
 _gmic_jobs_lock = threading.Lock()
+
+# Only image files are ever written to gmic_temp, whatever type the data URL claims
+_INPUT_EXT = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/bmp": ".bmp", "image/tiff": ".tiff"}
 
 def _gmic_run_gui(job_id: str, input_path: str, output_path: str, gmic_exe: str):
     """Run gmic_qt.exe in a background process/thread and wait for completion.
@@ -94,9 +96,7 @@ async def handle_open(request: web.Request) -> web.Response:
         if image_b64.startswith("data:"):
             header, image_b64 = image_b64.split(",", 1)
             mime = header.split(";")[0].split(":")[1]
-            guessed = mimetypes.guess_extension(mime)
-            if guessed:
-                ext = ".jpg" if guessed == ".jpe" else guessed
+            ext = _INPUT_EXT.get(mime.lower(), ".png")
 
         img_bytes = base64.b64decode(image_b64)
 

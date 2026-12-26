@@ -6,6 +6,7 @@ import mimetypes
 
 from aiohttp import web
 
+from ..config import is_safe_rel
 from ..services.models_service import ModelsService
 from ..services.civitai_service import CivitaiService
 
@@ -112,7 +113,7 @@ async def handle_civitai_fetch(request: web.Request) -> web.Response:
         model_name = body.get("name", "")
         if not model_type or not model_name:
             return web.json_response({"error": "type and name required"}, status=400)
-        if ".." in model_name:
+        if not is_safe_rel(model_name):
             return web.json_response({"error": "Invalid model name"}, status=400)
 
         # Resolve file path
@@ -221,7 +222,7 @@ async def handle_civitai_batch(request: web.Request) -> web.Response:
     dirs = _get_model_dirs(model_type)
     model_files = []
     for name in model_names:
-        if ".." in name:
+        if not is_safe_rel(name):
             continue
         for d in dirs:
             p = d / name
@@ -451,7 +452,7 @@ async def handle_get_preview(request: web.Request) -> web.Response:
         return web.Response(status=400, text="type and name are required")
 
     # Security: reject path traversal
-    if ".." in model_name:
+    if not is_safe_rel(model_name):
         return web.Response(status=400, text="Invalid model name")
 
     try:
@@ -499,7 +500,7 @@ async def handle_change_preview(request: web.Request) -> web.Response:
 
         if not model_type or not model_name:
             return web.json_response({"error": "type and name required"}, status=400)
-        if ".." in model_name:
+        if not is_safe_rel(model_name):
             return web.json_response({"error": "Invalid model name"}, status=400)
         if image_data is None:
             return web.json_response({"error": "file required"}, status=400)
@@ -547,7 +548,7 @@ async def handle_get_filepath(request: web.Request) -> web.Response:
     model_name = request.query.get("name", "")
     if not model_type or not model_name:
         return web.json_response({"error": "type and name required"}, status=400)
-    if ".." in model_name:
+    if not is_safe_rel(model_name):
         return web.json_response({"error": "Invalid model name"}, status=400)
 
     try:
@@ -596,7 +597,7 @@ async def handle_toggle_model(request: web.Request) -> web.Response:
 
         if not model_type or not model_name:
             return web.json_response({"error": "model_type and model_name required"}, status=400)
-        if ".." in model_name:
+        if not is_safe_rel(model_name):
             return web.json_response({"error": "Invalid model name"}, status=400)
 
         if enabled:
@@ -636,7 +637,7 @@ async def handle_toggle_group(request: web.Request) -> web.Response:
         ok_list = []
         error_list = []
         for model_name in members:
-            if ".." in model_name:
+            if not is_safe_rel(model_name):
                 continue
             try:
                 if enabled:
@@ -675,7 +676,7 @@ async def handle_delete_models(request: web.Request) -> web.Response:
         ok_list = []
         error_list = []
         for model_name in model_names:
-            if ".." in str(model_name):
+            if not is_safe_rel(model_name):
                 error_list.append({"model": model_name, "error": "Invalid model name"})
                 continue
             try:

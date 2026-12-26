@@ -812,9 +812,9 @@ function _openCellModal(col, idx) {
                 </select>
                 <div class="wfm-lora-strength-single" style="margin-top:6px;">
                     <span>M</span>
-                    <input type="number" class="wfm-input" id="wfm-lab-modal-lora-strmodel" value="${v.strengthModel}" step="0.05" min="0" max="2" ${v.nodeBypass ? "disabled" : ""}>
+                    <input type="number" class="wfm-input" id="wfm-lab-modal-lora-strmodel" value="${escapeHtml(v.strengthModel)}" step="0.05" min="0" max="2" ${v.nodeBypass ? "disabled" : ""}>
                     <span>C</span>
-                    <input type="number" class="wfm-input" id="wfm-lab-modal-lora-strclip" value="${v.strengthClip}" step="0.05" min="0" max="2" ${v.nodeBypass ? "disabled" : ""}>
+                    <input type="number" class="wfm-input" id="wfm-lab-modal-lora-strclip" value="${escapeHtml(v.strengthClip)}" step="0.05" min="0" max="2" ${v.nodeBypass ? "disabled" : ""}>
                 </div>
                 <div class="wfm-lab-modal-checkbox" style="margin-top:6px;">
                     <input type="checkbox" id="wfm-lab-modal-lora-nodebypass" ${v.nodeBypass ? "checked" : ""}>
@@ -860,9 +860,9 @@ function _openCellModal(col, idx) {
         const schedulers = comfyEditor.models.schedulers || [];
         valueFieldsHtml = `
             <div class="wfm-lab-modal-inline">
-                <div><label>Steps</label><input type="number" id="wfm-lab-modal-steps" class="wfm-input" value="${v.steps ?? ""}"></div>
-                <div><label>CFG</label><input type="number" step="0.1" id="wfm-lab-modal-cfg" class="wfm-input" value="${v.cfg ?? ""}"></div>
-                <div><label>Denoise</label><input type="number" step="0.01" min="0" max="1" id="wfm-lab-modal-denoise" class="wfm-input" value="${v.denoise ?? ""}"></div>
+                <div><label>Steps</label><input type="number" id="wfm-lab-modal-steps" class="wfm-input" value="${escapeHtml(v.steps ?? "")}"></div>
+                <div><label>CFG</label><input type="number" step="0.1" id="wfm-lab-modal-cfg" class="wfm-input" value="${escapeHtml(v.cfg ?? "")}"></div>
+                <div><label>Denoise</label><input type="number" step="0.01" min="0" max="1" id="wfm-lab-modal-denoise" class="wfm-input" value="${escapeHtml(v.denoise ?? "")}"></div>
             </div>
             <div class="wfm-lab-modal-inline">
                 <div><label>Sampler</label>
@@ -880,7 +880,7 @@ function _openCellModal(col, idx) {
             </div>
             <div class="wfm-lab-modal-row">
                 <label>${t("labSeedEmptyRandom")}</label>
-                <input type="number" id="wfm-lab-modal-seed" class="wfm-input" value="${v.seed ?? ""}">
+                <input type="number" id="wfm-lab-modal-seed" class="wfm-input" value="${escapeHtml(v.seed ?? "")}">
             </div>`;
     }
 
@@ -1572,19 +1572,19 @@ function _renderResultsGrid() {
     grid.innerHTML = _lab.results.images.map((img, i) => {
         const url = _resultImageUrl(img);
         const media = isVideoFilename(img.filename)
-            ? `<video class="wfm-lab-result-thumb" data-idx="${i}" src="${url}" muted></video>`
-            : `<img class="wfm-lab-result-thumb" data-idx="${i}" src="${url}">`;
+            ? `<video class="wfm-lab-result-thumb" data-idx="${i}" src="${escapeHtml(url)}" muted></video>`
+            : `<img class="wfm-lab-result-thumb" data-idx="${i}" src="${escapeHtml(url)}">`;
         return `
         <div class="wfm-lab-result-item">
-            <span class="wfm-lab-result-index">${img.iteration}</span>
+            <span class="wfm-lab-result-index">${escapeHtml(img.iteration)}</span>
             ${media}
         </div>`;
     }).join("");
     grid.querySelectorAll(".wfm-lab-result-thumb").forEach((el) => {
         el.addEventListener("click", () => {
             const content = el.tagName === "VIDEO"
-                ? `<video src="${el.src}" controls style="max-width:100%;max-height:80vh;display:block;margin:0 auto;"></video>`
-                : `<img src="${el.src}" style="max-width:100%;max-height:80vh;display:block;margin:0 auto;">`;
+                ? `<video src="${escapeHtml(el.src)}" controls style="max-width:100%;max-height:80vh;display:block;margin:0 auto;"></video>`
+                : `<img src="${escapeHtml(el.src)}" style="max-width:100%;max-height:80vh;display:block;margin:0 auto;">`;
             openModal(t("labResultPreview"), content);
         });
     });

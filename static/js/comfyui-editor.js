@@ -281,7 +281,7 @@ function _refreshLoraPaneDynamic(stackModels, metadata, civitaiCache) {
             if (civInfo?.trainedWords?.length) activeWords.push(...civInfo.trainedWords);
         });
         triggersEl.innerHTML = activeWords.length
-            ? activeWords.map((w) => `<span class="wfm-lora-trigger-word">${w}</span>`).join(" ")
+            ? activeWords.map((w) => `<span class="wfm-lora-trigger-word">${escapeHtml(w)}</span>`).join(" ")
             : `<span style="color:var(--wfm-text-secondary);font-size:12px;">—</span>`;
     }
 }
@@ -304,7 +304,7 @@ function _refreshLoraSingleDynamic(metadata, civitaiCache) {
         const civInfo = sha && civitaiCache[sha];
         const words = civInfo?.trainedWords || [];
         triggersEl.innerHTML = words.length
-            ? words.map(w => `<span class="wfm-lora-trigger-word">${w}</span>`).join(" ")
+            ? words.map(w => `<span class="wfm-lora-trigger-word">${escapeHtml(w)}</span>`).join(" ")
             : `<span style="color:var(--wfm-text-secondary);font-size:12px;">—</span>`;
     }
 }
@@ -1199,7 +1199,7 @@ export const comfyEditor = {
             }
         });
         const stackTriggerHtml = activeTriggerWords.length
-            ? activeTriggerWords.map((w) => `<span class="wfm-lora-trigger-word">${w}</span>`).join(" ")
+            ? activeTriggerWords.map((w) => `<span class="wfm-lora-trigger-word">${escapeHtml(w)}</span>`).join(" ")
             : `<span style="color:var(--wfm-text-secondary);font-size:12px;">—</span>`;
         const stackLoraSyntax = _buildLoraSyntax(stackModels);
         // stackModelsが空だと every() が空配列に対し true を返す(空虚な真)ため、

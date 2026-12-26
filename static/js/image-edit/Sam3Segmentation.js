@@ -6,6 +6,7 @@
  * controls and the result thumbnail grid are owned here.
  */
 
+import { escapeHtml } from "../util.js";
 import { showToast } from "../app.js";
 
 export class Sam3Segmentation {
@@ -47,7 +48,7 @@ export class Sam3Segmentation {
             <div class="ie-opt-group">
                 <input type="text" id="ie-sam3-prompt" class="ie-opt-input"
                     placeholder="e.g. cat, person..."
-                    value="${this.prompt}"
+                    value="${escapeHtml(this.prompt)}"
                     style="width:160px;font-size:11px;padding:2px 6px;border:1px solid var(--wfm-border);border-radius:3px;background:var(--wfm-surface);color:var(--wfm-text);">
             </div>
             <div class="ie-opt-group">
@@ -100,7 +101,7 @@ export class Sam3Segmentation {
                         const bg          = sel ? "color-mix(in srgb,var(--wfm-primary,#4682e6) 15%,transparent)" : "transparent";
                         return `<div class="ie-sam3-thumb" data-idx="${i}"
                             style="cursor:pointer;border:2px solid ${borderColor};border-radius:4px;overflow:hidden;text-align:center;background:${bg};position:relative;">
-                            <img src="${r.mask_b64}" style="width:100%;display:block;background:#000;">
+                            <img src="${escapeHtml(r.mask_b64)}" style="width:100%;display:block;background:#000;">
                             <div style="font-size:10px;padding:2px 0;color:var(--wfm-text-secondary);">
                                 ${Math.round((r.score ?? 0) * 100)}%
                             </div>

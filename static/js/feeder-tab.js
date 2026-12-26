@@ -466,7 +466,7 @@ async function _loadImages(dir) {
         _renderGrid();
     } catch (err) {
         _s.images = [];
-        grid.innerHTML = `<div class="wfm-feeder-grid-msg" style="color:var(--wfm-danger)">Load failed: ${err.message}</div>`;
+        grid.innerHTML = `<div class="wfm-feeder-grid-msg" style="color:var(--wfm-danger)">Load failed: ${escapeHtml(err.message)}</div>`;
     }
     _updateStatus();
 }
@@ -596,7 +596,7 @@ async function _loadGalImages(group) {
         if (statusEl) statusEl.textContent = `${_gs.images.length} image(s) in "${group}"`;
     } catch (err) {
         _gs.images = [];
-        grid.innerHTML = `<div class="wfm-feeder-grid-msg" style="color:var(--wfm-danger)">Load failed: ${err.message}</div>`;
+        grid.innerHTML = `<div class="wfm-feeder-grid-msg" style="color:var(--wfm-danger)">Load failed: ${escapeHtml(err.message)}</div>`;
         if (statusEl) statusEl.textContent = "";
     }
 }
@@ -700,7 +700,7 @@ function _renderPresets() {
     if (!sel) return;
     const names = Object.keys(_s.presets).sort();
     sel.innerHTML = `<option value="">-- Select preset --</option>` +
-        names.map(n => `<option value="${n}">${n}</option>`).join("");
+        names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
 }
 
 async function _savePreset() {

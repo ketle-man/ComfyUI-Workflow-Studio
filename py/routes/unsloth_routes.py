@@ -16,35 +16,22 @@ Keyless API access → "Chat and inference" turned on (localhost / private LAN).
 
 import json
 import logging
-import os
 import urllib.request
 from urllib.error import HTTPError, URLError
 
 from aiohttp import web
 
-from ..services.url_guard import HINT as _URL_HINT, is_allowed_backend_url, urlopen as _guarded_urlopen
+from ..services.url_guard import (
+    HINT as _URL_HINT, UNSLOTH_DEFAULT_URL, is_allowed_backend_url, unsloth_auth_headers, unsloth_rejected_message,
+    urlopen as _guarded_urlopen,
+)
 
 logger = logging.getLogger(__name__)
 
-UNSLOTH_DEFAULT_URL = "http://localhost:8888"
 _ALLOWED_PATHS = {"/v1/models", "/v1/chat/completions", "/v1/systemone"}
-# baseUrl is client-supplied (so a custom Unsloth port works), but the
-# Authorization header carries a real secret — restrict the host (loopback, or
-# WFS_ALLOWED_BACKEND_HOSTS set by the operator) so this proxy can't be used to
-# exfiltrate UNSLOTH_API_KEY to an arbitrary server (SSRF). Redirects are not followed.
-
-
-def _get_api_key():
-    """Return the Unsloth API key from the environment (.env), or None."""
-    return os.environ.get("UNSLOTH_API_KEY", "").strip() or None
-
-
-# Shown when a keyless request is rejected — also used by the Tagger's Unsloth VLM path.
-KEYLESS_REJECTED_MESSAGE = (
-    "Unsloth rejected the request without an API key (HTTP 401). Either set UNSLOTH_API_KEY "
-    "in the plugin's .env (copy .env.example) and restart ComfyUI, or turn on Keyless API "
-    "access -> \"Chat and inference\" in Unsloth Desktop's Settings -> API."
-)
+# baseUrl is client-supplied: the host is limited to loopback or WFS_ALLOWED_BACKEND_HOSTS, the
+# Authorization header is added only for the Unsloth server's own address, and redirects are not
+# followed, so this proxy cannot be used to send UNSLOTH_API_KEY anywhere else.
 
 
 def setup_routes(app: web.Application):
@@ -59,6 +46,7 @@ async def handle_proxy(request: web.Request) -> web.Response:
             method: "GET" | "POST", payload }
     """
     import asyncio
+    headers = {}
     try:
         body = await request.json()
         base_url = (body.get("baseUrl") or UNSLOTH_DEFAULT_URL).rstrip("/")
@@ -73,12 +61,11 @@ async def handle_proxy(request: web.Request) -> web.Response:
             return web.json_response({"message": _URL_HINT}, status=400)
 
         # No key → relay without Authorization (Unsloth's Keyless API access); if Unsloth
-        # still demands one, the 401 below explains both ways to fix it.
-        api_key = _get_api_key()
+        # still demands one, the 401 below explains how to fix it.
+        headers.update(unsloth_auth_headers(base_url))
 
         def _fetch():
             data = json.dumps(payload).encode("utf-8") if payload is not None else None
-            headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
             if data is not None:
                 headers["Content-Type"] = "application/json"
             req = urllib.request.Request(f"{base_url}{path}", data=data, headers=headers, method=method)
@@ -91,8 +78,8 @@ async def handle_proxy(request: web.Request) -> web.Response:
     except HTTPError as e:
         detail = e.read().decode("utf-8", errors="replace") if e.fp else str(e)
         logger.warning("Unsloth proxy HTTP error: %s %s", e.code, detail)
-        if e.code == 401 and not _get_api_key():
-            return web.json_response({"message": KEYLESS_REJECTED_MESSAGE}, status=401)
+        if e.code == 401 and "Authorization" not in headers:
+            return web.json_response({"message": unsloth_rejected_message()}, status=401)
         # Include a short excerpt of Unsloth's own error body — Decision API schema errors
         # (e.g. a malformed question) are otherwise impossible to diagnose from the frontend.
         return web.json_response({"message": f"Unsloth API error: HTTP {e.code} {detail[:300]}".strip()}, status=e.code)

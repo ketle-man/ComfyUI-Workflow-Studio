@@ -6,6 +6,7 @@
  * entry points used by other same-origin panels (e.g. Comic Creator).
  */
 
+import { escapeHtml } from "../util.js";
 import { showToast }     from "../app.js";
 import { comfyUI }       from "../comfyui-client.js";
 import { comfyEditor }   from "../comfyui-editor.js";
@@ -73,24 +74,24 @@ export class InpaintI2IActions {
             <div class="ie-props-row" id="ie-inpaint-dedicated-row" style="${this.useDedicated ? "" : "display:none;"}">
                 <select id="ie-inpaint-dedicated-select" style="flex:1;">
                     <option value="">-- select workflow --</option>
-                    ${this.workflowList.map((f) => `<option value="${f}" ${f === this.dedicatedFilename ? "selected" : ""}>${f}</option>`).join("")}
+                    ${this.workflowList.map((f) => `<option value="${escapeHtml(f)}" ${f === this.dedicatedFilename ? "selected" : ""}>${escapeHtml(f)}</option>`).join("")}
                 </select>
             </div>
             <div class="ie-props-row" style="flex-direction:column;align-items:stretch;">
                 <label>Positive Prompt</label>
-                <textarea id="ie-inpaint-positive" rows="3" style="width:100%;resize:vertical;font-size:12px;">${this.positive}</textarea>
+                <textarea id="ie-inpaint-positive" rows="3" style="width:100%;resize:vertical;font-size:12px;">${escapeHtml(this.positive)}</textarea>
             </div>
             <div class="ie-props-row" style="flex-direction:column;align-items:stretch;">
                 <label>Negative Prompt</label>
-                <textarea id="ie-inpaint-negative" rows="3" style="width:100%;resize:vertical;font-size:12px;">${this.negative}</textarea>
+                <textarea id="ie-inpaint-negative" rows="3" style="width:100%;resize:vertical;font-size:12px;">${escapeHtml(this.negative)}</textarea>
             </div>
             <div class="ie-props-row">
                 <label>Grow Mask By</label>
-                <input type="number" id="ie-inpaint-grow-mask" min="0" max="200" step="1" value="${this.growMaskBy}" style="width:60px;">
+                <input type="number" id="ie-inpaint-grow-mask" min="0" max="200" step="1" value="${escapeHtml(this.growMaskBy)}" style="width:60px;">
             </div>
             <div class="ie-props-row">
                 <label>Denoise</label>
-                <input type="number" id="ie-inpaint-denoise" min="0" max="1" step="0.01" value="${this.denoise}" style="width:60px;">
+                <input type="number" id="ie-inpaint-denoise" min="0" max="1" step="0.01" value="${escapeHtml(this.denoise)}" style="width:60px;">
             </div>
             <div class="ie-props-row">
                 <button class="wfm-btn wfm-btn-sm wfm-btn-primary" id="ie-inpaint-run-btn" style="flex:1;" ${this.running ? "disabled" : ""}>
@@ -101,7 +102,7 @@ export class InpaintI2IActions {
             ${this.resultUrl ? `
             <div class="ie-props-row" style="flex-direction:column;align-items:stretch;">
                 <label>Result</label>
-                <img src="${this.resultUrl}" style="max-width:100%;border-radius:var(--wfm-radius-sm);border:1px solid var(--wfm-border);">
+                <img src="${escapeHtml(this.resultUrl)}" style="max-width:100%;border-radius:var(--wfm-radius-sm);border:1px solid var(--wfm-border);">
             </div>
             ` : ""}
         `;

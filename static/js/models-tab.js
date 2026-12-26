@@ -7,7 +7,7 @@ import { showToast } from "./app.js";
 import { t } from "./i18n.js";
 import { comfyUI } from "./comfyui-client.js";
 import { comfyEditor } from "./comfyui-editor.js";
-import { setupSearchClearBtn } from "./util.js";
+import { setupSearchClearBtn, escapeHtml } from "./util.js";
 import { state, BATCH_MODEL_TYPES, STACK_MODEL_TYPES, FETCH_MAP, TYPE_LABELS, GENUI_TYPE_MAP } from "./models/state.js";
 import { openBadgeEditModal, renderBadgeFilter, setGridChangeCallback } from "./models/badges.js";
 import { isModelDisabled, renderTagFilter, renderGroupFilter, renderDirFilter } from "./models/filters.js";
@@ -83,7 +83,7 @@ export function applyToGenUI(modelName, modelType) {
         const singleTriggersEl = document.getElementById("wfm-lora-single-triggers");
         if (singleTriggersEl) {
             singleTriggersEl.innerHTML = triggerWords.length
-                ? triggerWords.map(w => `<span class="wfm-lora-trigger-word">${w}</span>`).join(" ")
+                ? triggerWords.map(w => `<span class="wfm-lora-trigger-word">${escapeHtml(w)}</span>`).join(" ")
                 : `<span style="color:var(--wfm-text-secondary);font-size:12px;">—</span>`;
         }
 

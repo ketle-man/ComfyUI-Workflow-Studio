@@ -23,7 +23,7 @@ A comprehensive workflow, asset management, and generation UI plugin for [ComfyU
 - Built-in AI tools (translation and more)
 
 ![Workflow Studio](https://img.shields.io/badge/ComfyUI-Custom_Node-blue)
-![Version](https://img.shields.io/badge/version-0.15.1-green)
+![Version](https://img.shields.io/badge/version-0.15.2-green)
 
 ## Screenshots
 
@@ -646,7 +646,7 @@ Comfy Registry may show a version of this plugin as "Flagged" or "Pending" (wait
 | `nvidia-smi` (`py/routes/vram_routes.py`) | When VRAM Management (Ollama) checks free VRAM | Runs with fixed arguments and only reads the free memory |
 
 - The scan also reports reading environment variables, network access (such as ComfyUI and Ollama) and database access.
-- v0.10.9 and earlier did not check the G'MIC-Qt path strictly enough. Please use **v0.10.10 or later**.
+- v0.15.1 and earlier have security weaknesses that are fixed in v0.15.2 (file operations outside the model folders, requests from other websites, and unescaped names on the page). Please use **v0.15.2 or later**.
 - If you cannot install from the Registry or ComfyUI Manager, use "Manual Installation" above. All source code is available in this repository.
 
 ---
@@ -750,7 +750,7 @@ For clients that can only launch a command (stdio), use the bundled bridge `tool
 - **Endpoint**: `POST /wfm/mcp` on ComfyUI's own port — Streamable HTTP with JSON responses, no sessions; protocol versions 2025-11-25 / 2025-06-18 / 2025-03-26. `GET` / `DELETE` return 405.
 - **38 tools** (25 read, 2 run: `queue_prompt`, `prepare_vram`; 11 write), 5 resources (`wfs://workflows`, `prompts`, `styles`, `skills`, `settings`) and 3 prompts (`compose_prompt`, `diagnose_workflow`, `batch_plan`). List tools take `search` / `limit`, and one result is capped at 100,000 characters.
 - **Write tools** (save / rename / delete workflows, model metadata, Civitai fetch, enable/disable model files, create prompts and styles, save wildcards, Gallery favorites) are hidden and refused unless **Allow write tools** is on.
-- **Security**: a Bearer token is required on every request, even from localhost. The token (`mcp_token.txt`) and the on/off switches (`mcp_config.json`, since v0.10.8) live in the data folder, never in `settings.json`, exports or the full backup; restoring a ZIP never writes them (also for look-alike names such as `mcp_token.txt.` and Windows 8.3 short names such as `MCP_TO~1.TXT`, checked against the real file since v0.10.9), and the generic settings API cannot change them. Requests whose `Origin` is not localhost get 403. The management API `/api/wfm/mcp/*` also checks the `Host` header (since v0.10.8): only loopback names, IP literals and names listed in `WFS_MCP_ALLOWED_HOSTS` (comma-separated) are accepted, which blocks DNS rebinding and matters when ComfyUI runs with `--enable-cors-header`. Tools call Workflow Studio's own HTTP API over loopback, so file-name, Gallery-root and SSRF checks are the same as in the UI. Setting values whose names contain `api_key`, `token`, `secret` or `password` are masked. If ComfyUI listens on your LAN (`--listen`), anyone with the token can use the tools.
+- **Security**: a Bearer token is required on every request, even from localhost. The token (`mcp_token.txt`) and the on/off switches (`mcp_config.json`, since v0.10.8) live in the data folder, never in `settings.json`, exports or the full backup; restoring a ZIP never writes them (also for look-alike names such as `mcp_token.txt.` and Windows 8.3 short names such as `MCP_TO~1.TXT`, checked against the real file since v0.10.9), and the generic settings API cannot change them. Requests whose `Origin` is not localhost get 403. The management API `/api/wfm/mcp/*` also checks the `Host` header (since v0.10.8): only loopback names, IP literals and names listed in `WFS_ALLOWED_HOSTS` or `WFS_MCP_ALLOWED_HOSTS` (comma-separated) are accepted, which blocks DNS rebinding and matters when ComfyUI runs with `--enable-cors-header`. Tools call Workflow Studio's own HTTP API over loopback, so file-name, Gallery-root and SSRF checks are the same as in the UI. Setting values whose names contain `api_key`, `token`, `secret` or `password` are masked. If ComfyUI listens on your LAN (`--listen`), anyone with the token can use the tools.
 - Each call is logged to the ComfyUI console as `[WFS MCP] <tool> ok (<ms>)`.
 
 ## Prompt Translation API
@@ -787,6 +787,20 @@ Other front-ends on the same ComfyUI server (e.g. Comic Creator) can use the pro
 #### Backend connection security (v0.7.12)
 
 Server-side proxies for Ollama, LM Studio, Lemonade, Unsloth, the Tagger VLM and Eagle only connect to **localhost / 127.0.0.1 / ::1** (any port); `http(s)` only, no credentials in the URL, and redirects are never followed. To use a backend on another machine (e.g. an Ollama server on your LAN), list it in the `WFS_ALLOWED_BACKEND_HOSTS` environment variable (comma-separated `host` or `host:port`, e.g. `192.168.1.20:11434,gpu-box`) and restart ComfyUI. If you start ComfyUI with `--listen`, anyone who can reach it can use these routes, so only do that on a trusted network.
+
+`UNSLOTH_API_KEY` is sent only to the Unsloth server itself, `http://localhost:8888` by default (since v0.15.2). If your Unsloth uses another port or machine, set `UNSLOTH_BASE_URL` (e.g. `http://localhost:8890`) in `.env` and restart ComfyUI.
+
+#### Access from other PCs and websites (v0.15.2)
+
+| What | Behavior | To change it |
+| --- | --- | --- |
+| Address you open Workflow Studio with | Only `localhost`, IP addresses and listed names are accepted. A name such as `http://my-pc:8188/wfm` gets "Host name not allowed" | `WFS_ALLOWED_HOSTS=my-pc` (comma-separated) |
+| Requests started by other websites | Refused, also when ComfyUI runs with `--enable-cors-header`. As a result, the ComfyUI URL in Settings cannot point to Workflow Studio on a different PC | - |
+| Workflow, model and Gallery folders in Settings | Can be changed only on the PC running ComfyUI, with Workflow Studio opened via `localhost`. Folders that are already set keep working, and "reset to default" works from anywhere. A backup restored from another PC keeps the current folders. The same applies to Docker, where the browser does not count as the same PC | `WFS_ALLOW_REMOTE_FOLDER_SETTINGS=1` |
+| Batch tagging and writing tags into images | From other PCs, only the Gallery folders and ComfyUI's `input` folder | - |
+| CivitAI API key | Never sent back to the browser; Settings only shows that a key is saved | - |
+
+Put these variables in the `.env` file in the Workflow Studio folder (see `.env.example`) and restart ComfyUI. There is no login: with `--listen`, everyone on the network can still use the other features.
 
 ---
 

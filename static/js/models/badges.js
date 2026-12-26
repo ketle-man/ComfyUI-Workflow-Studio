@@ -24,7 +24,7 @@ export function saveBadgePalette(palette) {
 export function badgeHtml(label) {
     const palette = getBadgePalette();
     const color = palette[label] || "";
-    const style = color ? ` style="background:${color};color:#fff;"` : "";
+    const style = color ? ` style="background:${escapeHtml(color)};color:#fff;"` : "";
     return `<span class="wfm-badge wfm-badge-model"${style}>${escapeHtml(label)}</span>`;
 }
 
@@ -35,7 +35,7 @@ export function modelBadgesHtml(modelName, clickable = false) {
     return badges.map((label) => {
         const palette = getBadgePalette();
         const color = palette[label] || "";
-        const style = color ? ` style="background:${color};color:#fff;"` : "";
+        const style = color ? ` style="background:${escapeHtml(color)};color:#fff;"` : "";
         const dataAttr = clickable ? ` data-badge-filter="${escapeHtml(label)}"` : "";
         return `<span class="wfm-badge wfm-badge-model${clickable ? " wfm-badge-clickable" : ""}"${style}${dataAttr}>${escapeHtml(label)}</span>`;
     }).join("");
@@ -49,7 +49,7 @@ export function openBadgeEditModal(onPaletteChange = null) {
         const color = palette[label] || "#6366f1";
         return `<div class="wfm-badge-color-row" data-badge-label="${escapeHtml(label)}">
             ${badgeHtml(label)}
-            <input type="color" value="${color}" data-badge-label="${escapeHtml(label)}" class="wfm-badge-color-input" title="${t("badgeColorHint")}">
+            <input type="color" value="${escapeHtml(color)}" data-badge-label="${escapeHtml(label)}" class="wfm-badge-color-input" title="${t("badgeColorHint")}">
             <button class="wfm-btn wfm-btn-sm wfm-btn-danger wfm-badge-delete-btn" data-badge-label="${escapeHtml(label)}" title="${t("badgeDelete")}">&times;</button>
         </div>`;
     }).join("");
@@ -87,7 +87,7 @@ function bindBadgeModalEvents(onPaletteChange = null) {
             const color = palette[label] || "#6366f1";
             return `<div class="wfm-badge-color-row" data-badge-label="${escapeHtml(label)}">
                 ${badgeHtml(label)}
-                <input type="color" value="${color}" data-badge-label="${escapeHtml(label)}" class="wfm-badge-color-input" title="${t("badgeColorHint")}">
+                <input type="color" value="${escapeHtml(color)}" data-badge-label="${escapeHtml(label)}" class="wfm-badge-color-input" title="${t("badgeColorHint")}">
                 <button class="wfm-btn wfm-btn-sm wfm-btn-danger wfm-badge-delete-btn" data-badge-label="${escapeHtml(label)}" title="${t("badgeDelete")}">&times;</button>
             </div>`;
         }).join("") || `<p style="color:var(--wfm-text-secondary);font-size:12px;">${t("badgeNone")}</p>`;
@@ -151,7 +151,7 @@ export function renderBadgeFilter() {
     container.innerHTML = labels.map((label) => {
         const color = palette[label] || "";
         const isActive = state.badgeFilter === label;
-        const style = color ? `background:${color};color:#fff;` : "";
+        const style = color ? `background:${escapeHtml(color)};color:#fff;` : "";
         return `<button class="wfm-badge-filter-btn${isActive ? " active" : ""}" data-badge="${escapeHtml(label)}" style="${style}">${escapeHtml(label)}</button>`;
     }).join("");
 

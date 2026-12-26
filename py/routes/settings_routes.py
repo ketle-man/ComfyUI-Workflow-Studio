@@ -14,6 +14,7 @@ from aiohttp import web
 
 from ..services.settings_service import SettingsService
 from ..services.gmic_path import SETTING_KEY as _GMIC_KEY, GmicPathError, check_change, is_local_request
+from ..services.request_guard import FOLDER_SETTING_KEYS, folder_change_refused, may_change_folders
 from ..config import DEFAULT_WORKFLOWS_DIR, DATA_DIR, VIDEO_EDIT_PROJECT_DIR, is_safe_rel
 from ..mcp_server.security import PROTECTED_FILES as _MCP_PROTECTED_FILES, is_protected_entry, is_protected_path
 
@@ -78,11 +79,21 @@ def setup_routes(app: web.Application):
     app.router.add_delete("/api/wfm/styles/{name}", handle_delete_style)
 
 
+# Never sent to the browser. The Settings tab only needs to know whether a key is stored.
+_SECRET_KEYS = ("civitai_api_key",)
+
+
+def _public(settings: dict) -> dict:
+    out = {k: v for k, v in settings.items() if k not in _SECRET_KEYS}
+    out.update({f"{k}_set": bool(settings.get(k)) for k in _SECRET_KEYS})
+    return out
+
+
 async def handle_get(request: web.Request) -> web.Response:
     """GET /api/wfm/settings - Get all settings."""
     try:
         data = await asyncio.to_thread(_service.load)
-        return web.json_response(data)
+        return web.json_response(_public(data))
     except Exception as e:
         logger.error("Error loading settings: %s", e)
         return web.json_response({"error": str(e)}, status=500)
@@ -93,21 +104,44 @@ def _gmic_path() -> str:
     return (data.get(_GMIC_KEY) or "") if isinstance(data, dict) else ""
 
 
-def _import_keeping_gmic_path(local: bool, apply, source) -> dict:
-    """Run an import, then put the G'MIC-Qt path back unless the new one may be set (see check_change).
-    The stored value is compared after the import instead of filtering the input, because a ZIP can
+def _tagger_models_dir() -> str:
+    data = _load_data_file("tagger_settings.json")
+    return (data.get("models_dir") or "") if isinstance(data, dict) else ""
+
+
+def _import_keeping_paths(local: bool, folders: bool, apply, source) -> dict:
+    """Run an import, then put the protected paths back: the G'MIC-Qt path unless the new one may be
+    set (see check_change), and the folder settings unless the caller may change them (folders).
+    The stored values are compared after the import instead of filtering the input, because a ZIP can
     name settings.json in several ways on Windows (8.3 short names, trailing dots)."""
-    before = _gmic_path()
+    before = _service.load()
+    before = before if isinstance(before, dict) else {}
+    before_tagger = _tagger_models_dir()
     try:
         return apply(source)
     finally:
-        data = _service.load()
-        after = (data.get(_GMIC_KEY) or "") if isinstance(data, dict) else ""
+        after = _service.load()
+        after = after if isinstance(after, dict) else {}
         try:
-            check_change(after, before, local)
+            check_change(after.get(_GMIC_KEY) or "", before.get(_GMIC_KEY) or "", local)
         except GmicPathError as e:
             logger.warning("Import: G'MIC-Qt path in the backup ignored (%s)", e.code)
-            _service.update({_GMIC_KEY: before})
+            _service.update({_GMIC_KEY: before.get(_GMIC_KEY) or ""})
+        # Backups never contain these, so an import must not erase the stored ones
+        kept = {k: before[k] for k in _SECRET_KEYS if before.get(k) and not after.get(k)}
+        if kept:
+            _service.update(kept)
+        if not folders:
+            changed = {k: before.get(k) or "" for k in FOLDER_SETTING_KEYS
+                       if (after.get(k) or "") != (before.get(k) or "")}
+            if changed:
+                logger.warning("Import: folder settings in the backup ignored (%s)", ", ".join(changed))
+                _service.update(changed)
+            if _tagger_models_dir() != before_tagger:
+                data = _load_data_file("tagger_settings.json")
+                data["models_dir"] = before_tagger
+                (DATA_DIR / "tagger_settings.json").write_text(
+                    json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 async def handle_post(request: web.Request) -> web.Response:
@@ -116,12 +150,17 @@ async def handle_post(request: web.Request) -> web.Response:
         body = await request.json()
         if not isinstance(body, dict):
             return web.json_response({"error": "body must be a JSON object"}, status=400)
+        body = {k: v for k, v in body.items() if k not in {f"{s}_set" for s in _SECRET_KEYS}}
+        if any(k in body for k in FOLDER_SETTING_KEYS) and not may_change_folders(request):
+            current = await asyncio.to_thread(_service.load)
+            if any((body[k] or "") != (current.get(k) or "") for k in FOLDER_SETTING_KEYS if k in body):
+                return folder_change_refused()
         if _GMIC_KEY in body:
             # This path is launched as a program, so it is not an ordinary setting
             current = await asyncio.to_thread(_gmic_path)
             await asyncio.to_thread(check_change, body[_GMIC_KEY] or "", current, is_local_request(request))
         data = await asyncio.to_thread(_service.update, body)
-        return web.json_response({"status": "ok", "settings": data})
+        return web.json_response({"status": "ok", "settings": _public(data)})
     except GmicPathError as e:
         return web.json_response({"error": str(e), "error_code": e.code},
                                  status=403 if e.code == "local_only" else 400)
@@ -150,6 +189,8 @@ async def handle_set_workflows_dir(request: web.Request) -> web.Response:
     try:
         body = await request.json()
         new_dir = body.get("workflows_dir", "").strip()
+        if new_dir and not may_change_folders(request):   # going back to the default is always fine
+            return folder_change_refused()
 
         if new_dir:
             p = Path(new_dir)
@@ -207,6 +248,8 @@ async def handle_set_models_dir(request: web.Request) -> web.Response:
         from ..services.models_service import parse_extra_model_roots
         body = await request.json()
         roots = parse_extra_model_roots(body.get("models_dir", ""))
+        if roots and not may_change_folders(request):
+            return folder_change_refused()
         missing = [r for r in roots if not Path(r).is_dir()]
         if missing:
             return web.json_response(
@@ -259,6 +302,8 @@ async def handle_set_output_dir(request: web.Request) -> web.Response:
     try:
         body = await request.json()
         new_dir = body.get("gallery_output_dir", "").strip()
+        if new_dir and not may_change_folders(request):
+            return folder_change_refused()
         await asyncio.to_thread(_service.update, {"gallery_output_dir": new_dir})
 
         default_dir = await asyncio.to_thread(_get_comfyui_output_dir)
@@ -292,7 +337,7 @@ def _load_data_file(filename: str):
 
 
 # エクスポートから除外するsettings.jsonのキー（APIキーなどの機密情報）
-_SETTINGS_EXPORT_EXCLUDE = {"civitai_api_key"}
+_SETTINGS_EXPORT_EXCLUDE = set(_SECRET_KEYS)
 
 
 def _build_export_bundle() -> dict:
@@ -352,7 +397,7 @@ async def handle_import(request: web.Request) -> web.Response:
         if not isinstance(bundle, dict):
             return web.json_response({"error": "Invalid bundle format"}, status=400)
         summary = await asyncio.to_thread(
-            _import_keeping_gmic_path, is_local_request(request), _apply_import_bundle, bundle)
+            _import_keeping_paths, is_local_request(request), may_change_folders(request), _apply_import_bundle, bundle)
         return web.json_response({"status": "ok", **summary})
     except Exception as e:
         logger.error("Error importing data: %s", e)
@@ -671,7 +716,8 @@ async def handle_import_full(request: web.Request) -> web.Response:
                 await asyncio.to_thread(tmp.write, chunk)
             tmp.seek(0)
             summary = await asyncio.to_thread(
-                _import_keeping_gmic_path, is_local_request(request), _apply_full_backup_zip, tmp)
+                _import_keeping_paths, is_local_request(request), may_change_folders(request),
+                _apply_full_backup_zip, tmp)
         return web.json_response({"status": "ok", **summary})
     except zipfile.BadZipFile:
         return web.json_response({"error": "Not a valid ZIP file"}, status=400)

@@ -22,36 +22,30 @@ def _init_allowed_root() -> None:
     """起動時に保存済みの出力ディレクトリで _allowed_root を初期化する。
     Gallery タブを開く前に Feeder タブの Gallery モードが serve_image を呼んでも
     404 にならないようにするために必要。"""
-    try:
-        settings_file = DATA_DIR / "settings.json"
-        if settings_file.exists():
-            with open(settings_file, "r", encoding="utf-8") as f:
-                settings = json.load(f)
-            saved_root = settings.get("gallery_output_dir", "").strip()
-            if saved_root and Path(saved_root).is_dir():
-                _service.update_output_root(saved_root)
-                return
-    except Exception as e:
-        logger.warning("GalleryRoutes: failed to load saved gallery root: %s", e)
-
-    # フォールバック: ComfyUI のデフォルト output フォルダ
-    try:
-        import folder_paths  # type: ignore
-        output_dir = folder_paths.get_output_directory()
-        if output_dir and Path(output_dir).is_dir():
-            _service.update_output_root(output_dir)
-    except Exception as e:
-        logger.warning("GalleryRoutes: failed to get ComfyUI output dir: %s", e)
-
     # ImagePrompt/Style Catalogギャラリー用に実outputフォルダを常に別途保持する
     # (Settingsで_allowed_rootが別フォルダに変更されていても影響しないようにするため)
+    output_dir = ""
     try:
         import folder_paths  # type: ignore
         output_dir = folder_paths.get_output_directory()
         if output_dir and Path(output_dir).is_dir():
             _service.set_comfy_output_root(output_dir)
     except Exception as e:
-        logger.warning("GalleryRoutes: failed to get ComfyUI output dir for image-prompt root: %s", e)
+        logger.warning("GalleryRoutes: failed to get ComfyUI output dir: %s", e)
+
+    saved_root = ""
+    try:
+        settings_file = DATA_DIR / "settings.json"
+        if settings_file.exists():
+            with open(settings_file, "r", encoding="utf-8") as f:
+                saved_root = json.load(f).get("gallery_output_dir", "").strip()
+    except Exception as e:
+        logger.warning("GalleryRoutes: failed to load saved gallery root: %s", e)
+
+    for root in (saved_root, output_dir):  # フォールバック: ComfyUI のデフォルト output フォルダ
+        if root and Path(root).is_dir():
+            _service.update_output_root(root)
+            return
 
 
 _init_allowed_root()

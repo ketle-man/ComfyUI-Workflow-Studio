@@ -5,7 +5,6 @@ import csv
 import io
 import json
 import logging
-import os
 import re
 import tempfile
 import threading
@@ -15,7 +14,10 @@ from pathlib import Path
 
 from ..config import resolve_untrusted
 from typing import Optional
-from .url_guard import HINT as _URL_HINT, is_allowed_backend_url, urlopen as _guarded_urlopen
+from .url_guard import (
+    HINT as _URL_HINT, is_allowed_backend_url, unsloth_auth_headers, unsloth_rejected_message,
+    urlopen as _guarded_urlopen,
+)
 
 import numpy as np
 from PIL import Image, ImageOps, PngImagePlugin
@@ -23,6 +25,42 @@ from PIL import Image, ImageOps, PngImagePlugin
 logger = logging.getLogger(__name__)
 
 _model_lock = threading.Lock()
+
+# A Keras .h5 file can carry Python code (Lambda layers, custom objects) that runs while it loads.
+# DeepDanbooru models only use the plain building blocks below, so anything else is refused.
+_H5_ALLOWED_CLASSES = frozenset({
+    "Functional", "Model", "Sequential", "InputLayer", "Conv2D", "DepthwiseConv2D", "SeparableConv2D", "Dense",
+    "BatchNormalization", "Activation", "ReLU", "LeakyReLU", "PReLU", "Softmax", "Dropout", "Flatten", "Reshape",
+    "Permute", "ZeroPadding2D", "Cropping2D", "UpSampling2D", "Add", "Multiply", "Average", "Maximum", "Concatenate",
+    "MaxPooling2D", "AveragePooling2D", "GlobalAveragePooling2D", "GlobalMaxPooling2D",
+    "Zeros", "Ones", "Constant", "RandomNormal", "RandomUniform", "TruncatedNormal", "VarianceScaling",
+    "HeNormal", "HeUniform", "GlorotNormal", "GlorotUniform", "LecunNormal", "LecunUniform", "Orthogonal",
+    "L1", "L2", "L1L2", "Policy", "DTypePolicy",
+})
+
+
+def _iter_class_names(node):
+    if isinstance(node, dict):
+        if "class_name" in node:
+            yield str(node["class_name"])
+        for value in node.values():
+            yield from _iter_class_names(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _iter_class_names(value)
+
+
+def _check_h5_model(h5_file: Path) -> None:
+    """Raise ValueError unless the model is built only from known, code-free Keras classes."""
+    import h5py
+    with h5py.File(h5_file, "r") as h5:
+        raw = h5.attrs.get("model_config")
+    if raw is None:
+        raise ValueError("model_config not found (not a Keras model file)")
+    config = json.loads(raw.decode("utf-8") if isinstance(raw, bytes) else raw)
+    unknown = sorted(set(_iter_class_names(config)) - _H5_ALLOWED_CLASSES)
+    if unknown or not isinstance(config, dict) or "class_name" not in config:
+        raise ValueError(f"model contains classes that are not allowed: {', '.join(unknown) or 'none found'}")
 
 # api_url is client-supplied per request, so every backend (Ollama / OpenAI-compatible / Unsloth)
 # goes through url_guard: loopback or WFS_ALLOWED_BACKEND_HOSTS only, no redirects. This also
@@ -153,7 +191,12 @@ class TaggerService:
             logger.warning("TensorFlow not installed — DeepDanbooru unavailable")
             return None
         try:
-            model = tf.keras.models.load_model(str(h5_file))
+            _check_h5_model(h5_file)
+            # compile=False: the training configuration is not needed (and would load more objects)
+            try:
+                model = tf.keras.models.load_model(str(h5_file), compile=False, safe_mode=True)
+            except TypeError:   # TensorFlow before 2.13 has no safe_mode
+                model = tf.keras.models.load_model(str(h5_file), compile=False)
             labels = self._load_labels(model_dir)
             data = {"session": model, "labels": labels, "type": "deepdanbooru"}
             self._cache[name] = data
@@ -336,19 +379,6 @@ class TaggerService:
 
     # ── VLM Tagging (Ollama / LM Studio / Lemonade / Unsloth) ──
 
-    # キー未設定でUnslothに拒否された場合の案内(py/routes/unsloth_routes.pyと同文)
-    _UNSLOTH_KEYLESS_REJECTED = (
-        "Unsloth rejected the request without an API key (HTTP 401). Either set UNSLOTH_API_KEY "
-        "in the plugin's .env (copy .env.example) and restart ComfyUI, or turn on Keyless API "
-        "access -> \"Chat and inference\" in Unsloth Desktop's Settings -> API."
-    )
-
-    @staticmethod
-    def _unsloth_api_key() -> Optional[str]:
-        """UNSLOTH_API_KEY を環境変数(.env)から取得。未設定ならNone — その場合はAuthorization無しで
-        送る(Unsloth DesktopのKeyless API access → "Chat and inference" がオンなら通る)。"""
-        return os.environ.get("UNSLOTH_API_KEY", "").strip() or None
-
     @staticmethod
     def _strip_thinking_tags(text: str) -> str:
         text = re.sub(r"<think>[\s\S]*?</think>", "", text, flags=re.IGNORECASE)
@@ -357,6 +387,7 @@ class TaggerService:
 
     def vlm_models(self, backend: str, api_url: str) -> list:
         backend = (backend or "ollama").lower()
+        headers = {}
         try:
             if not is_allowed_backend_url(api_url):
                 logger.error("vlm_models: %s", _URL_HINT)
@@ -367,19 +398,16 @@ class TaggerService:
                     data = json.loads(resp.read().decode("utf-8"))
                 return sorted(m["name"] for m in data.get("models", []))
 
-            headers = {}
             if backend == "unsloth":
-                key = self._unsloth_api_key()
-                if key:
-                    headers["Authorization"] = f"Bearer {key}"
+                headers.update(unsloth_auth_headers(api_url))
             req = urllib.request.Request(api_url.rstrip("/") + "/v1/models", headers=headers)
             with _guarded_urlopen(req, timeout=5) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             return sorted(m["id"] for m in data.get("data", []))
         except Exception as e:
             if (backend == "unsloth" and isinstance(e, urllib.error.HTTPError) and e.code == 401
-                    and not self._unsloth_api_key()):
-                logger.error("vlm_models: %s", self._UNSLOTH_KEYLESS_REJECTED)
+                    and "Authorization" not in headers):
+                logger.error("vlm_models: %s", unsloth_rejected_message())
                 return []
             logger.error("vlm_models: %s", e)
             return []
@@ -387,6 +415,7 @@ class TaggerService:
     def vlm_predict(self, image_b64: str, backend: str, api_url: str, model: str, prompt: str, max_tags: int = 40,
                      thinking_mode: bool = False, max_tokens: int = 0) -> dict:
         backend = (backend or "ollama").lower()
+        headers = {}
         try:
             if not is_allowed_backend_url(api_url):
                 return {"error": _URL_HINT}
@@ -411,11 +440,9 @@ class TaggerService:
                     data = json.loads(resp.read().decode("utf-8"))
                 content = data.get("message", {}).get("content", "")
             else:
-                headers = {"Content-Type": "application/json"}
+                headers["Content-Type"] = "application/json"
                 if backend == "unsloth":
-                    key = self._unsloth_api_key()
-                    if key:
-                        headers["Authorization"] = f"Bearer {key}"
+                    headers.update(unsloth_auth_headers(api_url))
                 body = {
                     "model": model,
                     "messages": [{"role": "user", "content": [
@@ -449,8 +476,8 @@ class TaggerService:
         except Exception as e:
             logger.error("vlm_predict: %s", e)
             if (backend == "unsloth" and isinstance(e, urllib.error.HTTPError) and e.code == 401
-                    and not self._unsloth_api_key()):
-                return {"error": self._UNSLOTH_KEYLESS_REJECTED}
+                    and "Authorization" not in headers):
+                return {"error": unsloth_rejected_message()}
             return {"error": str(e)}
 
     # ── ファイルメタデータ書込 ────────────────────────────────

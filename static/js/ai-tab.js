@@ -580,7 +580,7 @@ function initSettingsTab() {
             .then((list) => {
                 const filenames = (list || []).map((w) => w.filename).filter(Boolean);
                 const optionsHtml = `<option value="">-- select workflow --</option>` +
-                    filenames.map((f) => `<option value="${f}">${f}</option>`).join("");
+                    filenames.map((f) => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join("");
                 chatGenSelect.innerHTML = optionsHtml;
                 if (saved.chatGenDedicatedFilename) chatGenSelect.value = saved.chatGenDedicatedFilename;
                 if (chatGenI2ISelect) {

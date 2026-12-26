@@ -2,6 +2,30 @@
 
 ---
 
+## v0.15.2（2026-12-26）
+
+### セキュリティ修正: Comfy Registry の指摘をもとに全ルートを見直し
+
+v0.12.x の審査で挙がった分類（insecure-deserialization / arbitrary-file-read / arbitrary-file-delete / path-traversal / ssrf / credential-exfiltration）をもとに全ルートを見直した。主な弱点は、修正前のコードで成立することと修正後に止まることを、試験用の写しで確かめた。
+
+- **モデル操作の絶対パス**: 名前の検査が `..` だけで、`C:/...` のような絶対パスを渡すとモデルフォルダの外のファイルを削除・無効化・読み取りできた。全ルートとサービス側で `is_safe_rel()` を通す
+- **他サイトからの要求・DNSリバインディング**: `py/services/request_guard.py` を追加し、`/wfm`・`/api/wfm/`・`/wfm_data/` のすべて（GET・ファイル配信を含む）で Host・Origin・Sec-Fetch-Site を検査。`/wfm/mcp` は独自のトークン検査があるので対象外
+- **ファイル配信**: 利用者が置けるファイル（SVG など）に CSP（sandbox）と nosniff を付けた
+- **フォルダ設定**: ワークフロー・モデル・Gallery・Tagger のフォルダは、ComfyUI を動かしている PC からだけ変更可（`WFS_ALLOW_REMOTE_FOLDER_SETTINGS=1` で解除）。バックアップの復元で変えられる経路も塞いだ
+- **Tagger**: ほかの PC からの一括タグ付け・メタデータ書き込みは、Gallery と input の中だけ
+- **DeepDanbooru**: `.h5` を読む前にクラス名を許可リストで検査し、`compile=False` / `safe_mode=True` で読む（新しい Keras は Lambda 層を元から拒否するが、古い TensorFlow では実行される）。v3・v4 の実物で読めることを確認
+- **キー**: CivitAI の API キーをブラウザへ返さない（`civitai_api_key_set` だけ返す）。`UNSLOTH_API_KEY` は `UNSLOTH_BASE_URL`（既定 `http://localhost:8888`）にだけ送る
+- **接続先**: baseUrl に `?` / `#` を付けて固定パスの制限を抜けられたのを拒否。Eagle へ渡す URL は ComfyUI の `/view` と `data:image/` だけ
+- **Gallery**: フォルダ一覧の取得に許可フォルダの検査を追加。Gallery のルートを含む親フォルダは削除不可。出力フォルダを設定していると ComfyUI の output が許可フォルダに登録されなかった不具合も修正
+- **WFS_GalleryFeeder**: `gallery_metadata.json` に書かれた Gallery 外のパスを開かない（ログに件数を出す）
+- **画面のエスケープ漏れ**: タグ・メモ・要約・バッジの色・設定値・CivitAI のトリガーワードなどを `escapeHtml()` に通した
+
+### 修正: 設定を取り込むと CivitAI の API キーが消える
+
+書き出しファイルはキーを含まないため、取り込みで `settings.json` を置き換えるとキーが消えていた。取り込み後に元のキーを戻す。
+
+---
+
 ## v0.15.1（2026-12-26）
 
 ### ControlNet タブ: 結果の保存・ダウンロード・Image Edit で開く

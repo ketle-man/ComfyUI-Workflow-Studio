@@ -34,7 +34,7 @@ export function openDetailModal(modelName) {
     const badgeCheckboxes = allBadgeLabels.map((label) => {
         const checked = selectedBadges.includes(label) ? " checked" : "";
         const color = palette[label] || "";
-        const style = color ? `background:${color};color:#fff;` : "";
+        const style = color ? `background:${escapeHtml(color)};color:#fff;` : "";
         return `<label class="wfm-badge-check-label">
             <input type="checkbox" class="wfm-badge-checkbox" value="${escapeHtml(label)}"${checked}>
             <span class="wfm-badge wfm-badge-model" style="${style}">${escapeHtml(label)}</span>
