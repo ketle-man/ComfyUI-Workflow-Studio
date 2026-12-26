@@ -7,7 +7,7 @@ import { mountVideoInput } from "./video-input-field.js";
 import { comfyWorkflow } from "./comfyui-workflow.js";
 import { syncJsonHighlight } from "./json-highlight.js";
 import { t } from "./i18n.js";
-import { escapeHtml, setupSearchClearBtn } from "./util.js";
+import { escapeHtml, inputImageUrl, setupSearchClearBtn } from "./util.js";
 import { showToast } from "./app.js";
 import { translateButtonsHtml, attachTranslateButtons } from "./prompt-translate.js";
 
@@ -1928,7 +1928,7 @@ export const comfyEditor = {
                             <span class="wfm-i2i-filename" id="wfm-i2i-filename-${i}">${escapeHtml(String(node.image || ""))}</span>
                         </div>
                         <div class="wfm-i2i-preview-wrap" id="wfm-i2i-preview-wrap-${i}" style="${node.image ? "" : "display:none;"}">
-                            <img class="wfm-i2i-preview-img" id="wfm-i2i-preview-${i}" src="${node.image ? `/api/view?filename=${encodeURIComponent(node.image)}&type=input` : ""}">
+                            <img class="wfm-i2i-preview-img" id="wfm-i2i-preview-${i}" src="${node.image ? escapeHtml(inputImageUrl(node.image)) : ""}">
                         </div>
                         <div class="wfm-i2i-drop-zone" id="wfm-i2i-drop-${i}">
                             <label class="wfm-i2i-drop-label">
@@ -2479,6 +2479,9 @@ export const comfyEditor = {
         if (!workflow) _syncRawJson();
         return { seed: seed ?? null };
     },
+
+    /** ほかのタブからワークフローを書き換えるとき用（バッチ中は溜める・Raw JSON も更新） */
+    applyEdit: _autoApply,
 
     /** バッチ実行中の変更を溜める。releaseEdits() で、画面に見えている値をワークフローへ書き込む */
     holdEdits() { _heldEdits ||= new Map(); },

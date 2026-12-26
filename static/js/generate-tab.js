@@ -10,7 +10,7 @@ import { t } from "./i18n.js";
 import { syncJsonHighlight, syncScroll } from "./json-highlight.js";
 import { initFeederTab, refreshFeederNodeList } from "./feeder-tab.js";
 import { initLabTab, refreshLabLiveDefaults } from "./lab-tab.js";
-import { applyControlNetUnits, initControlNetTab, openControlNetTab } from "./controlnet-tab.js";
+import { applyControlNetUnits, controlNetWorkflowLoaded, initControlNetSubtab, openControlNetSubtab } from "./controlnet-units.js";
 import { getSettings, readJsonStorage, escapeHtml, getEagleSettings, saveToEagle } from "./util.js";
 import { isVideoFilename } from "./video-utils.js";
 import { autoTranslateBeforeGenerate } from "./prompt-translate.js";
@@ -298,7 +298,7 @@ export async function loadWorkflowIntoEditor(workflow, filename) {
     // workflow until the user clicks a cell or revisits the subtab.
     const activeSubtab = document.querySelector(".wfm-gen-subtab-btn.active")?.dataset.subtab;
     if (activeSubtab === "lab") refreshLabLiveDefaults();
-    if (activeSubtab === "controlnet") openControlNetTab();
+    controlNetWorkflowLoaded();
 
     if (modelWarning) {
         showToast(modelWarning, "error", 10000);
@@ -2256,7 +2256,7 @@ export async function initGenerateTab() {
             // VAE/prompt/KSampler) pick up whatever is currently loaded in GenerateUI, not
             // whatever was loaded the last time Lab was rendered.
             if (target === "lab") refreshLabLiveDefaults();
-            if (target === "controlnet") openControlNetTab();
+            if (target === "controlnet") openControlNetSubtab();
             // Lab has its own Run/Results panel — hide the shared Generate/Seed/Batch column
             const rightCol = document.querySelector(".wfm-gen-right");
             if (rightCol) rightCol.style.display = (target === "lab") ? "none" : "";
@@ -2282,24 +2282,28 @@ export async function initGenerateTab() {
         comfyEditor.renderLoraPane(comfyUI.currentAnalysis, "wfm-gen-lora-fields");
     });
 
-    // Input tab: Raw JSON column collapse / expand (state remembered in localStorage)
+    // Raw JSON column collapse / expand, shared by the Input / Model / Settings tabs
+    // (state remembered in localStorage)
     {
-        const col = document.getElementById("wfm-gen-rawjson-col-input");
-        const btn = document.getElementById("wfm-gen-rawjson-collapse-btn");
+        const cols = document.querySelectorAll(".wfm-gen-rawjson-col--collapsible");
         const KEY = "wfm_gen_rawjson_collapsed";
-        const apply = (collapsed) => {
-            col?.classList.toggle("wfm-gen-rawjson-col--collapsed", collapsed);
-            const icon = btn?.querySelector(".wfm-rawjson-collapse-icon");
-            if (icon) icon.textContent = collapsed ? "«" : "»";
+        let collapsed = true;
+        const apply = () => {
+            cols.forEach((col) => {
+                col.classList.toggle("wfm-gen-rawjson-col--collapsed", collapsed);
+                const icon = col.querySelector(".wfm-rawjson-collapse-icon");
+                if (icon) icon.textContent = collapsed ? "«" : "»";
+            });
         };
-        let stored = false;
         // Collapsed unless the user opened it: the JSON took the middle of the tab (v0.12.1)
-        try { stored = localStorage.getItem(KEY) !== "0"; } catch { /* ignore */ }
-        apply(stored);
-        btn?.addEventListener("click", () => {
-            const next = !col.classList.contains("wfm-gen-rawjson-col--collapsed");
-            apply(next);
-            try { localStorage.setItem(KEY, next ? "1" : "0"); } catch { /* ignore */ }
+        try { collapsed = localStorage.getItem(KEY) !== "0"; } catch { /* ignore */ }
+        apply();
+        cols.forEach((col) => {
+            col.querySelector(".wfm-rawjson-collapse-btn")?.addEventListener("click", () => {
+                collapsed = !collapsed;
+                apply();
+                try { localStorage.setItem(KEY, collapsed ? "1" : "0"); } catch { /* ignore */ }
+            });
         });
     }
 
@@ -2462,8 +2466,8 @@ export async function initGenerateTab() {
     // Lab tab (experimental I2I batch generation)
     initLabTab();
 
-    // ControlNet tab
-    initControlNetTab();
+    // ControlNet subtab
+    initControlNetSubtab();
 
     // Style dropdown
     await _loadStyles();

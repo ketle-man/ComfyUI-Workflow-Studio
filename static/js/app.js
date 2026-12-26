@@ -135,7 +135,7 @@ function initTabsOverflow(tabs) {
 
 function applyI18nToHtml() {
     // Tab labels
-    const tabMap = { workflow: "tabWorkflow", nodes: "tabNodes", models: "tabModels", generate: "tabGenerate", prompt: "tabPrompt", gallery: "tabGallery", "image-edit": "tabImageEdit", video: "tabVideo", settings: "tabSettings", help: "tabHelp", ai: "tabAi", tagger: "tabTagger", tagspace: "tabTagSpace", game: "tabGame" };
+    const tabMap = { workflow: "tabWorkflow", nodes: "tabNodes", models: "tabModels", generate: "tabGenerate", controlnet: "tabControlNet", prompt: "tabPrompt", gallery: "tabGallery", "image-edit": "tabImageEdit", video: "tabVideo", settings: "tabSettings", help: "tabHelp", ai: "tabAi", tagger: "tabTagger", tagspace: "tabTagSpace", game: "tabGame" };
     document.querySelectorAll(".wfm-tab").forEach((tab) => {
         const key = tabMap[tab.dataset.tab];
         if (key) tab.textContent = t(key);
@@ -576,6 +576,7 @@ function applyI18nToHtml() {
         "wfm-help-cn-3": "helpCn3",
         "wfm-help-cn-apply-title": "helpCnApplyTitle",
         "wfm-help-cn-4": "helpCn4",
+        "wfm-help-cn-11": "helpCn11",
         "wfm-help-cn-5": "helpCn5",
         "wfm-help-cn-6": "helpCn6",
         "wfm-help-cn-9": "helpCn9",
@@ -950,6 +951,7 @@ import { initGalleryTab } from "./gallery-tab.js";
 import { initMetadataTab } from "./metadata-tab.js";
 import { initAiTab } from "./ai-tab.js";
 import { initTaggerTab } from "./tagger-tab.js";
+import { initControlNetTab } from "./controlnet-tab.js";
 import { initTagSpaceTab } from "./tagspace-tab.js";
 import { initGameTab } from "./game-tab.js";
 import { imageEditTab } from "./image-edit-tab.js";
@@ -1002,6 +1004,7 @@ document.addEventListener("DOMContentLoaded", () => {
     initNodesTab();
     initModelsTab();
     initGenerateTab();
+    initControlNetTab();
     initPromptTab();
     initPromptTableTab();
     initMetadataTab();

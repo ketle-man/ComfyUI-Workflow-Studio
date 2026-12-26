@@ -27,7 +27,7 @@ A comprehensive workflow, asset management, and generation UI plugin for [ComfyU
 - Built-in AI tools (translation and more)
 
 ![Workflow Studio](https://img.shields.io/badge/ComfyUI-Custom_Node-blue)
-![Version](https://img.shields.io/badge/version-0.14.1-green)
+![Version](https://img.shields.io/badge/version-0.15.0-green)
 
 ## Features (tab -> feature names)
 
@@ -38,7 +38,7 @@ Thumbnail / Table views, Thumbnail side panel, Badge filtering, Search, Side pan
 One-click capture, Auto-save as thumbnail, Embedded workflow metadata, Auto-import
 
 ### GenerateUI Tab (v0.3.5)
-ControlNet subtab, 7-tab layout, Save button, Input tab, Multi-image I2I for Comic Creator, Automatic apply, Model tab, Settings tab, Always-visible Raw JSON, UI-format conversion by input name, Bypass/Mute node handling, One-click generation, Seed control, Style selector, Create Catalog / Catalog buttons, Batch type selector, Batch tab, UI-to-API conversion, Video workflow support, Eagle integration, Qwen Image 2.1 support, Ming Image support, P-H3 Image support, MiniMax-H3-Image support
+ControlNet subtab, 7-tab layout, Save button, Input tab, Multi-image I2I for Comic Creator, Automatic apply, Model tab, Settings tab, Raw JSON, UI-format conversion by input name, Bypass/Mute node handling, One-click generation, Seed control, Style selector, Create Catalog / Catalog buttons, Batch type selector, Batch tab, UI-to-API conversion, Video workflow support, Eagle integration, Qwen Image 2.1 support, Ming Image support, P-H3 Image support, MiniMax-H3-Image support
 
 ### Feeder subtab (v0.3.5 / v0.3.42)
 ImageFeeder node control, Image library, Selection management, Presets, Continuous Run loop, Index sync, Seed, WFS_GalleryFeeder node, Node & group selector, Image grid, After Gen modes, Run / Stop controls
@@ -132,7 +132,7 @@ Samples for the Feeder tab: `ws_sdxl_image_feeder_i2i` / `ws_dwpose_image_feeder
 
 Sample for the Game tab: `ws_game_sdxl_t2i` (v0.10.0, SDXL text-to-image, 1216x832, saves to `output/WFS_Game`) — the Game tab's default workflow. Import it from the Workflow tab (or copy it into ComfyUI's `user/default/workflows`) and change the checkpoint to an SDXL model you have (the sample uses an Illustrious model, which suits the game's 1980s anime prompts).
 
-Samples for the ControlNet subtab (text-to-image, core nodes only). They contain no ControlNet nodes: load one, open **GenerateUI > ControlNet**, drop an image, select a ControlNet model and generate. The note in each workflow has the ControlNet download links, their folders and suggested strengths.
+Samples for the ControlNet subtab (text-to-image, core nodes only). They contain no ControlNet nodes: load one, make a control image in the **ControlNet** tab and send it to GenerateUI, then select a ControlNet model in **GenerateUI > ControlNet** and generate. The note in each workflow has the ControlNet download links, their folders and suggested strengths.
 
 | Model | Workflow |
 |---|---|

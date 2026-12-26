@@ -1,4 +1,4 @@
-"""ControlNet preprocessor presets (GenerateUI > ControlNet): <id>.json + optional <id>.webp."""
+"""ControlNet preprocessor presets (ControlNet tab): <id>.json + optional <id>.webp."""
 
 import base64
 import binascii
@@ -13,7 +13,7 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 _ID_RE = re.compile(r"[0-9a-f]{32}")
-_THUMB_SIZE = (160, 160)
+_THUMB_SIZE = (320, 320)
 _MAX_THUMB_BYTES = 4 * 1024 * 1024
 
 

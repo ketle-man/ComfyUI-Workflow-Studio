@@ -26,6 +26,7 @@
             <button class="wfm-tab" data-tab="nodes">Nodes</button>
             <button class="wfm-tab" data-tab="models">Models</button>
             <button class="wfm-tab" data-tab="generate">GenerateUI</button>
+            <button class="wfm-tab" data-tab="controlnet">ControlNet</button>
             <button class="wfm-tab" data-tab="prompt">Prompt</button>
             <button class="wfm-tab" data-tab="gallery">Gallery</button>
             <button class="wfm-tab" data-tab="image-edit">Image Edit</button>
@@ -360,7 +361,7 @@
                                 </div>
                             </div>
                             <div class="wfm-gen-rawjson-col wfm-gen-rawjson-col--collapsible" id="wfm-gen-rawjson-col-input">
-                                <button type="button" id="wfm-gen-rawjson-collapse-btn" class="wfm-rawjson-collapse-btn" title="Collapse / expand Raw JSON">
+                                <button type="button" class="wfm-rawjson-collapse-btn" title="Collapse / expand Raw JSON">
                                     <span class="wfm-rawjson-collapse-icon">»</span><span class="wfm-rawjson-collapse-label">Raw JSON</span>
                                 </button>
                             </div>
@@ -385,7 +386,11 @@
                                     <p class="wfm-placeholder">Load a workflow to edit LoRA</p>
                                 </div>
                             </div>
-                            <div class="wfm-gen-rawjson-col" id="wfm-gen-rawjson-col-model"></div>
+                            <div class="wfm-gen-rawjson-col wfm-gen-rawjson-col--collapsible" id="wfm-gen-rawjson-col-model">
+                                <button type="button" class="wfm-rawjson-collapse-btn" title="Collapse / expand Raw JSON">
+                                    <span class="wfm-rawjson-collapse-icon">»</span><span class="wfm-rawjson-collapse-label">Raw JSON</span>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -397,10 +402,14 @@
                                     <p class="wfm-placeholder">Load a workflow to edit settings</p>
                                 </div>
                             </div>
-                            <div class="wfm-gen-rawjson-col" id="wfm-gen-rawjson-col-settings"></div>
+                            <div class="wfm-gen-rawjson-col wfm-gen-rawjson-col--collapsible" id="wfm-gen-rawjson-col-settings">
+                                <button type="button" class="wfm-rawjson-collapse-btn" title="Collapse / expand Raw JSON">
+                                    <span class="wfm-rawjson-collapse-icon">»</span><span class="wfm-rawjson-collapse-label">Raw JSON</span>
+                                </button>
+                            </div>
                         </div>
                     </div>
-                    <!-- Tab: ControlNet — built by controlnet-tab.js -->
+                    <!-- Tab: ControlNet — built by controlnet-units.js -->
                     <div id="wfm-gen-subtab-controlnet" class="wfm-gen-subtab-content"></div>
 
                     <!-- Tab: Batch — 3-pane: file tree | group select | queue preview -->
@@ -1353,7 +1362,7 @@
                         <button class="wfm-help-nav-item active" data-help-page="about">About</button>
                         <button class="wfm-help-nav-item" data-help-page="workflow">Workflow Tab</button>
                         <button class="wfm-help-nav-item" data-help-page="generate">GenerateUI Tab</button>
-                        <button class="wfm-help-nav-item" data-help-page="controlnet">ControlNet subtab</button>
+                        <button class="wfm-help-nav-item" data-help-page="controlnet">ControlNet</button>
                         <button class="wfm-help-nav-item" data-help-page="feeder">Feeder subtab</button>
                         <button class="wfm-help-nav-item" data-help-page="lab">Lab subtab</button>
                         <button class="wfm-help-nav-item" data-help-page="prompt">Prompt Tab</button>
@@ -1442,12 +1451,12 @@
                             <h3 id="wfm-help-gen-card-tabs-title">Tab Layout</h3>
                             <ul>
                                 <li id="wfm-help-gen-3">5-tab layout — Input (Prompt + Image), Model, Settings, Feeder, Batch — Input/Model/Settings each include a Raw JSON column for instant preview and direct editing</li>
-                                <li id="wfm-help-gen-4">Input tab: <b>Prompt</b> (left) and <b>Image</b> (right, about 3:2) are shown side by side on one screen (drag-and-drop upload); when the Prompt/Image area gets narrow (about 720px or less) Image wraps under Prompt, and the Raw JSON column starts collapsed to a slim strip at the right edge — open or close it with its <b>«</b> / <b>»</b> button (Input tab only; remembered); the Prompt area has Positive Prompt, Negative Prompt, and an <b>Embeddings</b> selector at the bottom — select a model, set Weight (default 1.0), then click <b>Paste</b> to insert <code>(embedding:Name:weight)</code> at the cursor position of the last focused textarea (defaults to Positive if neither is focused); a <b>↺</b> button next to each Apply button reverts the textarea to the node's currently applied value; select text (or just place the cursor on a word/parenthesis block) and press <b>Ctrl+↑/↓</b> to adjust its emphasis weight in <code>(text:weight)</code> syntax by ±0.05 — the parentheses are removed automatically when the weight returns to 1.0; LoadVideo / VHS_LoadVideo nodes (control, reference or source video) get a video card in the Image area: pick a file from ComfyUI's input folder, or drop / upload one; it is written to the workflow immediately</li>
+                                <li id="wfm-help-gen-4">Input tab: <b>Prompt</b> (left) and <b>Image</b> (right, about 3:2) are shown side by side on one screen (drag-and-drop upload); when the Prompt/Image area gets narrow (about 720px or less) Image wraps under Prompt, and the Raw JSON column starts collapsed to a slim strip at the right edge — open or close it with its <b>«</b> / <b>»</b> button (shared by the Input, Model and Settings tabs; remembered); the Prompt area has Positive Prompt, Negative Prompt, and an <b>Embeddings</b> selector at the bottom — select a model, set Weight (default 1.0), then click <b>Paste</b> to insert <code>(embedding:Name:weight)</code> at the cursor position of the last focused textarea (defaults to Positive if neither is focused); a <b>↺</b> button next to each Apply button reverts the textarea to the node's currently applied value; select text (or just place the cursor on a word/parenthesis block) and press <b>Ctrl+↑/↓</b> to adjust its emphasis weight in <code>(text:weight)</code> syntax by ±0.05 — the parentheses are removed automatically when the weight returns to 1.0; LoadVideo / VHS_LoadVideo nodes (control, reference or source video) get a video card in the Image area: pick a file from ComfyUI's input folder, or drop / upload one; it is written to the workflow immediately</li>
                                 <li id="wfm-help-gen-5">Model tab: Checkpoint, VAE, Diffusion Model (UNETLoader / UnetLoaderGGUF / LoaderGGUF), Text Encoder (CLIPLoader / DualCLIPLoader / ClipLoaderGGUF / DualClipLoaderGGUF — type and device selectors; DualCLIP shows two clip selectors) are always shown; ControlNet and Hypernetwork (with Strength field) are collapsed by default since they're used less often — click their header to expand; ControlNet also covers files loaded through ModelPatchLoader (MiniMax H3 Fun ControlNet, Z-Image, Qwen, Anima LLLite) and shows Strength / Start / End of each ControlNet apply node; LoRA (Single/Stack tabs) has its own column to the right; all selectors have a filter (press Enter in it to pick the first match); changes are written to the workflow immediately (no Apply needed) — except LoRA, which still needs Apply; LoRA Stack — Apply writes all active LoRAs to the target node and simultaneously inserts LoRA syntax and CivitAI trigger words into the Positive prompt; re-applying updates the prompt by removing inactive LoRAs and re-adding active ones</li>
                                 <li id="wfm-help-gen-28">Model tab — Highlight color: the label of each model type (Checkpoint, VAE, Diffusion Model, Text Encoder, ControlNet, Hypernetwork) and the LoRA column header turn a distinct color (default bright green) when the loaded workflow actually contains that type of node; this stays visible even while ControlNet/Hypernetwork are collapsed, so you can tell at a glance whether they're in use without expanding them; the color is customizable in the Settings tab</li>
                                 <li id="wfm-help-gen-6">Settings tab: KSampler, Latent Image and Switches side by side. Changes are written to the workflow immediately (no Apply needed); edits made while a batch is running take effect after it ends. Switches lists every true/false value in the workflow (e.g. the prompt enhancer on/off switch, TextGenerate thinking) and every two-choice enable/disable, on/off or yes/no option (e.g. KSamplerAdvanced add_noise, DWPreprocessor detect_hand) with its node name; clicking one toggles it immediately (no Apply needed) and the change shows up in Raw JSON</li>
                                 <li id="wfm-help-gen-31">LTX-2.5 and Wan2.2 video workflows also work when loaded as regular workflows in this tab (not just the dedicated Video tab): Positive/Negative Prompt detection follows LTX-2.5's LTXVDualCFGGuider / LTXVConditioning nodes to find the actual prompt text, and the Settings tab's Latent Image section recognizes Wan2.2's EmptyHunyuanLatentVideo and LTX-2.5's EmptyLTXVLatentVideo nodes (with an added Length (frames) field) instead of showing "No EmptyLatentImage node found"; generating from these workflows also gets the same extended timeout as MiniMax H3 video generations</li>
-                                <li id="wfm-help-gen-7">Raw JSON always visible in the right column of each tab — edit directly and Apply to reload the workflow; if the loaded workflow has Bypass or Mute nodes, a note listing them appears above the search bar (Bypass nodes are excluded with their wires reconnected around them; Mute nodes are excluded with no reconnection, matching ComfyUI itself); the search bar highlights matches and scrolls to them without moving the cursor into the editor, so typing right after a search can't accidentally overwrite the JSON — click into the editor first to actually edit</li>
+                                <li id="wfm-help-gen-7">Raw JSON in the right column of the Input, Model and Settings tabs (collapsible) — edit directly and Apply to reload the workflow; if the loaded workflow has Bypass or Mute nodes, a note listing them appears above the search bar (Bypass nodes are excluded with their wires reconnected around them; Mute nodes are excluded with no reconnection, matching ComfyUI itself); the search bar highlights matches and scrolls to them without moving the cursor into the editor, so typing right after a search can't accidentally overwrite the JSON — click into the editor first to actually edit</li>
                                 <li id="wfm-help-gen-30">The <b>Save</b> button (right end of the subtab bar) is hidden while the <b>Batch</b> or <b>Lab</b> subtab is active, since those work on workflow copies / their own Plan files rather than the currently loaded workflow; it reappears on Input/Model/Settings/Feeder</li>
                                 <li id="wfm-help-gen-32"><b>Partner API nodes</b> (Nano Banana / Gemini image nodes, etc.): GenerateUI can run workflows that contain ComfyUI's partner API nodes. These nodes need Comfy credentials in the /prompt request — ComfyUI's own screen adds them automatically, but a separate page cannot — so add <code>COMFY_API_KEY=...</code> (a Comfy API key issued at platform.comfy.org) to the plugin's .env file and restart ComfyUI. With the key set, GenerateUI sends the request through the plugin server, which adds the key only when the workflow contains a partner API node (the key never reaches the browser); usage is billed as Comfy credits. A Gemini image node's prompt appears in the Prompt tab, and its reference images go through LoadImage nodes in the Image tab. Sample: ws_nano_banana_2_1_t2i</li>
                                 <li id="wfm-help-gen-33">🌐 prompt translation: when Settings → Prompt Translation is on, a 🌐 button sits next to the Positive/Negative prompts (Input tab), the Positive/Negative fields of the Lab prompt modal, and the Video Plan block prompt. It translates only the parts written in your own language into English and leaves prompt syntax as it is — commas, (word:1.2), [ ], {a|b}, &lt;lora:...&gt;, __wildcards__, embedding:name and BREAK; &quot;Original&quot; puts back the text from before translation (also Ctrl+Z) while that field stays open. Settings can also translate automatically when Generate, Lab Run or Video Plan Run is pressed</li>
@@ -1495,29 +1504,30 @@
 
                     <div class="wfm-help-page" id="wfm-help-page-controlnet">
                         <div class="wfm-help-article-header">
-                            <h2 id="wfm-help-cn-title">GenerateUI Tab — ControlNet subtab</h2>
-                            <button type="button" class="wfm-btn wfm-btn-sm wfm-help-jump-btn" data-jump-tab="generate">Open tab &rarr;</button>
+                            <h2 id="wfm-help-cn-title">ControlNet Tab &amp; GenerateUI ControlNet subtab</h2>
+                            <button type="button" class="wfm-btn wfm-btn-sm wfm-help-jump-btn" data-jump-tab="controlnet">Open tab &rarr;</button>
                         </div>
-                        <p id="wfm-help-cn-desc" style="margin-bottom:12px;">Drop an image, turn it into a control map (pose, depth, line art...), and apply a ControlNet to the loaded workflow when you generate. The workflow does not need any ControlNet nodes.</p>
+                        <p id="wfm-help-cn-desc" style="margin-bottom:12px;">Two steps: make a control image (pose, depth, line art...) in the ControlNet tab and send it to GenerateUI, then choose the ControlNet to apply in the GenerateUI ControlNet subtab and generate. The workflow does not need any ControlNet nodes.</p>
 
                         <div class="wfm-help-card">
-                            <h3 id="wfm-help-cn-pre-title">Preprocessor (no workflow needed)</h3>
+                            <h3 id="wfm-help-cn-pre-title">1. ControlNet tab: make the control image (no workflow needed)</h3>
                             <ul>
-                                <li id="wfm-help-cn-1">Drop an image on Source image (or click it), select a preprocessor on the left, and press Run. The settings are on the right. Preprocessors other than Canny need the comfyui_controlnet_aux custom node; some download a model on first use.</li>
-                                <li id="wfm-help-cn-2">If the image is already a control map, choose None.</li>
-                                <li id="wfm-help-cn-3">Presets keep a preprocessor with its settings. Preview all presets runs every preset on the source image so you can compare them. If ComfyUI-CNCC is installed, its presets can be imported.</li>
+                                <li id="wfm-help-cn-1">Drop an image on Source image (or click it), select a preprocessor on the left, and press Run. The settings are on the right. Then press Unit 1 to 3 under the images to send it to GenerateUI (Run is done for you if you skipped it). Preprocessors other than Canny need the comfyui_controlnet_aux custom node; some download a model on first use.</li>
+                                <li id="wfm-help-cn-2">If the image is already a control map, drop it directly in the GenerateUI ControlNet subtab. Images dropped there are not preprocessed.</li>
+                                <li id="wfm-help-cn-3">Presets keep a preprocessor with its settings. Switch the main area from Image to Presets to see them as large tiles; click one to use it. Preview all presets runs every preset on the source image so you can compare them. If ComfyUI-CNCC is installed, its presets can be imported.</li>
                             </ul>
                         </div>
 
                         <div class="wfm-help-card">
-                            <h3 id="wfm-help-cn-apply-title">Apply when generating</h3>
+                            <h3 id="wfm-help-cn-apply-title">2. GenerateUI &gt; ControlNet subtab: apply when generating</h3>
                             <ul>
-                                <li id="wfm-help-cn-4">Select a ControlNet model and generate as usual. The subtab shows ●1 while a unit is enabled. You do not have to press Run first: the preprocessor also runs as part of the generation.</li>
-                                <li id="wfm-help-cn-5">Up to 3 units can be combined, for example pose and depth. Each unit has its own image, preprocessor and model.</li>
+                                <li id="wfm-help-cn-4">Load a workflow, select a ControlNet model and generate as usual. The subtab shows ●1 while a unit is enabled. Sending another image from the ControlNet tab keeps the model and strength of the unit.</li>
+                                <li id="wfm-help-cn-11">If the loaded workflow already has ControlNets, they are listed as Workflow 1, 2... in front of the units, with their image, model and strength. Changes are written to the workflow, and Save keeps them. A dropped image goes to the workflow's Load Image node; an image sent from the ControlNet tab is used as is, without the workflow's own preprocessor. Turning one off leaves it out when generating but does not delete it. A workflow's mask is not edited here. A CNCC node always preprocesses with its own preset, so it gets the source image: use the ControlNet tab to look at the result, and choose the preset to use in CNCC preset. If a preset of the same name was selected in the ControlNet tab, the node switches to it. MOSS-Image nodes are not listed.</li>
+                                <li id="wfm-help-cn-5">Up to 3 units can be combined, for example pose and depth. Each unit has its own image and model.</li>
                                 <li id="wfm-help-cn-6">Supported: SD1.5 / SDXL / SD3 / Flux / Qwen-Image ControlNets, Anima LLLite, MOSS-Image control LoRAs, Z-Image and Qwen-Image 2.1 Fun ControlNet. How it is applied is chosen from the file name, so keep the original name. Video ControlNets are not listed.</li>
                                 <li id="wfm-help-cn-9">Inpaint models: paint the area to repaint on the source image (right button = erase), or load a black and white mask, white = repaint. The generation starts from the source image, so the rest of the picture stays and the output takes its shape. Works with SD1.5, SDXL, Flux, Anima and Qwen-Image DiffSynth inpaint models, with SDXL Union ProMax when Union type is repaint, and with Qwen-Image 2.1 Fun and Z-Image Fun 2.x when Inpaint is checked. SD1.5 and SDXL need comfyui_controlnet_aux.</li>
                                 <li id="wfm-help-cn-7">The loaded workflow is not changed: Save writes it without the ControlNet. The generated image contains the workflow with it. If the image and the output have different aspect ratios, the control map is cropped. If the result does not follow the image well (Anima in particular), describe the composition in the prompt too, such as "from above".</li>
-                                <li id="wfm-help-cn-8">Used by Generate and by Batch runs of this tab. Lab, chat and the Video tab do not use it.</li>
+                                <li id="wfm-help-cn-8">Used by Generate and by Batch runs of GenerateUI. Lab, chat and the Video tab do not use it.</li>
                                 <li id="wfm-help-cn-10">Sample workflows without ControlNet nodes, one per model family, are in the workflows folder of this extension (ws_cn_*). The note in each one lists the ControlNet files, their folders and suggested strengths.</li>
                             </ul>
                         </div>
@@ -3558,6 +3568,9 @@
                 </div>
             </div>
         </section>
+
+        <!-- ControlNet Tab (内容は controlnet-tab.js が生成) -->
+        <section id="wfm-tab-controlnet" class="wfm-tab-content"></section>
 
         <!-- TagSpace Tab (内容は tagspace-tab.js が生成) -->
         <section id="wfm-tab-tagspace" class="wfm-tab-content"></section>

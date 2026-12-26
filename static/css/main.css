@@ -1091,7 +1091,7 @@ body {
     }
 }
 
-/* Input tab Raw JSON: collapsible to a slim strip at the right edge */
+/* Input / Model / Settings tab Raw JSON: collapsible to a slim strip at the right edge */
 .wfm-rawjson-collapse-btn {
     display: flex;
     align-items: center;

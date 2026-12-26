@@ -275,3 +275,11 @@ export function setupSearchClearBtn(inputId, clearBtnId, onClear) {
     // 初期値が入っている場合に備えて同期
     sync();
 }
+
+/** URL of a LoadImage value: "name.png", "folder/name.png" or "name.png [output]". */
+export function inputImageUrl(value) {
+    const [, path, type = "input"] = String(value).match(/^(.*?)(?: \[(input|output|temp)\])?$/s);
+    const parts = path.split(/[\\/]/);
+    const filename = parts.pop();
+    return `/api/view?${new URLSearchParams({ filename, subfolder: parts.join("/"), type })}`;
+}
