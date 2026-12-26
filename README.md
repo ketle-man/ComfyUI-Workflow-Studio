@@ -687,7 +687,12 @@ A beginner-oriented manual (covers v0.15.0, text-only edition without screenshot
 - English: [`docs/manual/en/`](docs/manual/en/) — ZIP: `Workflow_Studio_Manual_v0.15.0_en.zip`
 - 日本語: [`docs/manual/`](docs/manual/) — ZIP: `Workflow_Studio_Manual_v0.15.0.zip`
 
-An EPUB edition with screenshots (Japanese and English, v0.15.0) is available on [Google Drive](https://drive.google.com/drive/folders/14mOHcnLYrFgNrOo6fy7ELyFjjWrAoU-_?usp=sharing).
+An EPUB edition with screenshots (v0.15.0) is also available:
+
+- English: [Workflow_Studio_manual_v0.15.0_en.epub](https://github.com/ketle-man/ComfyUI-Workflow-Studio/releases/download/v0.15.0/Workflow_Studio_manual_v0.15.0_en.epub)
+- 日本語: [Workflow_Studio_manual_v0.15.0_ja.epub](https://github.com/ketle-man/ComfyUI-Workflow-Studio/releases/download/v0.15.0/Workflow_Studio_manual_v0.15.0_ja.epub)
+
+The same files, along with earlier editions, are on [Google Drive](https://drive.google.com/drive/folders/14mOHcnLYrFgNrOo6fy7ELyFjjWrAoU-_?usp=sharing).
 
 ---
 
