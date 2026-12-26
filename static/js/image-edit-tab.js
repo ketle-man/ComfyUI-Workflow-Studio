@@ -22,6 +22,7 @@ import { InpaintI2IActions }   from "./image-edit/InpaintI2IActions.js";
 import { FileExport }          from "./image-edit/FileExport.js";
 import { showToast }           from "./app.js";
 import { t as tr }              from "./i18n.js";
+import { escapeHtml }          from "./util.js";
 import { comfyUI }             from "./comfyui-client.js";
 import { comfyEditor }         from "./comfyui-editor.js";
 import { comfyWorkflow }       from "./comfyui-workflow.js";
@@ -2409,7 +2410,7 @@ class ImageEditTab {
                     ${maskApplyBtn}
                     <img class="ie-layer-thumb" src="${layer.getThumbnailDataURL()}" draggable="false">
                     <span class="ie-layer-type-icon" style="font-size:10px;opacity:0.7;flex-shrink:0;">${typeIcon}</span>
-                    <span class="ie-layer-name">${layer.name}</span>
+                    <span class="ie-layer-name">${escapeHtml(layer.name)}</span>
                 </div>
             `;
         }).join("");
