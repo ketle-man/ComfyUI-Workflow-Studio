@@ -2,6 +2,18 @@
 
 ---
 
+## v0.15.3（2026-12-30）
+
+### 同梱ノードの Nodes 2.0（Vue ノード）対応
+
+フロントエンド 1.62.3 で、Nodes 2.0 とクラシックの両表示を Playwright で確認（`/prompt` は差し替え、実生成はしていない）。
+
+- **WFS_PromptText**: 標準の複数行 STRING だけなので変更なし。外部からの値の代入・保存と読み直しも両表示で動く
+- **WFS_GalleryFeeder**: もとから動いていたが、Run ボタンの表記を `name` の書き換えで変えていたため `label` に変更（`name` は固定）。Run / Stop が実行データに `"⏳ Running...": null` のような余計な入力として混ざっていたので `options.serialize:false` を付けた。`wfs_after_gen` の表示名を `after_gen` に変更（内部名と `widgets_values` の並びは同じ）
+- **キャンバス画像の保存（カメラボタン）**: Nodes 2.0 ではノードが DOM で描かれるため、線だけの画像になっていた。撮影の1フレームだけ `LiteGraph.vueNodesMode` を false にして canvas に描かせる。画像はクラシックの見た目になる
+
+---
+
 ## v0.15.2（2026-12-26）
 
 ### セキュリティ修正: Comfy Registry の指摘をもとに全ルートを見直し

@@ -5,6 +5,8 @@
 import { app } from "../../scripts/app.js";
 
 const FEEDER_GROUP = "__Feeder__";
+const RUN_LABEL = "▶  Run";
+const RUNNING_LABEL = "⏳ Running...";
 
 // Per-node runtime state (keyed by node.id)
 const _ns = new Map();
@@ -58,7 +60,7 @@ function waitForExecution() {
 
 function updateRunBtn(node) {
     const st = getOrCreate(node.id);
-    if (node._wfsRunWidget) node._wfsRunWidget.name = st.running ? "⏳ Running..." : "▶  Run";
+    if (node._wfsRunWidget) node._wfsRunWidget.label = st.running ? RUNNING_LABEL : RUN_LABEL;
     app.canvas?.setDirty(true, true);
 }
 
@@ -149,20 +151,25 @@ app.registerExtension({
             const node = this;
 
             // ── After Gen selector ────────────────────────────────────
-            // serialize:false → not included in widgets_values / prompt inputs
+            // options.serialize:false → not sent as a prompt input (the value is still saved in
+            // widgets_values, so keep it that way for existing workflows)
             const afterGenW = node.addWidget("combo", "wfs_after_gen", "loop", () => {}, {
                 values:    ["loop", "increment", "fixed"],
                 serialize: false,
             });
+            afterGenW.label = "after_gen";
             node._wfsAfterGenWidget = afterGenW;
 
             // ── Run button ────────────────────────────────────────────
-            const runW = node.addWidget("button", "▶  Run", null, () => startLoop(node));
+            // The name stays fixed; only the label changes while running (canvas and Nodes 2.0 both show it).
+            // widget.serialize:false → not in widgets_values, options.serialize:false → not in the prompt
+            const runW = node.addWidget("button", RUN_LABEL, null, () => startLoop(node), { serialize: false });
+            runW.label = RUN_LABEL;
             runW.serialize = false;
             node._wfsRunWidget = runW;
 
             // ── Stop button ───────────────────────────────────────────
-            const stopW = node.addWidget("button", "■  Stop", null, () => stopLoop(node));
+            const stopW = node.addWidget("button", "■  Stop", null, () => stopLoop(node), { serialize: false });
             stopW.serialize = false;
             node._wfsStopWidget = stopW;
         };

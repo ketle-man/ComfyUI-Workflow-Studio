@@ -133,8 +133,16 @@ const captureCanvasSnapshot = () => {
             canvas.ds.offset = [-bounds[0], -bounds[1]];
             canvas.canvas.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
 
-            // Render
-            canvas.draw(true, true);
+            // Render. With Nodes 2.0 the nodes are DOM elements and the canvas only draws the links,
+            // so switch to canvas drawing for this one synchronous frame.
+            const LG = window.LiteGraph;
+            const vueNodes = LG?.vueNodesMode === true;
+            try {
+                if (vueNodes) LG.vueNodesMode = false;
+                canvas.draw(true, true);
+            } finally {
+                if (vueNodes) LG.vueNodesMode = true;
+            }
 
             // Capture to blob
             canvas.canvas.toBlob(async (rawBlob) => {
