@@ -6,13 +6,14 @@
 
 import { showToast } from "./app.js";
 import { t } from "./i18n.js";
+import { ownerFetch } from "./owner-check.js";
 import { escapeHtml } from "./util.js";
 
 let _status = null;
 let _token = ""; // only set after "Show"/"Regenerate"
 
 async function _api(path, body) {
-    const res = await fetch(path, body === undefined ? {} : {
+    const res = await ownerFetch(path, body === undefined ? {} : {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -117,7 +118,7 @@ function _render() {
     root.querySelector("#wfm-mcp-allow-write").checked = !!_status.allow_write;
     root.querySelector("#wfm-mcp-body").style.opacity = _status.enabled ? "" : "0.55";
     root.querySelector("#wfm-mcp-endpoint").textContent = _endpointUrl();
-    root.querySelector("#wfm-mcp-token").textContent = _token || (_status.token_hint ? _status.token_hint : t("mcpTokenNone"));
+    root.querySelector("#wfm-mcp-token").textContent = _token || (_status.has_token ? "•".repeat(12) : t("mcpTokenNone"));
     const sn = _snippets(_token);
     root.querySelector("#wfm-mcp-snippet-cc").textContent = sn.claudeCode;
     root.querySelector("#wfm-mcp-snippet-stdio").textContent = sn.stdio;
@@ -126,7 +127,7 @@ function _render() {
 async function _fetchToken(action) {
     const data = await _api("/api/wfm/mcp/token", { action });
     _token = data.token;
-    _status = { ..._status, has_token: true, token_hint: data.token_hint };
+    _status = { ..._status, has_token: true };
     return _token;
 }
 
@@ -157,7 +158,7 @@ export async function initMcpSettings() {
     root.querySelector("#wfm-mcp-token-show").addEventListener("click", async () => {
         try {
             if (_token) {
-                _token = ""; // toggle back to the masked hint
+                _token = ""; // toggle back to the mask
             } else {
                 await _fetchToken("show");
             }
@@ -166,13 +167,24 @@ export async function initMcpSettings() {
             showToast(`${t("mcpLoadError")}: ${err.message}`, "error");
         }
     });
-    root.querySelector("#wfm-mcp-token-copy").addEventListener("click", async () => {
+    const copyWithToken = async (makeText, doneKey) => {
+        let tok = _token;
         try {
-            await _copy(_token || await _fetchToken("show"));
-            showToast(t("copiedToClipboard"), "success");
+            tok ||= await _fetchToken("show");
+        } catch (err) {
+            showToast(err.message, "error"); // e.g. the confirmation code was cancelled
+            return;
+        }
+        _render();
+        try {
+            await _copy(makeText(tok));
+            showToast(t(doneKey), "success");
         } catch {
             showToast(t("copyFailed"), "error");
         }
+    };
+    root.querySelector("#wfm-mcp-token-copy").addEventListener("click", async () => {
+        await copyWithToken((tok) => tok, "copiedToClipboard");
     });
     root.querySelector("#wfm-mcp-token-regen").addEventListener("click", async () => {
         if (!confirm(t("mcpTokenRegenerateConfirm"))) return;
@@ -186,14 +198,7 @@ export async function initMcpSettings() {
     });
     root.querySelectorAll("[data-mcp-copy]").forEach((btn) => {
         btn.addEventListener("click", async () => {
-            try {
-                const tok = _token || await _fetchToken("show");
-                await _copy(_snippets(tok)[btn.dataset.mcpCopy]);
-                _render();
-                showToast(t("mcpCopiedWithToken"), "success");
-            } catch {
-                showToast(t("copyFailed"), "error");
-            }
+            await copyWithToken((tok) => _snippets(tok)[btn.dataset.mcpCopy], "mcpCopiedWithToken");
         });
     });
 }

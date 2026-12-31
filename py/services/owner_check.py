@@ -1,7 +1,7 @@
 """Confirmation code: proves that a request comes from someone who can open the plugin folder.
 
-Some settings decide which files the API can reach (folders, the G'MIC-Qt path, tagging any folder),
-and the API has no login. The peer address cannot tell the owner's browser from others: a relay on
+Some settings decide which files the API can reach (folders, the G'MIC-Qt path, tagging any folder)
+or who can use the MCP tools (token, switches), and the API has no login. The peer address cannot tell the owner's browser from others: a relay on
 this machine (reverse proxy, tailscale serve) makes every visitor look local. So the browser asks for
 a one-time code, the server writes it to CODE_FILE, and whoever can read that file types it in.
 The browser then keeps a session, so the code is needed once per browser.

@@ -2,6 +2,7 @@
 
 Condensed version-by-version index of DEVLOG.md (each line: version + one-line summary of what changed and why). Full rationale, code details, and "How to apply" lessons live in the excluded DEVLOG.md itself; this index exists so graphify can extract a queryable semantic node per release without feeding the full log to the local Ollama model. Regenerate with `python tools/generate_doc_index.py devlog` whenever DEVLOG.md changes.
 
+- **v0.15.5（2026-12-31）** — MCP 設定にも確認コード
 - **v0.15.4（2026-12-31）** — セキュリティ修正: Comfy Registry の残り3分類（arbitrary-file-read / path-traversal / ssrf）
 - **v0.15.3（2026-12-30）** — 同梱ノードの Nodes 2.0（Vue ノード）対応
 - **v0.15.2（2026-12-26）** — セキュリティ修正: Comfy Registry の指摘をもとに全ルートを見直し

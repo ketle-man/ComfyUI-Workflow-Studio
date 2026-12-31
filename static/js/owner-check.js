@@ -1,8 +1,8 @@
 /**
  * Confirmation code (py/services/owner_check.py)
  *
- * Changing folders or the G'MIC-Qt path, and tagging folders outside the Gallery, need a one-time code
- * that the server writes to owner_code.txt in the plugin folder. It is asked once per browser.
+ * Changing folders or the G'MIC-Qt path, tagging folders outside the Gallery, and the MCP token and
+ * switches need a one-time code that the server writes to owner_code.txt in the plugin folder. It is asked once per browser.
  */
 
 import { t } from "./i18n.js";

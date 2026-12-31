@@ -2,7 +2,7 @@
 
 The token and the on/off switches live in their own files (not settings.json) so that
 GET/POST /api/wfm/settings, settings export/import and full backups never carry or change
-them: only the Origin/Host-checked management API (/api/wfm/mcp/*) can.
+them: only the management API (/api/wfm/mcp/*) can, after the confirmation code.
 """
 
 import hmac

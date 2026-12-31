@@ -2,9 +2,11 @@
 
 POST /wfm/mcp            MCP Streamable HTTP endpoint (JSON responses, no sessions)
 GET|DELETE /wfm/mcp      405 (no server-initiated SSE stream, no sessions)
-GET  /api/wfm/mcp/status   enabled / allow_write / token hint for the Settings tab
+GET  /api/wfm/mcp/status   enabled / allow_write / has_token for the Settings tab
 POST /api/wfm/mcp/config   {enabled?, allow_write?}
 POST /api/wfm/mcp/token    {action: "show" | "regenerate"} -> {token}
+
+The two POST routes need the confirmation code (services/owner_check.py).
 """
 
 import asyncio
@@ -17,6 +19,8 @@ from aiohttp import web
 from ..mcp_server import protocol, security
 from ..mcp_server.tools import Api
 from ..config import PLUGIN_DIR
+from ..services.owner_check import is_owner
+from ..services.request_guard import OWNER_CODE_REQUIRED
 
 logger = logging.getLogger(__name__)
 
@@ -94,10 +98,6 @@ async def handle_mcp(request: web.Request) -> web.Response:
 
 # ── Settings tab API ──────────────────────────────────────────────────────
 
-def _token_hint(tok: str) -> str:
-    return f"{tok[:8]}…{tok[-4:]}" if len(tok) > 16 else ""
-
-
 def _management_denied(request):
     if not security.same_origin_or_loopback(request.headers.get("Origin", ""), request.headers.get("Host", "")):
         logger.warning("[WFS MCP] management API rejected Origin %s / Host %s",
@@ -108,6 +108,20 @@ def _management_denied(request):
     return None
 
 
+async def _change_denied(request):
+    """Whoever holds the token can use every MCP tool, so showing it and changing the switches is for the owner."""
+    denied = _management_denied(request)
+    if denied:
+        return denied
+    # JSON only, so another site cannot trigger it with a simple (preflight-free) form post.
+    if request.content_type != "application/json":
+        return web.json_response({"error": "Content-Type must be application/json"}, status=415)
+    if not await asyncio.to_thread(is_owner, request):
+        return web.json_response({"error": "The MCP settings need the confirmation code",
+                                  "error_code": OWNER_CODE_REQUIRED}, status=403)
+    return None
+
+
 async def handle_status(request):
     denied = _management_denied(request)
     if denied:
@@ -115,17 +129,15 @@ async def handle_status(request):
     enabled, allow_write = await asyncio.to_thread(_flags)
     tok = await asyncio.to_thread(security.get_token, False)
     return web.json_response({"enabled": enabled, "allow_write": allow_write, "endpoint": ENDPOINT,
-                              "has_token": bool(tok), "token_hint": _token_hint(tok),
+                              "has_token": bool(tok),
                               "protocol_versions": protocol.SUPPORTED_VERSIONS,
                               "bridge_script": str(PLUGIN_DIR / "tools" / "wfs_mcp_stdio.py")})
 
 
 async def handle_config(request):
-    denied = _management_denied(request)
+    denied = await _change_denied(request)
     if denied:
         return denied
-    if request.content_type != "application/json":
-        return web.json_response({"error": "Content-Type must be application/json"}, status=415)
     try:
         body = await request.json()
     except ValueError:
@@ -146,12 +158,9 @@ async def handle_config(request):
 
 
 async def handle_token(request):
-    denied = _management_denied(request)
+    denied = await _change_denied(request)
     if denied:
         return denied
-    # JSON only, so another site cannot trigger it with a simple (preflight-free) form post.
-    if request.content_type != "application/json":
-        return web.json_response({"error": "Content-Type must be application/json"}, status=415)
     try:
         body = await request.json()
     except ValueError:
@@ -164,4 +173,4 @@ async def handle_token(request):
         logger.info("[WFS MCP] token regenerated")
     else:
         return web.json_response({"error": "action must be 'show' or 'regenerate'"}, status=400)
-    return web.json_response({"token": tok, "token_hint": _token_hint(tok)})
+    return web.json_response({"token": tok})
