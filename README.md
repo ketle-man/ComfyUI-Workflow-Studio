@@ -23,7 +23,7 @@ A comprehensive workflow, asset management, and generation UI plugin for [ComfyU
 - Built-in AI tools (translation and more)
 
 ![Workflow Studio](https://img.shields.io/badge/ComfyUI-Custom_Node-blue)
-![Version](https://img.shields.io/badge/version-0.15.3-green)
+![Version](https://img.shields.io/badge/version-0.15.4-green)
 
 ## Screenshots
 
@@ -642,7 +642,7 @@ Comfy Registry may show a version of this plugin as "Flagged" or "Pending" (wait
 
 | Program | When it is used | Limits |
 |---|---|---|
-| G'MIC-Qt (`gmic_qt.exe`, `py/routes/gmic_routes.py`) | When you use the **Filter (G'MIC)** tool in Image Edit | Not set by default, so it never starts until you set it. Only a G'MIC-Qt executable is accepted. The path can be changed only on the PC running ComfyUI, with Workflow Studio opened via `localhost` |
+| G'MIC-Qt (`gmic_qt.exe`, `py/routes/gmic_routes.py`) | When you use the **Filter (G'MIC)** tool in Image Edit | Not set by default, so it never starts until you set it. Only a G'MIC-Qt executable is accepted. Changing the path needs a confirmation code from a file in the plugin folder |
 | `nvidia-smi` (`py/routes/vram_routes.py`) | When VRAM Management (Ollama) checks free VRAM | Runs with fixed arguments and only reads the free memory |
 
 - The scan also reports reading environment variables, network access (such as ComfyUI and Ollama) and database access.
@@ -786,7 +786,7 @@ Other front-ends on the same ComfyUI server (e.g. Comic Creator) can use the pro
 
 #### Backend connection security (v0.7.12)
 
-Server-side proxies for Ollama, LM Studio, Lemonade, Unsloth, the Tagger VLM and Eagle only connect to **localhost / 127.0.0.1 / ::1** (any port); `http(s)` only, no credentials in the URL, and redirects are never followed. To use a backend on another machine (e.g. an Ollama server on your LAN), list it in the `WFS_ALLOWED_BACKEND_HOSTS` environment variable (comma-separated `host` or `host:port`, e.g. `192.168.1.20:11434,gpu-box`) and restart ComfyUI. If you start ComfyUI with `--listen`, anyone who can reach it can use these routes, so only do that on a trusted network.
+Server-side proxies for Ollama, LM Studio, Lemonade, Unsloth, the Tagger VLM and Eagle only connect to **localhost / 127.0.0.1 / ::1 on the default port of each service** (Ollama 11434, LM Studio 1234, Lemonade 13305, Unsloth 8888, Eagle 41595); `http(s)` only, no credentials or path in the URL, and redirects are never followed. To use another port or another machine (e.g. an Ollama server on your LAN), list it in the `WFS_ALLOWED_BACKEND_HOSTS` environment variable (comma-separated `host` or `host:port`, e.g. `localhost:9000,192.168.1.20:11434`) and restart ComfyUI. If you start ComfyUI with `--listen`, anyone who can reach it can use these routes, so only do that on a trusted network.
 
 `UNSLOTH_API_KEY` is sent only to the Unsloth server itself, `http://localhost:8888` by default (since v0.15.2). If your Unsloth uses another port or machine, set `UNSLOTH_BASE_URL` (e.g. `http://localhost:8890`) in `.env` and restart ComfyUI.
 
@@ -796,8 +796,9 @@ Server-side proxies for Ollama, LM Studio, Lemonade, Unsloth, the Tagger VLM and
 | --- | --- | --- |
 | Address you open Workflow Studio with | Only `localhost`, IP addresses and listed names are accepted. A name such as `http://my-pc:8188/wfm` gets "Host name not allowed" | `WFS_ALLOWED_HOSTS=my-pc` (comma-separated) |
 | Requests started by other websites | Refused, also when ComfyUI runs with `--enable-cors-header`. As a result, the ComfyUI URL in Settings cannot point to Workflow Studio on a different PC | - |
-| Workflow, model and Gallery folders in Settings | Can be changed only on the PC running ComfyUI, with Workflow Studio opened via `localhost`. Folders that are already set keep working, and "reset to default" works from anywhere. A backup restored from another PC keeps the current folders. The same applies to Docker, where the browser does not count as the same PC | `WFS_ALLOW_REMOTE_FOLDER_SETTINGS=1` |
-| Batch tagging and writing tags into images | From other PCs, only the Gallery folders and ComfyUI's `input` folder | - |
+| Workflow, model, Gallery and Tagger folders, G'MIC-Qt path | Changing them asks for a **confirmation code**, once per browser: Workflow Studio writes it to `owner_code.txt` in its folder (`custom_nodes/comfyui-workflow-studio`), so only someone who can open that folder can enter it. Folders that are already set keep working, and "reset to default" needs no code. A backup restored without the code keeps the current folders. To forget all browsers, delete `owner_sessions.json` | `WFS_ALLOW_REMOTE_FOLDER_SETTINGS=1` (folders only, not the G'MIC-Qt path) |
+| Batch tagging and writing tags into images | The Gallery folders and ComfyUI's `input` folder; any other folder asks for the confirmation code. Network folders only below a Gallery folder on the network | - |
+| ComfyUI's `/userdata` API | Cannot open the Workflow Studio data folder (settings, API keys, MCP token) | - |
 | CivitAI API key | Never sent back to the browser; Settings only shows that a key is saved | - |
 
 Put these variables in the `.env` file in the Workflow Studio folder (see `.env.example`) and restart ComfyUI. There is no login: with `--listen`, everyone on the network can still use the other features.

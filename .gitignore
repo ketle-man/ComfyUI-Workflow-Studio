@@ -13,3 +13,8 @@ graphify-out/
 VIDEO_EDIT_TAB_PLAN.md
 QWEN_CHAT_INTEGRATION_PLAN.md
 PLAN_GAME_TAB.md
+
+# Confirmation code and sessions (py/services/owner_check.py)
+owner_code.txt
+owner_sessions.json
+owner_*.tmp

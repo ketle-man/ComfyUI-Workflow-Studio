@@ -2,6 +2,20 @@
 
 ---
 
+## v0.15.4（2026-12-31）
+
+### セキュリティ修正: Comfy Registry の残り3分類（arbitrary-file-read / path-traversal / ssrf）
+
+審査結果は分類名だけで該当箇所が示されないため、コードを見直して見つけた弱点を直した。修正前のコードで成立することと、修正後に止まることを、模擬 ComfyUI 上の HTTP テストで確認した。
+
+- **接続先のポート**: ループバックなら全ポート・任意のパスへ接続できた。LLM は 11434 / 1234 / 13305 / 8888（と `UNSLOTH_BASE_URL` のポート）、Eagle は 41595 だけにした。ほかのポートは `WFS_ALLOWED_BACKEND_HOSTS=localhost:9000` の形で追加する
+- **確認コード**: 「この PC からの操作か」を接続元で判定していたため、リバースプロキシや tailscale serve などの中継経由も「この PC」に見えた。判定を廃止し、プラグインフォルダの `owner_code.txt` に書いたコード（1回限り・5分）を入力する方式へ（`py/services/owner_check.py`、`static/js/owner-check.js`）。ブラウザごとに初回だけで、180日有効。対象はフォルダ設定・G'MIC-Qt のパス・Gallery と input 以外のフォルダへの Tagger。`WFS_ALLOW_REMOTE_FOLDER_SETTINGS=1` はフォルダ設定をコードなしで許可する設定として残した
+- **バックアップの復元**: 確認コードなしで復元すると、フォルダ設定と G'MIC-Qt のパスは今の値のまま残る。画面にその旨を表示する
+- **保存済みのパス**: Gallery の ZIP 書き出し・グループ一覧・TagSpace が、保存データや要求のパスを検査せずに触れていた。`GalleryService.is_allowed_file()` に統一（UNC はファイルシステムに触れる前に拒否）。グループの登録は、フォルダ外を指すものも消さずに残す
+- **ComfyUI の `/userdata`**: WFS のデータフォルダは `user/default` の下にあり、本体の `/userdata` API から設定・API キー・MCP トークンを読み書きできた。WFS のデータフォルダに限って拒否する
+
+---
+
 ## v0.15.3（2026-12-30）
 
 ### 同梱ノードの Nodes 2.0（Vue ノード）対応

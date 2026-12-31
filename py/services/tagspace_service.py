@@ -353,7 +353,7 @@ class TagSpaceService:
         for n, (path, size, mtime) in enumerate(entries):
             if self._cancel.is_set():
                 break
-            if not Path(path).is_file():
+            if not self.gallery.is_allowed_file(path):
                 continue   # 索引作成後に削除された画像(キャッシュにも残さない)
             hit = cache.get(path)
             if hit and hit[0] == size and abs(hit[1] - mtime) < 1e-3:
@@ -508,7 +508,7 @@ class TagSpaceService:
             # 3. 背景の Gallery 画像(Tagger補完の対象を決めるため、タグ集めより先に選ぶ)
             bg_paths, bg_mat = self.semantic.sample_vectors(bg + bg // 4, exclude_prefix=prefix) if bg else ([], None)
             if bg_paths:   # 索引作成後に削除された画像を除く(多めに取って bg 件に詰める)
-                keep = [i for i, p in enumerate(bg_paths) if Path(p).is_file()][:bg]
+                keep = [i for i, p in enumerate(bg_paths) if self.gallery.is_allowed_file(p)][:bg]
                 bg_paths, bg_mat = [bg_paths[i] for i in keep], bg_mat[keep]
 
             # 4. Tagger補完: プロンプト由来のタグが無い画像
@@ -516,7 +516,7 @@ class TagSpaceService:
             if tagger_model:
                 stamps = {p: (sz, mt) for p, sz, mt in self.semantic.indexed_entries(prefix)}
                 pool = bg_paths if tagger_scope == "background" else [
-                    p for p in stamps if Path(p).suffix.lower() in _IMG_EXTS and Path(p).is_file()]
+                    p for p in stamps if self.gallery.is_allowed_file(p)]
                 targets = [(p, *stamps[p]) for p in pool
                            if p in stamps and Path(p).suffix.lower() in _IMG_EXTS
                            and not split_tags(gallery_prompts.get(p, ""))]

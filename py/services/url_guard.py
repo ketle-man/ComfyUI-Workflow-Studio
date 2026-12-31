@@ -5,12 +5,14 @@ address is supplied by the browser. Without a check, any caller that can reach C
 make the server connect to an arbitrary host (cloud metadata, LAN services, file://).
 
 Allowed targets:
-  - loopback hosts (localhost / 127.0.0.1 / ::1), any port
+  - loopback hosts (localhost / 127.0.0.1 / ::1) on the default port of the service: any other port
+    belongs to some other program on this PC, whose answers must not be readable through us
   - hosts listed by the operator in the WFS_ALLOWED_BACKEND_HOSTS environment variable
-    (comma-separated "host" or "host:port"; e.g. "192.168.1.20:11434,gpu-box")
+    (comma-separated "host" or "host:port"; e.g. "192.168.1.20:11434,gpu-box,localhost:9000")
 
 Only http(s) URLs without credentials, query or fragment are accepted (callers append a fixed API
-path, which a "?" in the base URL would turn into a parameter), and redirects are never followed.
+path, which a "?" in the base URL would turn into a parameter), loopback URLs must not have a path
+either, and redirects are never followed.
 
 UNSLOTH_API_KEY is only sent to the Unsloth server itself (see unsloth_auth_headers).
 """
@@ -24,9 +26,14 @@ ALLOWED_HOSTS_ENV = "WFS_ALLOWED_BACKEND_HOSTS"
 UNSLOTH_URL_ENV = "UNSLOTH_BASE_URL"
 UNSLOTH_DEFAULT_URL = "http://localhost:8888"
 
+LLM_PORTS = frozenset({11434, 1234, 13305, 8888})   # Ollama / LM Studio / Lemonade / Unsloth
+EAGLE_PORTS = frozenset({41595})
+
 HINT = (
-    "Backend URL must point to localhost/127.0.0.1/::1. To use another host, list it in the "
-    f"{ALLOWED_HOSTS_ENV} environment variable (e.g. 192.168.1.20:11434) and restart ComfyUI."
+    "Backend URL must be localhost with the default port of the service (Ollama 11434, LM Studio 1234, "
+    "Lemonade 13305, Unsloth 8888, Eagle 41595) and no path. To use another port or host, add it to "
+    f"{ALLOWED_HOSTS_ENV} in the .env file in the Workflow Studio folder (e.g. localhost:9000 or "
+    "192.168.1.20:11434) and restart ComfyUI."
 )
 
 
@@ -35,8 +42,18 @@ def _operator_allowlist():
     return {item.strip().lower() for item in raw.split(",") if item.strip()}
 
 
-def is_allowed_backend_url(url):
-    """True if url is an http(s) URL without credentials whose host[:port] is permitted."""
+def _unsloth_loopback_port():
+    """Port of UNSLOTH_BASE_URL when it is on this PC (set by the operator, so it is trusted)."""
+    try:
+        host, port = _endpoint(os.environ.get(UNSLOTH_URL_ENV, "").strip())
+        return port if host == "loopback" else None
+    except ValueError:
+        return None
+
+
+def is_allowed_backend_url(url, ports=LLM_PORTS):
+    """True if url is an http(s) URL without credentials whose host and port are permitted.
+    ports: loopback ports of the kind of service the caller talks to."""
     try:
         parsed = urlparse((url or "").strip())
         if parsed.scheme not in ("http", "https") or not parsed.hostname:
@@ -44,18 +61,22 @@ def is_allowed_backend_url(url):
         if parsed.username or parsed.password or "?" in url or "#" in url:
             return False
         host = parsed.hostname.lower()
-        if host in LOOPBACK_HOSTS:
-            return True
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
         allow = _operator_allowlist()
-        return host in allow or (parsed.port is not None and f"{host}:{parsed.port}" in allow)
+        if host in LOOPBACK_HOSTS:
+            if parsed.path.strip("/"):
+                return False
+            return (port in ports or port == _unsloth_loopback_port()
+                    or any(h in allow or f"{h}:{port}" in allow for h in LOOPBACK_HOSTS))
+        return host in allow or f"{host}:{port}" in allow
     except Exception:
         return False
 
 
-def require_backend_url(url):
+def require_backend_url(url, ports=LLM_PORTS):
     """Return url stripped of trailing slashes, or raise ValueError(HINT)."""
     url = (url or "").strip()
-    if not is_allowed_backend_url(url):
+    if not is_allowed_backend_url(url, ports):
         raise ValueError(HINT)
     return url.rstrip("/")
 

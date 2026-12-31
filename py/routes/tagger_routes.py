@@ -6,8 +6,8 @@ import logging
 from aiohttp import web
 
 from ..config import TAGGER_DB_FILE, TAGGER_MODELS_DIR, TAGGER_SETTINGS_FILE, resolve_untrusted
-from ..services.gmic_path import is_local_request
-from ..services.request_guard import folder_change_refused, may_change_folders
+from ..services.owner_check import is_owner
+from ..services.request_guard import OWNER_CODE_REQUIRED, folder_change_refused, may_change_folders
 from ..services.tagger_db_service import TaggerDbService
 from ..services.tagger_service import TaggerService
 
@@ -17,24 +17,23 @@ _svc = TaggerService(TAGGER_MODELS_DIR, TAGGER_SETTINGS_FILE)
 _db = TaggerDbService(TAGGER_DB_FILE)
 
 
-def _may_use_path(request: web.Request, path: str) -> bool:
-    """The user at the PC running ComfyUI may tag any folder (e.g. a training dataset). From other
-    PCs only the Gallery folders and ComfyUI's input folder can be read or written."""
-    if is_local_request(request):
-        return True
+def _check_path(request: web.Request, path: str) -> tuple:
+    """(resolved path, None) or (None, refusal). The Gallery folders and ComfyUI's input folder are always
+    available. Any other folder (e.g. a training dataset) can only be read or written after the confirmation
+    code, and network folders only below a Gallery folder that is on the network itself."""
     from .gallery_routes import _service as gallery
     try:
-        resolved = resolve_untrusted(path)
+        resolved = gallery._resolve_untrusted(path)   # checks the text before touching the file system
     except ValueError:
-        return False
+        return None, web.json_response({"error": "Access denied: enter the full path of a folder on this PC (network "
+                                                 "folders only below the Gallery folder)"}, status=403)
     if gallery._check_path_allowed(resolved):
-        return True
+        return resolved, None
     import folder_paths  # type: ignore
-    return resolved.is_relative_to(resolve_untrusted(folder_paths.get_input_directory()))
-
-
-_PATH_REFUSED = {"error": "Access denied: outside the Gallery folder and ComfyUI's input folder "
-                          "(other folders can only be used on the PC running ComfyUI)"}
+    if resolved.is_relative_to(resolve_untrusted(folder_paths.get_input_directory())) or is_owner(request):
+        return resolved, None
+    return None, web.json_response({"error": "Folders other than the Gallery folder and ComfyUI's input folder need the "
+                                             "confirmation code", "error_code": OWNER_CODE_REQUIRED}, status=403)
 
 
 def setup_routes(app: web.Application):
@@ -116,11 +115,12 @@ async def handle_vlm_predict(request: web.Request) -> web.Response:
 async def handle_batch_start(request: web.Request) -> web.Response:
     try:
         body = await request.json()
-        if not await asyncio.to_thread(_may_use_path, request, body.get("folder", "")):
-            return web.json_response(_PATH_REFUSED, status=403)
+        folder, refused = await asyncio.to_thread(_check_path, request, body.get("folder", ""))
+        if refused is not None:
+            return refused
         result = await asyncio.to_thread(
             _svc.batch_start,
-            body.get("folder", ""),
+            str(folder),
             body.get("model", ""),
             float(body.get("threshold", 0.35)),
             float(body.get("char_threshold", 0.85)),
@@ -244,8 +244,9 @@ async def handle_db_save(request: web.Request) -> web.Response:
 async def handle_write_meta(request: web.Request) -> web.Response:
     try:
         body = await request.json()
-        if not await asyncio.to_thread(_may_use_path, request, body.get("path", "")):
-            return web.json_response(_PATH_REFUSED, status=403)
+        _path, refused = await asyncio.to_thread(_check_path, request, body.get("path", ""))
+        if refused is not None:
+            return refused
         result = await asyncio.to_thread(
             _svc.write_meta_to_file,
             body.get("path", ""),

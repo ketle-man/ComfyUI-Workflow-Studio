@@ -6710,3 +6710,21 @@ body {
     font-size: 11px;
     color: var(--wfm-text-secondary);
 }
+
+/* Confirmation code dialog (owner-check.js) */
+.wfm-owner-dialog {
+    width: min(460px, 92vw);
+    margin: auto;
+    padding: 18px 20px;
+    background: var(--wfm-surface);
+    color: var(--wfm-text);
+    border: 1px solid var(--wfm-border);
+    border-radius: var(--wfm-radius);
+}
+.wfm-owner-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+.wfm-owner-dialog h3 { margin: 0 0 8px; font-size: 15px; }
+.wfm-owner-dialog p { margin: 0 0 8px; font-size: 13px; line-height: 1.6; }
+.wfm-owner-file { display: block; margin-bottom: 10px; font-size: 12px; overflow-wrap: anywhere; user-select: all; }
+.wfm-owner-dialog input { width: 100%; box-sizing: border-box; font-size: 16px; letter-spacing: 1px; }
+.wfm-owner-dialog .wfm-owner-msg { min-height: 1.6em; margin: 6px 0; color: var(--wfm-warning, #e0a030); }
+.wfm-owner-buttons { display: flex; gap: 8px; }

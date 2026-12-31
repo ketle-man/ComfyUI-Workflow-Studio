@@ -3,6 +3,7 @@
  */
 
 import { showToast } from "./app.js";
+import { ownerFetch } from "./owner-check.js";
 import { comfyUI } from "./comfyui-client.js";
 import { t, getLang, getSummaryLang, setLang, setSummaryLang, getLanguageOptions, getSummaryLanguageOptions } from "./i18n.js";
 
@@ -40,20 +41,16 @@ async function loadServerSettings() {
     }
 }
 
-function folderErrorText(data) {
-    return data.error_code === "folder_local_only" ? t("folderErr_local_only") : data.error;
-}
-
 async function saveServerSettings(patch) {
     try {
-        const res = await fetch("/api/wfm/settings", {
+        const res = await ownerFetch("/api/wfm/settings", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(patch),
         });
         return await res.json();
-    } catch {
-        return {};
+    } catch (e) {
+        return { error: e.message };
     }
 }
 
@@ -1266,14 +1263,14 @@ export async function initSettingsTab() {
         const currentEl = document.getElementById("wfm-settings-workflows-dir-current");
         const newDir = dirInput.value.trim();
         try {
-            const res = await fetch("/api/wfm/settings/workflows-dir", {
+            const res = await ownerFetch("/api/wfm/settings/workflows-dir", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ workflows_dir: newDir }),
             });
             const data = await res.json();
             if (data.error) {
-                showToast(`${t("workflowsDirError")}: ${folderErrorText(data)}`, "error");
+                showToast(`${t("workflowsDirError")}: ${data.error}`, "error");
             } else {
                 if (currentEl) currentEl.textContent = data.workflows_dir;
                 showToast(t("workflowsDirChanged"), "success");
@@ -1288,7 +1285,7 @@ export async function initSettingsTab() {
         const currentEl = document.getElementById("wfm-settings-workflows-dir-current");
         dirInput.value = "";
         try {
-            const res = await fetch("/api/wfm/settings/workflows-dir", {
+            const res = await ownerFetch("/api/wfm/settings/workflows-dir", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ workflows_dir: "" }),
@@ -1323,14 +1320,14 @@ export async function initSettingsTab() {
     // --- Models dir handlers ---
     const saveModelsDir = async (value) => {
         try {
-            const res = await fetch("/api/wfm/settings/models-dir", {
+            const res = await ownerFetch("/api/wfm/settings/models-dir", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ models_dir: value }),
             });
             const data = await res.json();
             if (data.error) {
-                showToast(`${t("workflowsDirError")}: ${folderErrorText(data)}`, "error");
+                showToast(`${t("workflowsDirError")}: ${data.error}`, "error");
                 return;
             }
             const input = document.getElementById("wfm-settings-models-dir");
@@ -1355,14 +1352,14 @@ export async function initSettingsTab() {
         const currentEl = document.getElementById("wfm-settings-output-dir-current");
         const newDir = dirInput.value.trim();
         try {
-            const res = await fetch("/api/wfm/settings/output-dir", {
+            const res = await ownerFetch("/api/wfm/settings/output-dir", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ gallery_output_dir: newDir }),
             });
             const data = await res.json();
             if (data.error) {
-                showToast(`${t("workflowsDirError")}: ${folderErrorText(data)}`, "error");
+                showToast(`${t("workflowsDirError")}: ${data.error}`, "error");
             } else {
                 if (currentEl) currentEl.textContent = data.current;
                 showToast(t("workflowsDirChanged"), "success");
@@ -1379,7 +1376,7 @@ export async function initSettingsTab() {
         const currentEl = document.getElementById("wfm-settings-output-dir-current");
         dirInput.value = "";
         try {
-            const res = await fetch("/api/wfm/settings/output-dir", {
+            const res = await ownerFetch("/api/wfm/settings/output-dir", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ gallery_output_dir: "" }),
@@ -1778,7 +1775,7 @@ export async function initSettingsTab() {
         try {
             const text = await file.text();
             const bundle = JSON.parse(text);
-            const res = await fetch("/api/wfm/settings/import", {
+            const res = await ownerFetch("/api/wfm/settings/import", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(bundle),
@@ -1789,6 +1786,7 @@ export async function initSettingsTab() {
             statusEl.textContent = t("importSuccess") + ": " + imported;
             statusEl.style.color = "var(--wfm-success, #4caf50)";
             appendBrowserRestoreNote(statusEl, restoreBrowserStorage(result.browser_storage));
+            if (result.paths_ignored?.length) statusEl.append(` / ${t("importPathsIgnored")}`);
         } catch (e) {
             statusEl.textContent = t("importError") + ": " + e.message;
             statusEl.style.color = "var(--wfm-error, #f44336)";
@@ -1836,7 +1834,7 @@ export async function initSettingsTab() {
         try {
             const fd = new FormData();
             fd.append("file", file, file.name);
-            const res = await fetch("/api/wfm/settings/import-full", {
+            const res = await ownerFetch("/api/wfm/settings/import-full", {
                 method: "POST",
                 body: fd,
             });
@@ -1851,6 +1849,7 @@ export async function initSettingsTab() {
             statusEl.textContent = msg;
             statusEl.style.color = "var(--wfm-success, #4caf50)";
             appendBrowserRestoreNote(statusEl, restoreBrowserStorage(result.browser_storage));
+            if (result.paths_ignored?.length) statusEl.append(` / ${t("importPathsIgnored")}`);
         } catch (e) {
             statusEl.textContent = t("importError") + ": " + e.message;
             statusEl.style.color = "var(--wfm-error, #f44336)";

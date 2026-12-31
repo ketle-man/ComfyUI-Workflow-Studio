@@ -338,6 +338,23 @@ class GalleryService:
         UNC は許可ルート自身が UNC の場合のみ、その配下を許す。"""
         return resolve_untrusted(value, (self._allowed_root, self._comfy_output_root))
 
+    def is_allowed_file(self, value) -> bool:
+        """許可フォルダ内の実在するメディアファイルか。保存データ(バックアップから復元されうる)の
+        パスもリクエストと同じ扱いにするため、ファイルシステムに触れる前に文字列で検査する。"""
+        try:
+            p = self._resolve_untrusted(value)
+        except (OSError, ValueError):
+            return False
+        return p.suffix.lower() in IMAGE_EXTENSIONS and self._check_path_allowed(p) and p.is_file()
+
+    def is_missing_file(self, value) -> bool:
+        """許可フォルダ内を指しているが、もう存在しないか(フォルダ外のパスは存在も調べず False)。"""
+        try:
+            p = self._resolve_untrusted(value)
+        except (OSError, ValueError):
+            return False
+        return self._check_path_allowed(p) and not p.exists()
+
     # ──────────────────────────────────────────────────────────────
     # フォルダツリー
     # ──────────────────────────────────────────────────────────────
@@ -1254,8 +1271,8 @@ class GalleryService:
 
     def list_images_in_group(self, group_name: str) -> list[str]:
         all_paths = self.metadata_store.list_images_in_group(group_name)
-        existing = [p for p in all_paths if Path(p).is_file()]
-        stale = [p for p in all_paths if not Path(p).is_file()]
+        existing = [p for p in all_paths if self.is_allowed_file(p)]
+        stale = [p for p in all_paths if self.is_missing_file(p)]   # フォルダ外の登録は消さずに残す
         if stale:
             self.metadata_store.remove_stale_paths_from_group(group_name, stale)
             logger.info("Cleaned up %d stale paths from group '%s'", len(stale), group_name)

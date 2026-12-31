@@ -23,3 +23,8 @@ tools/generate_doc_index.py
 docs/*
 !docs/manual/
 assets/
+
+# 確認コードと許可したブラウザの記録（py/services/owner_check.py）
+owner_code.txt
+owner_sessions.json
+owner_*.tmp

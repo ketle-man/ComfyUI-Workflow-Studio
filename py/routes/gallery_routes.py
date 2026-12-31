@@ -767,13 +767,10 @@ async def export_images_zip(request: web.Request) -> web.Response:
         zip_buffer = io.BytesIO()
         with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
             for path in paths:
-                file_path = Path(path)
-                # セキュリティ: 許可されたディレクトリ内のみ
-                if not _service._check_path_allowed(file_path):
-                    continue
-                if file_path.exists() and file_path.is_file():
+                # セキュリティ: 許可されたディレクトリ内のメディアファイルのみ
+                if await asyncio.to_thread(_service.is_allowed_file, path):
                     # ファイル名のみをアーカイブに入れる（パス情報は含めない）
-                    zf.write(file_path, arcname=file_path.name)
+                    zf.write(path, arcname=Path(path).name)
 
         zip_buffer.seek(0)
         return web.Response(

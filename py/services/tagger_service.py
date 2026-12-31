@@ -566,7 +566,7 @@ class TaggerService:
                     thinking_mode: bool = False, max_tokens: int = 0) -> dict:
         if self._batch_state["running"]:
             return {"error": "Batch already running"}
-        folder_path = Path(folder)
+        folder_path = Path(folder)   # checked by the route (tagger_routes._check_path)
         if not folder_path.is_dir():
             return {"error": f"Folder not found: {folder}"}
 

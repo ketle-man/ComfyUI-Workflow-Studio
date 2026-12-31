@@ -5,6 +5,7 @@
 
 import { t } from "./i18n.js";
 import { showToast } from "./app.js";
+import { ownerFetch } from "./owner-check.js";
 import { openAiBackendSettingsModal, getAiBackendConfig } from "./ai-settings-modal.js";
 
 const TAGGER_AI_KEY = "wfm_tagger_ai_settings";
@@ -420,7 +421,7 @@ async function _writeToFile() {
         return;
     }
     try {
-        const res = await fetch("/wfm/tagger/write_meta", {
+        const res = await ownerFetch("/wfm/tagger/write_meta", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ path: state.imagePath, tags }),
@@ -480,7 +481,7 @@ async function _batchStart() {
     };
 
     try {
-        const res = await fetch("/wfm/tagger/batch/start", {
+        const res = await ownerFetch("/wfm/tagger/batch/start", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),

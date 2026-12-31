@@ -13,8 +13,9 @@ from pathlib import Path
 from aiohttp import web
 
 from ..services.settings_service import SettingsService
-from ..services.gmic_path import SETTING_KEY as _GMIC_KEY, GmicPathError, check_change, is_local_request
-from ..services.request_guard import FOLDER_SETTING_KEYS, folder_change_refused, may_change_folders
+from ..services.gmic_path import SETTING_KEY as _GMIC_KEY, GmicPathError, check_change
+from ..services.owner_check import is_owner
+from ..services.request_guard import OWNER_CODE_REQUIRED, FOLDER_SETTING_KEYS, folder_change_refused, may_change_folders
 from ..config import DEFAULT_WORKFLOWS_DIR, DATA_DIR, VIDEO_EDIT_PROJECT_DIR, is_safe_rel
 from ..mcp_server.security import PROTECTED_FILES as _MCP_PROTECTED_FILES, is_protected_entry, is_protected_path
 
@@ -109,24 +110,27 @@ def _tagger_models_dir() -> str:
     return (data.get("models_dir") or "") if isinstance(data, dict) else ""
 
 
-def _import_keeping_paths(local: bool, folders: bool, apply, source) -> dict:
+def _import_keeping_paths(owner: bool, folders: bool, apply, source) -> dict:
     """Run an import, then put the protected paths back: the G'MIC-Qt path unless the new one may be
     set (see check_change), and the folder settings unless the caller may change them (folders).
     The stored values are compared after the import instead of filtering the input, because a ZIP can
-    name settings.json in several ways on Windows (8.3 short names, trailing dots)."""
+    name settings.json in several ways on Windows (8.3 short names, trailing dots).
+    Paths that were put back are listed in the result as "paths_ignored"."""
+    ignored = []
     before = _service.load()
     before = before if isinstance(before, dict) else {}
     before_tagger = _tagger_models_dir()
     try:
-        return apply(source)
+        return {**apply(source), "paths_ignored": ignored}   # filled in below
     finally:
         after = _service.load()
         after = after if isinstance(after, dict) else {}
         try:
-            check_change(after.get(_GMIC_KEY) or "", before.get(_GMIC_KEY) or "", local)
+            check_change(after.get(_GMIC_KEY) or "", before.get(_GMIC_KEY) or "", owner)
         except GmicPathError as e:
             logger.warning("Import: G'MIC-Qt path in the backup ignored (%s)", e.code)
             _service.update({_GMIC_KEY: before.get(_GMIC_KEY) or ""})
+            ignored.append(_GMIC_KEY)
         # Backups never contain these, so an import must not erase the stored ones
         kept = {k: before[k] for k in _SECRET_KEYS if before.get(k) and not after.get(k)}
         if kept:
@@ -137,11 +141,13 @@ def _import_keeping_paths(local: bool, folders: bool, apply, source) -> dict:
             if changed:
                 logger.warning("Import: folder settings in the backup ignored (%s)", ", ".join(changed))
                 _service.update(changed)
+                ignored.extend(changed)
             if _tagger_models_dir() != before_tagger:
                 data = _load_data_file("tagger_settings.json")
                 data["models_dir"] = before_tagger
                 (DATA_DIR / "tagger_settings.json").write_text(
                     json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+                ignored.append("tagger_models_dir")
 
 
 async def handle_post(request: web.Request) -> web.Response:
@@ -158,12 +164,12 @@ async def handle_post(request: web.Request) -> web.Response:
         if _GMIC_KEY in body:
             # This path is launched as a program, so it is not an ordinary setting
             current = await asyncio.to_thread(_gmic_path)
-            await asyncio.to_thread(check_change, body[_GMIC_KEY] or "", current, is_local_request(request))
+            await asyncio.to_thread(check_change, body[_GMIC_KEY] or "", current, is_owner(request))
         data = await asyncio.to_thread(_service.update, body)
         return web.json_response({"status": "ok", "settings": _public(data)})
     except GmicPathError as e:
         return web.json_response({"error": str(e), "error_code": e.code},
-                                 status=403 if e.code == "local_only" else 400)
+                                 status=403 if e.code == OWNER_CODE_REQUIRED else 400)
     except Exception as e:
         logger.error("Error saving settings: %s", e)
         return web.json_response({"error": str(e)}, status=500)
@@ -397,7 +403,7 @@ async def handle_import(request: web.Request) -> web.Response:
         if not isinstance(bundle, dict):
             return web.json_response({"error": "Invalid bundle format"}, status=400)
         summary = await asyncio.to_thread(
-            _import_keeping_paths, is_local_request(request), may_change_folders(request), _apply_import_bundle, bundle)
+            _import_keeping_paths, is_owner(request), may_change_folders(request), _apply_import_bundle, bundle)
         return web.json_response({"status": "ok", **summary})
     except Exception as e:
         logger.error("Error importing data: %s", e)
@@ -716,7 +722,7 @@ async def handle_import_full(request: web.Request) -> web.Response:
                 await asyncio.to_thread(tmp.write, chunk)
             tmp.seek(0)
             summary = await asyncio.to_thread(
-                _import_keeping_paths, is_local_request(request), may_change_folders(request),
+                _import_keeping_paths, is_owner(request), may_change_folders(request),
                 _apply_full_backup_zip, tmp)
         return web.json_response({"status": "ok", **summary})
     except zipfile.BadZipFile:

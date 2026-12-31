@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from aiohttp import web
 
 from ..config import is_safe_rel
-from ..services.url_guard import require_backend_url, urlopen as _guarded_urlopen
+from ..services.url_guard import EAGLE_PORTS, require_backend_url, urlopen as _guarded_urlopen
 
 logger = logging.getLogger(__name__)
 
@@ -154,7 +154,7 @@ async def handle_add(request: web.Request) -> web.Response:
     """POST /api/wfm/eagle/add - Add image to Eagle."""
     try:
         body = await request.json()
-        eagle_url = require_backend_url(body.get("eagleUrl", "http://localhost:41595"))
+        eagle_url = require_backend_url(body.get("eagleUrl", "http://localhost:41595"), EAGLE_PORTS)
         image_url = body.get("url", "")
         name = body.get("name", "image.png")
         tags = body.get("tags", [])
@@ -201,7 +201,7 @@ async def handle_test(request: web.Request) -> web.Response:
     """POST /api/wfm/eagle/test - Test Eagle connection."""
     try:
         body = await request.json()
-        eagle_url = require_backend_url(body.get("eagleUrl", "http://localhost:41595"))
+        eagle_url = require_backend_url(body.get("eagleUrl", "http://localhost:41595"), EAGLE_PORTS)
         result = await asyncio.to_thread(_eagle_test, eagle_url)
         return web.json_response({
             "status": "success",
