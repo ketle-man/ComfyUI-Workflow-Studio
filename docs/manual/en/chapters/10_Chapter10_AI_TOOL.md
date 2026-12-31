@@ -213,22 +213,34 @@ In **VRAM Management (Ollama)** in the Settings tab, you can set Ollama's models
 ### By default it connects only to AI on "your own computer"
 For safety, the AI software Workflow Studio connects to (Ollama, LM Studio and so on) is by default limited to
 **software running inside the same computer (localhost / 127.0.0.1)**.
+Since v0.15.4, only the **default port numbers in the table in 10-1** can be used.
 
-### When you want to use AI on another computer
-If you want to run Ollama on another computer on your home LAN (such as a computer with a strong GPU) and use it,
-register the address of the computer you want to connect to in the environment variable **`WFS_ALLOWED_BACKEND_HOSTS`**, and restart ComfyUI.
+### When you want to use AI on another computer or another port
+If you want to run Ollama on another computer on your home LAN (such as a computer with a strong GPU),
+or if you changed the port number of your AI software, register the address you want to connect to.
+
+1. Open `.env` in the plugin folder (`custom_nodes/comfyui-workflow-studio`) with a text editor. If there is no `.env`, copy `.env.example` to make one.
+2. Write the address and port number on the **`WFS_ALLOWED_BACKEND_HOSTS`** line. If the line starts with `#`, remove it.
+3. Restart ComfyUI.
 
 ```
 WFS_ALLOWED_BACKEND_HOSTS=192.168.1.20:11434
 ```
 
-If there are several, list them separated by commas (,).
-How to set environment variables differs depending on how you start ComfyUI.
+If there are several, list them separated by commas (,), as in `localhost:9000,192.168.1.20:11434`.
+
+If you changed the port of Unsloth, write `UNSLOTH_BASE_URL=http://localhost:8890` (your port) instead.
+The API key is sent only to the address written there.
 
 ### If you start ComfyUI with `--listen`
 If you start ComfyUI with the `--listen` option, other computers and smartphones on the same network
 can also access ComfyUI (and Workflow Studio).
 In that case, anyone who can access it can use your AI software and images.
+
+The most sensitive operations, such as changing folders or showing the MCP token, still need a **confirmation code** (v0.15.4 and later; Chapter 11, section 11-5).
+
+From another computer, open Workflow Studio by its **IP address**, for example `http://192.168.1.5:8188/wfm`.
+To open it by a computer name such as `http://my-pc:8188/wfm`, write `WFS_ALLOWED_HOSTS=my-pc` in `.env` and restart ComfyUI (v0.15.2 and later).
 
 > **Caution**
 > Use `--listen` **only on a trusted network**, such as a home LAN.
@@ -538,7 +550,7 @@ In these cases buttons appear in the conversation, and nothing happens until you
 > - Chat conversations are saved automatically and can be reopened from the list at the top (the latest 100)
 > - The Prompt tab and Tagger tab have separate gear-button settings
 > - AI and image generation compete for VRAM. Free it with "Unload Model" or "VRAM Management (Ollama)"
-> - By default it connects only to AI on your own computer. Use `--listen` only on a trusted network
+> - By default it connects only to AI on your own computer, on the default port numbers. Use `--listen` only on a trusted network
 > - **Skills** switch what the chat is good at. T2I Prompt Enhancer writes a prompt that buttons apply to GenerateUI or generate with, and SVG Illustrator draws simple pictures
 > - With **Check images** on, a decision model checks the generated image and you can redraw fixing only what is missing
 > - Workflow Doctor helps with workflow problems based on facts it has actually checked

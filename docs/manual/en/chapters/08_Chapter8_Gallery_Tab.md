@@ -40,6 +40,7 @@ First, choose a folder from the folder list on the left, and its images appear i
 
 > **Tip**
 > The location of the `output` folder that is read can be changed with **"Gallery Output Folder"** in the Settings tab.
+> The first time you change it, you need to enter a **confirmation code** (Chapter 11, section 11-5).
 
 ### Switching the display, searching and sorting
 As in other tabs, you can do the following.

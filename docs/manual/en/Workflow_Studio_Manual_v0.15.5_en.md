@@ -2,12 +2,12 @@
 
 Don't Be Afraid of Nodes - Generate Images More Easily and Keep Them Organized
 
-- Covers: Workflow Studio v0.15.0
+- Covers: Workflow Studio v0.15.5
 - Author: ketle-man
 - (c) 2026 ketle-man
 
 This is the **text-only edition** (without screenshots) of the Kindle book.
-Chapter files are in the `chapters/` folder; the whole book in one file is `Workflow_Studio_Manual_v0.15.0_en.md`.
+Chapter files are in the `chapters/` folder; the whole book in one file is `Workflow_Studio_Manual_v0.15.5_en.md`.
 Screen examples are omitted, so please use the book together with Workflow Studio's Help tab.
 
 ---
@@ -144,7 +144,7 @@ It is written so that you can follow it if you know basic computer operations (c
 
 ## Version and environment covered
 
-- **Workflow Studio**: v0.15.0 (game pack ComfyUI-WFS-Games for the Game tab: v0.9.0)
+- **Workflow Studio**: v0.15.5 (game pack ComfyUI-WFS-Games for the Game tab: v0.9.0)
 - **ComfyUI**: the latest version at the time of writing
 - **OS**: Windows (screen examples are from Windows)
 
@@ -781,6 +781,7 @@ In other words, **workflows saved in ComfyUI line up in the Workflow tab without
 > **Tip**
 > The folder that is read can be changed with the **"Workflow Data Folder"** setting in the Settings tab.
 > Unless you have a reason, leaving it as it is causes no problem.
+> The first time you change it, you need to enter a **confirmation code** (Chapter 11, section 11-5).
 
 ---
 
@@ -1789,6 +1790,14 @@ This step works even when no workflow is loaded.
 You can change the detailed settings on the right. After changing them, press **Run** again to check the result.
 If you send the image without running the preprocessor, it is converted automatically first.
 
+You can keep the converted image with the **Result** buttons next to "Send to GenerateUI" (v0.15.1 and later).
+
+| Button | What it does |
+| --- | --- |
+| Save | Saves it in ComfyUI's `input/wfs_controlnet` folder |
+| Download | Downloads it as a PNG file |
+| Image Edit | Opens it in the Image Edit tab. If you are already editing an image, it is added as a new layer |
+
 ### Step 2: Choose a model and generate (ControlNet subtab)
 1. If no workflow is loaded in GenerateUI, load one first.
 2. Open the **ControlNet** subtab and choose a **ControlNet model** under **Apply when generating** at the left edge.
@@ -2376,6 +2385,7 @@ First, choose a folder from the folder list on the left, and its images appear i
 
 > **Tip**
 > The location of the `output` folder that is read can be changed with **"Gallery Output Folder"** in the Settings tab.
+> The first time you change it, you need to enter a **confirmation code** (Chapter 11, section 11-5).
 
 ### Switching the display, searching and sorting
 As in other tabs, you can do the following.
@@ -3070,22 +3080,34 @@ In **VRAM Management (Ollama)** in the Settings tab, you can set Ollama's models
 ### By default it connects only to AI on "your own computer"
 For safety, the AI software Workflow Studio connects to (Ollama, LM Studio and so on) is by default limited to
 **software running inside the same computer (localhost / 127.0.0.1)**.
+Since v0.15.4, only the **default port numbers in the table in 10-1** can be used.
 
-### When you want to use AI on another computer
-If you want to run Ollama on another computer on your home LAN (such as a computer with a strong GPU) and use it,
-register the address of the computer you want to connect to in the environment variable **`WFS_ALLOWED_BACKEND_HOSTS`**, and restart ComfyUI.
+### When you want to use AI on another computer or another port
+If you want to run Ollama on another computer on your home LAN (such as a computer with a strong GPU),
+or if you changed the port number of your AI software, register the address you want to connect to.
+
+1. Open `.env` in the plugin folder (`custom_nodes/comfyui-workflow-studio`) with a text editor. If there is no `.env`, copy `.env.example` to make one.
+2. Write the address and port number on the **`WFS_ALLOWED_BACKEND_HOSTS`** line. If the line starts with `#`, remove it.
+3. Restart ComfyUI.
 
 ```
 WFS_ALLOWED_BACKEND_HOSTS=192.168.1.20:11434
 ```
 
-If there are several, list them separated by commas (,).
-How to set environment variables differs depending on how you start ComfyUI.
+If there are several, list them separated by commas (,), as in `localhost:9000,192.168.1.20:11434`.
+
+If you changed the port of Unsloth, write `UNSLOTH_BASE_URL=http://localhost:8890` (your port) instead.
+The API key is sent only to the address written there.
 
 ### If you start ComfyUI with `--listen`
 If you start ComfyUI with the `--listen` option, other computers and smartphones on the same network
 can also access ComfyUI (and Workflow Studio).
 In that case, anyone who can access it can use your AI software and images.
+
+The most sensitive operations, such as changing folders or showing the MCP token, still need a **confirmation code** (v0.15.4 and later; Chapter 11, section 11-5).
+
+From another computer, open Workflow Studio by its **IP address**, for example `http://192.168.1.5:8188/wfm`.
+To open it by a computer name such as `http://my-pc:8188/wfm`, write `WFS_ALLOWED_HOSTS=my-pc` in `.env` and restart ComfyUI (v0.15.2 and later).
 
 > **Caution**
 > Use `--listen` **only on a trusted network**, such as a home LAN.
@@ -3395,7 +3417,7 @@ In these cases buttons appear in the conversation, and nothing happens until you
 > - Chat conversations are saved automatically and can be reopened from the list at the top (the latest 100)
 > - The Prompt tab and Tagger tab have separate gear-button settings
 > - AI and image generation compete for VRAM. Free it with "Unload Model" or "VRAM Management (Ollama)"
-> - By default it connects only to AI on your own computer. Use `--listen` only on a trusted network
+> - By default it connects only to AI on your own computer, on the default port numbers. Use `--listen` only on a trusted network
 > - **Skills** switch what the chat is good at. T2I Prompt Enhancer writes a prompt that buttons apply to GenerateUI or generate with, and SVG Illustrator draws simple pictures
 > - With **Check images** on, a decision model checks the generated image and you can redraw fixing only what is missing
 > - Workflow Doctor helps with workflow problems based on facts it has actually checked
@@ -3454,6 +3476,11 @@ It can be used for making prompts for anime-style models, and for tagging images
 
 With the **threshold** slider, you can adjust how certain a tag must be to be shown.
 Raising the number leaves only fewer, more certain tags; lowering it gives more.
+
+### Folders for bulk tagging (Batch)
+You can use the Gallery folders and ComfyUI's `input` folder as they are.
+If you choose another folder, such as one with training images, you are asked for the **confirmation code** the first time (v0.15.4 and later, 11-5).
+A shared folder on the network can be used only when the Gallery folder itself is there.
 
 ### Preparation needed
 To use Tagger, you need the following preparation.
@@ -3708,6 +3735,27 @@ Workflows you get online often specify models you do not have (Chapter 5, sectio
 If you set a **Default Checkpoint** and turn it on, each time you load a workflow into GenerateUI,
 the Checkpoint is automatically replaced with the specified model. It saves the trouble of choosing a model again.
 
+### Confirmation code (v0.15.4 and later)
+When you change an important setting, a **Confirmation code** window may appear.
+It keeps other people who can reach your ComfyUI from changing your settings.
+
+| Operations that need the confirmation code |
+| --- |
+| Changing the workflow, model, Gallery or Tagger folder |
+| Changing the location of G'MIC-Qt, used by the filter of Image Edit |
+| Using a folder other than the Gallery and `input` in Batch and other functions of Tagger (11-2) |
+| Showing, copying or regenerating the token of the MCP server, and changing its switches (v0.15.5 and later, 11-9) |
+
+1. On the computer running ComfyUI, open the file shown in the window (`owner_code.txt` in `custom_nodes/comfyui-workflow-studio`).
+2. Enter the 8-character code written there and press **OK**. The code is valid for 5 minutes.
+
+Once you enter it, the same browser does not ask again for 180 days. Enter it once in each other browser or computer.
+Folders that are already set keep working, and resetting a folder to its default needs no code.
+
+> **Tip**
+> If the file is missing or the code has expired, press **Write the file again**.
+> To cancel every browser in which the code was entered, delete `owner_sessions.json` in the same folder.
+
 ### Data Management (backup)
 In **Data Management**, you can write out the information you organized in Workflow Studio (favorites, badges, groups, presets and so on)
 to a file (Export), and read it back to restore it (Import).
@@ -3729,6 +3777,10 @@ In the full backup, checkboxes choose whether to include these:
 > Always take a backup before buying a new computer or reinstalling ComfyUI.
 > The information you spent time organizing can be carried over as it is to the new environment.
 > (For safety, API keys are not included in backups)
+
+> **Caution: folder settings are not restored without the confirmation code**
+> If you restore in a browser where the confirmation code has not been entered, the workflow, model, Gallery and Tagger folders and the location of G'MIC-Qt keep their current values, and the page says so (v0.15.4 and later).
+> After restoring on a new computer, set the folders again in the Settings tab.
 
 ## 11-6 A companion app: ComfyUI Comic Creator - making manga from generated images
 
@@ -4052,9 +4104,12 @@ Where the configuration file is and how to open it can change between client ver
 Every request to the MCP server must carry this token, even from your own computer.
 | Button | What it does |
 | --- | --- |
-| Show / Hide | Shows the token (only part of it is shown at first) |
+| Show / Hide | Shows the token (masked as "••••" at first) |
 | Copy | Copies the token |
 | Regenerate | Creates a new token. Clients that use the current token stop working until you update them |
+
+Since v0.15.5, these buttons and the **Enable the MCP server** and **Allow write tools** switches ask for the **confirmation code** the first time (11-5).
+Clients that are already registered are not affected.
 
 The token is not included in settings exports or the full backup (11-5). After restoring on a new computer, enable the MCP server again and set up your clients with the new token.
 
@@ -4069,7 +4124,8 @@ While it is off, the write tools are not shown to the AI. After switching it, re
 
 ### Built-in safety
 - Requests sent from web pages on other sites are refused (Origin check). A page open in your browser cannot operate Workflow Studio behind your back.
-- The MCP section of the Settings tab (showing the token, enabling the server and so on) works only when you open Workflow Studio via **localhost** or an **IP address** (for example `http://192.168.1.5:8188`) (v0.10.8 and later). If you open it by a name such as `mypc.local`, put that name in the environment variable `WFS_MCP_ALLOWED_HOSTS` before starting ComfyUI (comma-separated for several). This blocks a trick where a malicious site uses its own domain name to read the token (DNS rebinding).
+- Showing or regenerating the token and changing the switches need the confirmation code (v0.15.5 and later), so other computers on the same network cannot see or change them.
+- Open Workflow Studio via **localhost** or an **IP address** (for example `http://192.168.1.5:8188/wfm`). To open it by a name such as `mypc.local`, write `WFS_ALLOWED_HOSTS=mypc.local` in `.env` and restart ComfyUI (comma-separated for several; v0.15.2 and later). This blocks a trick where a malicious site uses its own domain name to read the token (DNS rebinding).
 - The enable and write switches are stored in their own file, like the token. Importing settings or restoring a backup does not change them (v0.10.8 and later).
 - If ComfyUI listens on your LAN (started with `--listen`), anyone who has the token can use these tools. Treat the token like a password and **Regenerate** it if it may have leaked.
 - Each time the AI uses a tool, a line like `[WFS MCP] tool_name ok (time)` appears in the ComfyUI console. Look there when you want to check what the AI did.
@@ -4085,6 +4141,7 @@ While it is off, the write tools are not shown to the AI. After switching it, re
 > - Image Edit is a simple editing tool with layers. Inpainting also lets you redraw parts
 > - In the Video tab, you can make videos with supported video-generation models and do simple editing
 > - "Default Checkpoint" and "Data Management (backup)" in the Settings tab are especially handy
+> - The first time you change a folder or show the MCP token, enter the confirmation code (8 characters written in `owner_code.txt`)
 > - Combined with Comic Creator by the same author, you can make manga from generated images
 > - TagSpace lays out your tags, prompts and generated images in 3D by closeness of meaning, so you can browse it and pick tags for a prompt
 > - In the Game tab you play the game pack's mini games, and an image of the heroine is generated automatically each time you clear a stage
@@ -4269,9 +4326,10 @@ AI settings are saved separately depending on the place (Chapter 10, section 10-
 The AI model may not have been downloaded.
 For Ollama, download the model with `ollama pull (model name)`, then press **Refresh** in the model selection.
 
-### It does not connect to Ollama on another computer
-For safety, by default it connects only to AI software inside the same computer.
-You need to set the environment variable `WFS_ALLOWED_BACKEND_HOSTS` (Chapter 10, section 10-4).
+### It does not connect to AI software on another computer or another port
+The message "Backend URL must be localhost with the default port..." has the same cause.
+For safety, by default it connects only to AI software inside the same computer, on the default port numbers (the port limit applies to v0.15.4 and later).
+Write `WFS_ALLOWED_BACKEND_HOSTS` in `.env` (Chapter 10, section 10-4).
 
 ### The judge model for image checks, or the OCR model, does not appear in the list
 - The judge model list shows only Ollama **decision models** that can read images; normal chat models are not shown.
@@ -4360,7 +4418,18 @@ The cause is a missing Comfy API key in `.env`. Write `COMFY_API_KEY=your key` (
 | Tools such as deleting a workflow are missing | **Allow write tools** is off, or the client remembers the previous tool list | Turn it on, then reconnect from the client (in Claude Code, start a new session) |
 | stdio shows "Cannot reach Workflow Studio" | ComfyUI is not running, or the port in `--url` is wrong | Start ComfyUI and use the same URL as the **Endpoint URL** in the Settings tab |
 | A stdio client fails to start the server | `python` is not on the PATH | Write the full path to ComfyUI's Python in `command` |
-| The Settings tab shows "Could not load MCP settings" | Workflow Studio is opened by a host name such as `mypc.local` (v0.10.8 and later) | Open it via localhost or an IP address, or put the host name in the environment variable `WFS_MCP_ALLOWED_HOSTS` and restart ComfyUI |
+
+### Workflow Studio does not open and shows "Host name not allowed"
+You are opening it by a computer name, such as `http://my-pc:8188/wfm` (v0.15.2 and later).
+Open it via localhost or an IP address, or write `WFS_ALLOWED_HOSTS=my-pc` in `.env` and restart ComfyUI (Chapter 10, section 10-4).
+
+### You cannot get past the confirmation code window
+| Symptom | What to do |
+| --- | --- |
+| `owner_code.txt` is not there | Press **Write the file again**. The file is on the **computer running ComfyUI**, not on the computer whose browser you are using |
+| "The code is wrong or has expired" appears | The code is valid for 5 minutes and can be used only once. Write the file again and enter the new code |
+| You are asked again although you entered it before | You are using another browser or a private window, the address differs from before (localhost or an IP address, for example), or 180 days have passed. Enter it again |
+| "The code could not be saved" appears | The plugin folder cannot be written to. Check the write permission of the folder |
 
 ### ComfyUI freezes (no tab responds)
 On Windows, ComfyUI can stop responding (generation included), for example after switching a Models tab list with many preview images.

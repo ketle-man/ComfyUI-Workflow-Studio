@@ -159,15 +159,15 @@ Samples for the ControlNet subtab (text-to-image, core nodes only). They contain
 
 ## Manual
 
-A beginner-oriented manual (covers v0.15.0, text-only edition without screenshots) is available in [`docs/manual/`](docs/manual/):
+A beginner-oriented manual (covers v0.15.5, text-only edition without screenshots) is available in [`docs/manual/`](docs/manual/):
 
-- English: [`docs/manual/en/`](docs/manual/en/) — ZIP: `Workflow_Studio_Manual_v0.15.0_en.zip`
-- 日本語: [`docs/manual/`](docs/manual/) — ZIP: `Workflow_Studio_Manual_v0.15.0.zip`
+- English: [`docs/manual/en/`](docs/manual/en/) — ZIP: `Workflow_Studio_Manual_v0.15.5_en.zip`
+- 日本語: [`docs/manual/`](docs/manual/) — ZIP: `Workflow_Studio_Manual_v0.15.5.zip`
 
-An EPUB edition with screenshots (v0.15.0) is also available:
+An EPUB edition with screenshots (v0.15.5) is also available, in two volumes:
 
-- English: [Workflow_Studio_manual_v0.15.0_en.epub](https://github.com/ketle-man/ComfyUI-Workflow-Studio/releases/download/v0.15.0/Workflow_Studio_manual_v0.15.0_en.epub)
-- 日本語: [Workflow_Studio_manual_v0.15.0_ja.epub](https://github.com/ketle-man/ComfyUI-Workflow-Studio/releases/download/v0.15.0/Workflow_Studio_manual_v0.15.0_ja.epub)
+- English: [Basics](https://github.com/ketle-man/ComfyUI-Workflow-Studio/releases/download/v0.15.5/Workflow_Studio_manual_v0.15.5_en_1_basic.epub) / [Advanced](https://github.com/ketle-man/ComfyUI-Workflow-Studio/releases/download/v0.15.5/Workflow_Studio_manual_v0.15.5_en_2_advanced.epub)
+- 日本語: [基本編](https://github.com/ketle-man/ComfyUI-Workflow-Studio/releases/download/v0.15.5/Workflow_Studio_manual_v0.15.5_ja_1_basic.epub) / [活用編](https://github.com/ketle-man/ComfyUI-Workflow-Studio/releases/download/v0.15.5/Workflow_Studio_manual_v0.15.5_ja_2_advanced.epub)
 
 > **Distribution through Google Drive has ended.** Starting with v0.15.0, the EPUB manual is distributed as an attachment to the [GitHub Releases](https://github.com/ketle-man/ComfyUI-Workflow-Studio/releases).
 >

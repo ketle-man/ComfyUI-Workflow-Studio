@@ -445,6 +445,14 @@ This step works even when no workflow is loaded.
 You can change the detailed settings on the right. After changing them, press **Run** again to check the result.
 If you send the image without running the preprocessor, it is converted automatically first.
 
+You can keep the converted image with the **Result** buttons next to "Send to GenerateUI" (v0.15.1 and later).
+
+| Button | What it does |
+| --- | --- |
+| Save | Saves it in ComfyUI's `input/wfs_controlnet` folder |
+| Download | Downloads it as a PNG file |
+| Image Edit | Opens it in the Image Edit tab. If you are already editing an image, it is added as a new layer |
+
 ### Step 2: Choose a model and generate (ControlNet subtab)
 1. If no workflow is loaded in GenerateUI, load one first.
 2. Open the **ControlNet** subtab and choose a **ControlNet model** under **Apply when generating** at the left edge.

@@ -27,6 +27,7 @@ In other words, **workflows saved in ComfyUI line up in the Workflow tab without
 > **Tip**
 > The folder that is read can be changed with the **"Workflow Data Folder"** setting in the Settings tab.
 > Unless you have a reason, leaving it as it is causes no problem.
+> The first time you change it, you need to enter a **confirmation code** (Chapter 11, section 11-5).
 
 ---
 

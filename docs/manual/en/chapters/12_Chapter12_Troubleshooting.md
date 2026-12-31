@@ -175,9 +175,10 @@ AI settings are saved separately depending on the place (Chapter 10, section 10-
 The AI model may not have been downloaded.
 For Ollama, download the model with `ollama pull (model name)`, then press **Refresh** in the model selection.
 
-### It does not connect to Ollama on another computer
-For safety, by default it connects only to AI software inside the same computer.
-You need to set the environment variable `WFS_ALLOWED_BACKEND_HOSTS` (Chapter 10, section 10-4).
+### It does not connect to AI software on another computer or another port
+The message "Backend URL must be localhost with the default port..." has the same cause.
+For safety, by default it connects only to AI software inside the same computer, on the default port numbers (the port limit applies to v0.15.4 and later).
+Write `WFS_ALLOWED_BACKEND_HOSTS` in `.env` (Chapter 10, section 10-4).
 
 ### The judge model for image checks, or the OCR model, does not appear in the list
 - The judge model list shows only Ollama **decision models** that can read images; normal chat models are not shown.
@@ -266,7 +267,18 @@ The cause is a missing Comfy API key in `.env`. Write `COMFY_API_KEY=your key` (
 | Tools such as deleting a workflow are missing | **Allow write tools** is off, or the client remembers the previous tool list | Turn it on, then reconnect from the client (in Claude Code, start a new session) |
 | stdio shows "Cannot reach Workflow Studio" | ComfyUI is not running, or the port in `--url` is wrong | Start ComfyUI and use the same URL as the **Endpoint URL** in the Settings tab |
 | A stdio client fails to start the server | `python` is not on the PATH | Write the full path to ComfyUI's Python in `command` |
-| The Settings tab shows "Could not load MCP settings" | Workflow Studio is opened by a host name such as `mypc.local` (v0.10.8 and later) | Open it via localhost or an IP address, or put the host name in the environment variable `WFS_MCP_ALLOWED_HOSTS` and restart ComfyUI |
+
+### Workflow Studio does not open and shows "Host name not allowed"
+You are opening it by a computer name, such as `http://my-pc:8188/wfm` (v0.15.2 and later).
+Open it via localhost or an IP address, or write `WFS_ALLOWED_HOSTS=my-pc` in `.env` and restart ComfyUI (Chapter 10, section 10-4).
+
+### You cannot get past the confirmation code window
+| Symptom | What to do |
+| --- | --- |
+| `owner_code.txt` is not there | Press **Write the file again**. The file is on the **computer running ComfyUI**, not on the computer whose browser you are using |
+| "The code is wrong or has expired" appears | The code is valid for 5 minutes and can be used only once. Write the file again and enter the new code |
+| You are asked again although you entered it before | You are using another browser or a private window, the address differs from before (localhost or an IP address, for example), or 180 days have passed. Enter it again |
+| "The code could not be saved" appears | The plugin folder cannot be written to. Check the write permission of the folder |
 
 ### ComfyUI freezes (no tab responds)
 On Windows, ComfyUI can stop responding (generation included), for example after switching a Models tab list with many preview images.
