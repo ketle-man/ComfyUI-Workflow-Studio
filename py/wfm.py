@@ -4,7 +4,7 @@ import jinja2
 from aiohttp import web
 from pathlib import Path
 
-from .config import TEMPLATES_DIR, STATIC_DIR, DATA_DIR, WORKFLOWS_DIR, LAB_PLAN_DIR, VIDEO_PLAN_DIR
+from .config import TEMPLATES_DIR, STATIC_DIR, DATA_DIR, WORKFLOWS_DIR, LAB_PLAN_DIR, VIDEO_PLAN_DIR, is_safe_name
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +28,7 @@ async def serve_workflow_file(request: web.Request) -> web.Response:
     from .routes.workflow_routes import _service
 
     filename = request.match_info.get("filename", "")
-    if not filename or ".." in filename or "/" in filename or "\\" in filename:
+    if not is_safe_name(filename):
         return web.Response(status=404)
 
     file_path = _service.workflows_dir / filename
@@ -44,7 +44,7 @@ async def serve_workflow_file(request: web.Request) -> web.Response:
 async def serve_lab_plan_file(request: web.Request) -> web.Response:
     """Serve files (index thumbnails) from the Lab plan directory."""
     filename = request.match_info.get("filename", "")
-    if not filename or ".." in filename or "/" in filename or "\\" in filename:
+    if not is_safe_name(filename):
         return web.Response(status=404)
 
     file_path = LAB_PLAN_DIR / filename
@@ -60,7 +60,7 @@ async def serve_lab_plan_file(request: web.Request) -> web.Response:
 async def serve_video_plan_file(request: web.Request) -> web.Response:
     """Serve files (index thumbnails) from the Video plan directory."""
     filename = request.match_info.get("filename", "")
-    if not filename or ".." in filename or "/" in filename or "\\" in filename:
+    if not is_safe_name(filename):
         return web.Response(status=404)
 
     file_path = VIDEO_PLAN_DIR / filename

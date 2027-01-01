@@ -37,6 +37,8 @@ try:
 except Exception:  # pragma: no cover - fallback parser below
     yaml = None
 
+from ..config import is_safe_name
+
 logger = logging.getLogger(__name__)
 
 ALLOWED_EXTS = {"md"}
@@ -489,7 +491,7 @@ class SkillService:
                 return None
             base = self._folder_path(folder)
             return base / SKILL_MD if base is not None else None
-        if name in (".", "..") or name.startswith("."):
+        if not is_safe_name(name) or name.startswith("."):   # also refuses "D:name.md"
             return None
         ext = Path(name).suffix.lstrip(".").lower()
         if ext not in ALLOWED_EXTS:

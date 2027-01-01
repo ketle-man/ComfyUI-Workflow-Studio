@@ -28,6 +28,13 @@ def is_safe_rel(rel) -> bool:
     return not any(part in ("", "..") for part in re.split(r"[/\\]", s))
 
 
+def is_safe_name(name) -> bool:
+    """フォルダ直下のファイル名1つとして安全か。「D:x」は結合すると元のフォルダを捨てて別ドライブを
+    指し、「x:y」は NTFS の代替ストリームになるため、「:」も拒否する。"""
+    s = str(name or "")
+    return is_safe_rel(s) and s != "." and not any(c in s for c in "/\\:")
+
+
 def resolve_untrusted(value, roots=()) -> Path:
     """クライアント由来の絶対パス文字列を検査してから resolve() して返す。
 

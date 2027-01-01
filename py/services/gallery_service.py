@@ -270,7 +270,7 @@ class GalleryService:
         10枚処理するたびに50msスリープしてメインスレッドへの影響を最小化。"""
         try:
             folder = self._resolve_untrusted(folder_path)
-            if not folder.is_dir() or not self._check_path_allowed(folder):
+            if not self._check_path_allowed(folder) or not folder.is_dir():
                 return
             entries = self._scan_folder(folder)
             batch: dict[str, dict] = {}
@@ -511,10 +511,10 @@ class GalleryService:
     ) -> list[dict]:
         """指定フォルダ内の画像一覧を返す（recursive=Trueならサブフォルダも含める）"""
         folder = self._resolve_untrusted(folder_path)
-        if not folder.is_dir():
-            return []
         if not self._check_path_allowed(folder):
             logger.warning("list_images: path not allowed: %s", folder)
+            return []
+        if not folder.is_dir():
             return []
 
         # グループフィルタ: サーバーサイドで先にパスSetを取得（転送量削減）
@@ -619,10 +619,10 @@ class GalleryService:
         """任意フォルダへ画像を保存する（data URL想定、同名なら上書き）。
         Style Catalogのカタログ作成（スタイル名でのファイル保存）で使用。"""
         folder = self._resolve_untrusted(folder_path)
-        if not folder.is_dir():
-            return {"ok": False, "error": "Destination folder not found"}
         if not self._check_path_allowed(folder):
             return {"ok": False, "error": "Access denied"}
+        if not folder.is_dir():
+            return {"ok": False, "error": "Destination folder not found"}
         try:
             image_bytes, ext = _decode_image_data_url(image_data)
         except Exception as e:
@@ -720,6 +720,8 @@ class GalleryService:
         cur = image_path.parent
         result: Path | None = None
         for _ in range(_VAULT_ROOT_SEARCH_DEPTH):
+            if not self._check_path_allowed(cur):   # 許可フォルダより上の yaml は読まない
+                break
             if any((cur / name).is_dir() for name in _VAULT_THUMB_DIR_NAMES):
                 result = cur
                 break
@@ -767,9 +769,9 @@ class GalleryService:
     def save_image_prompt(self, image_path: str, text: str) -> bool:
         """画像と同名の.txtサイドカーにプロンプトテキストを保存する"""
         p = self._resolve_untrusted(image_path)
-        if not p.is_file():
-            return False
         if not self._check_path_allowed(p):
+            return False
+        if not p.is_file():
             return False
         try:
             self._sidecar_path(p).write_text((text or "").strip(), encoding="utf-8")
@@ -785,10 +787,10 @@ class GalleryService:
     def get_image_metadata(self, image_path: str) -> dict:
         """PNG/JPEGからメタデータを抽出し、保存済みメタと合わせて返す"""
         path = self._resolve_untrusted(image_path)
-        if not path.is_file():
-            return {"error": "File not found"}
         if not self._check_path_allowed(path):
             return {"error": "Access denied"}
+        if not path.is_file():
+            return {"error": "File not found"}
 
         embedded = {}
         ext = path.suffix.lower()
@@ -1110,12 +1112,12 @@ class GalleryService:
         from .convert_service import OUTPUT_FORMATS, convert_audio, supports_tags
 
         p = self._resolve_untrusted(image_path)
+        if not self._check_path_allowed(p):
+            return {"ok": False, "error": "Access denied"}
         if not p.is_file():
             return {"ok": False, "error": "File not found"}
         if p.suffix.lower() not in AUDIO_EXTENSIONS | VIDEO_EXTENSIONS:
             return {"ok": False, "error": "Not an audio/video file"}
-        if not self._check_path_allowed(p):
-            return {"ok": False, "error": "Access denied"}
         fmt = str(opts.get("format", ""))
         if fmt not in OUTPUT_FORMATS:
             return {"ok": False, "error": f"Unsupported format: {fmt}"}
@@ -1291,10 +1293,10 @@ class GalleryService:
     def create_folder(self, parent_path: str, name: str) -> dict:
         """選択フォルダ内に新しいサブフォルダを作成する"""
         parent = self._resolve_untrusted(parent_path)
-        if not parent.is_dir():
-            return {"ok": False, "error": "Parent directory not found"}
         if not self._check_path_allowed(parent):
             return {"ok": False, "error": "Access denied"}
+        if not parent.is_dir():
+            return {"ok": False, "error": "Parent directory not found"}
         name = name.strip()
         invalid_chars = set(r'\/:*?"<>|')
         if not name or any(c in invalid_chars for c in name):
@@ -1313,10 +1315,10 @@ class GalleryService:
         """フォルダを再帰的に削除する"""
         import shutil
         folder = self._resolve_untrusted(folder_path)
-        if not folder.is_dir():
-            return {"ok": False, "error": "Directory not found"}
         if not self._check_path_allowed(folder):
             return {"ok": False, "error": "Access denied"}
+        if not folder.is_dir():
+            return {"ok": False, "error": "Directory not found"}
         # Neither a root itself nor a folder that contains one
         if any(root and root.is_relative_to(folder) for root in (self._allowed_root, self._comfy_output_root)):
             return {"ok": False, "error": "Cannot delete root folder"}
@@ -1338,14 +1340,14 @@ class GalleryService:
             except ValueError:
                 errors.append(f"{Path(img_path).name}: access denied")
                 continue
+            if not self._check_path_allowed(p):
+                errors.append(f"{p.name}: access denied")
+                continue
             if not p.is_file():
                 errors.append(f"{Path(img_path).name}: not found")
                 continue
             if p.suffix.lower() not in IMAGE_EXTENSIONS:
                 errors.append(f"{p.name}: not an image")
-                continue
-            if not self._check_path_allowed(p):
-                errors.append(f"{p.name}: access denied")
                 continue
             try:
                 p.unlink()
@@ -1359,10 +1361,10 @@ class GalleryService:
     def move_images(self, paths: list, dest_folder: str) -> dict:
         """画像ファイルを別フォルダへ移動する（複数対応）"""
         dest = self._resolve_untrusted(dest_folder)
-        if not dest.is_dir():
-            return {"ok": False, "error": "Destination folder not found", "moved": [], "errors": []}
         if not self._check_path_allowed(dest):
             return {"ok": False, "error": "Access denied", "moved": [], "errors": []}
+        if not dest.is_dir():
+            return {"ok": False, "error": "Destination folder not found", "moved": [], "errors": []}
         moved = []
         errors = []
         for img_path in paths:
@@ -1371,14 +1373,14 @@ class GalleryService:
             except ValueError:
                 errors.append(f"{Path(img_path).name}: access denied")
                 continue
+            if not self._check_path_allowed(p):
+                errors.append(f"{p.name}: access denied")
+                continue
             if not p.is_file():
                 errors.append(f"{Path(img_path).name}: not found")
                 continue
             if p.suffix.lower() not in IMAGE_EXTENSIONS:
                 errors.append(f"{p.name}: not an image")
-                continue
-            if not self._check_path_allowed(p):
-                errors.append(f"{p.name}: access denied")
                 continue
             dest_path = dest / p.name
             counter = 1
@@ -1418,12 +1420,12 @@ class GalleryService:
                 p = self._resolve_untrusted(img_path)
             except ValueError:
                 continue
+            if not self._check_path_allowed(p):
+                continue
             if not p.is_file() or p.suffix.lower() not in IMAGE_EXTENSIONS:
                 continue
             if p.suffix.lower() in VIDEO_EXTENSIONS | AUDIO_EXTENSIONS | MODEL3D_EXTENSIONS:
                 continue  # 動画・音声・3DはPSDレイヤーにできない
-            if not self._check_path_allowed(p):
-                continue
             try:
                 im = Image.open(p).convert("RGBA")
             except Exception as e:
@@ -1586,10 +1588,10 @@ class GalleryService:
         Galleryから直接Image Editへ送る際、アップロードの往復無しで済ませるために使う。
         """
         p = self._resolve_untrusted(image_path)
-        if not p.is_file() or p.suffix.lower() != ".psd":
-            raise ValueError("Not a PSD file")
         if not self._check_path_allowed(p):
             raise ValueError("Access denied")
+        if not p.is_file() or p.suffix.lower() != ".psd":
+            raise ValueError("Not a PSD file")
 
         try:
             from psd_tools import PSDImage
@@ -1610,12 +1612,12 @@ class GalleryService:
         """画像のPathオブジェクトを返す（ルートで使用）。
         PSDはブラウザが直接レンダリングできないため、合成済みPNGにキャッシュ変換して返す。"""
         p = self._resolve_untrusted(image_path)
+        if not self._check_path_allowed(p):
+            logger.warning("serve_image: path not allowed: %s", p)
+            return None
         if not p.is_file():
             return None
         if p.suffix.lower() not in IMAGE_EXTENSIONS:
-            return None
-        if not self._check_path_allowed(p):
-            logger.warning("serve_image: path not allowed: %s", p)
             return None
         if p.suffix.lower() == ".psd":
             return self._get_psd_composite_cache(p)
@@ -1626,21 +1628,18 @@ class GalleryService:
         uriはglTF仕様どおりパーセントエンコードされている。"""
         try:
             p = self._resolve_untrusted(model_path)
-            if p.suffix.lower() != ".gltf" or not p.is_file() or not self._check_path_allowed(p):
+            if p.suffix.lower() != ".gltf" or not self._check_path_allowed(p) or not p.is_file():
                 return None
             # .gltf の外部参照 URI は相対パスのみ(UNC・絶対パス・「..」は結合前に拒否)
             rel_uri = unquote(uri)
             if not is_safe_rel(rel_uri):
                 return None
             target = (p.parent / rel_uri).resolve()
-            if target.suffix.lower() not in MODEL3D_ASSET_EXTENSIONS or not target.is_file():
+            if target.suffix.lower() not in MODEL3D_ASSET_EXTENSIONS or not self._check_path_allowed(target):
                 return None
+            return target if target.is_file() else None
         except (OSError, ValueError):
             return None
-        if not self._check_path_allowed(target):
-            logger.warning("serve_model3d_asset: path not allowed: %s", target)
-            return None
-        return target
 
     def _model3d_thumb_path(self, p: Path) -> Path:
         """ブラウザが描画した3Dサムネイル(各サイズの元画像)の保存先。"""
@@ -1655,10 +1654,10 @@ class GalleryService:
         from PIL import Image
 
         p = self._resolve_untrusted(model_path)
-        if not p.is_file() or p.suffix.lower() not in MODEL3D_EXTENSIONS:
-            return {"ok": False, "error": "Not a 3D model"}
         if not self._check_path_allowed(p):
             return {"ok": False, "error": "Access denied"}
+        if not p.is_file() or p.suffix.lower() not in MODEL3D_EXTENSIONS:
+            return {"ok": False, "error": "Not a 3D model"}
         try:
             raw, _ = _decode_image_data_url(image_data)
             if len(raw) > _MODEL3D_THUMB_MAX_BYTES:
@@ -1749,12 +1748,12 @@ class GalleryService:
         PSDはpsd_toolsでレイヤーを合成してからJPEGとしてキャッシュする（同様にフォールバック不可）。
         """
         p = self._resolve_untrusted(image_path)
+        if not self._check_path_allowed(p):
+            logger.warning("serve_thumbnail: path not allowed: %s", p)
+            return None
         if not p.is_file():
             return None
         if p.suffix.lower() not in IMAGE_EXTENSIONS:
-            return None
-        if not self._check_path_allowed(p):
-            logger.warning("serve_thumbnail: path not allowed: %s", p)
             return None
 
         # GIF はアニメーション保持のためそのまま返す

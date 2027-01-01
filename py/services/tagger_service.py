@@ -12,7 +12,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from ..config import resolve_untrusted
+from ..config import is_safe_name, resolve_untrusted
 from typing import Optional
 from .url_guard import (
     HINT as _URL_HINT, is_allowed_backend_url, unsloth_auth_headers, unsloth_rejected_message,
@@ -124,8 +124,8 @@ class TaggerService:
 
     @staticmethod
     def _validate_model_name(name: str) -> bool:
-        """パストラバーサル防止: セパレータ・NUL・相対参照を拒否"""
-        return bool(name) and "/" not in name and "\\" not in name and "\x00" not in name and name not in (".", "..")
+        """パストラバーサル防止: セパレータ・NUL・相対参照・ドライブ指定を拒否"""
+        return is_safe_name(name)
 
     def _load_model(self, model_name: str) -> Optional[dict]:
         if not self._validate_model_name(model_name):
