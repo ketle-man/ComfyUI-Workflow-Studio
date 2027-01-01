@@ -23,7 +23,7 @@ A comprehensive workflow, asset management, and generation UI plugin for [ComfyU
 - Built-in AI tools (translation and more)
 
 ![Workflow Studio](https://img.shields.io/badge/ComfyUI-Custom_Node-blue)
-![Version](https://img.shields.io/badge/version-0.15.5-green)
+![Version](https://img.shields.io/badge/version-0.15.7-green)
 
 ## Screenshots
 
@@ -872,6 +872,7 @@ ComfyUI-Workflow-Studio/
 │       ├── comfyui-workflow.js  # UI-to-API format conversion
 │       ├── comfyui-editor.js    # Dynamic parameter editor
 │       ├── json-highlight.js    # JSON syntax highlighting
+│       ├── eagle-annotation.js  # Builds the note (prompts + settings) sent to Eagle
 │       ├── util.js              # Shared utilities (escapeHtml, readJsonStorage, getSettings)
 │       └── i18n.js              # Internationalization
 ├── web/comfyui/

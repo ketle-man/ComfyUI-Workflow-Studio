@@ -328,6 +328,12 @@ function extractSamplerSettings(apiWf) {
             for (const [k, v] of Object.entries(got)) if (!(k in aux)) aux[k] = v;
             continue;
         }
+        // ManualSigmas（Qwen Image 2.1 Turbo など）: ステップ数は sigma の区切りの数
+        if (ct === "ManualSigmas" && typeof inputs.sigmas === "string") {
+            const count = (inputs.sigmas.match(/\d*\.?\d+(?:e[+-]?\d+)?/gi) || []).length - 1;
+            if (count > 0 && !("steps" in aux)) aux.steps = count;
+            continue;
+        }
         if (!isSamplerNode(ct)) continue;
         const settings = pick(inputs, SAMPLER_SETTING_KEYS);
         const count = Object.keys(settings).length;

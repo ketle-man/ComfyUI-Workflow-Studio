@@ -221,6 +221,16 @@ export function getEagleSettings() {
 export async function saveToEagle(imageUrl, name, tags = [], fileInfo = null) {
     const eagle = getEagleSettings();
     if (!eagle.autoSave) return;
+    // 生成情報は WFS 側で読み取って渡す。読み取れなくても保存は続ける
+    let annotation = "";
+    if (imageUrl) {
+        try {
+            const { eagleAnnotationFromImage } = await import("./eagle-annotation.js");
+            annotation = await eagleAnnotationFromImage(imageUrl, fileInfo?.filename || name);
+        } catch (err) {
+            console.warn("[Eagle] Metadata read failed:", err.message);
+        }
+    }
     try {
         const res = await fetch("/api/wfm/eagle/add", {
             method: "POST",
@@ -230,6 +240,7 @@ export async function saveToEagle(imageUrl, name, tags = [], fileInfo = null) {
                 url: imageUrl,
                 name,
                 tags: ["wfm-comfyui", ...tags],
+                annotation,
                 // SVG はサーバー側でローカルパス解決(addFromPath)するために必要
                 filename: fileInfo?.filename || "",
                 subfolder: fileInfo?.subfolder || "",

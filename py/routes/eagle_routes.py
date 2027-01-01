@@ -88,13 +88,21 @@ def _resolve_absolute_svg_path(abs_path):
     return None
 
 
-def _eagle_add_from_path(eagle_url, file_path, name, tags):
+def _item_payload(source, name, tags, annotation):
+    """Body for Eagle's add APIs. Without an annotation Eagle fills it by parsing the image itself."""
+    payload = {**source, "name": name, "tags": tags}
+    if annotation:
+        payload["annotation"] = annotation
+    return json.dumps(payload).encode("utf-8")
+
+
+def _eagle_add_from_path(eagle_url, file_path, name, tags, annotation=""):
     """Proxy request to Eagle's addFromPath API (runs in thread).
     SVG は ComfyUI の /view がセキュリティ上 application/octet-stream +
     attachment で返すため、addFromURL 経由だと正しい種別で保存されないことがある。
     ComfyUI と Eagle が同一マシン上にある場合はローカルパスを直接渡す方が確実。"""
     eagle_url = eagle_url.rstrip("/")
-    payload = json.dumps({"path": file_path, "name": name, "tags": tags}).encode("utf-8")
+    payload = _item_payload({"path": file_path}, name, tags, annotation)
     req = urllib.request.Request(
         f"{eagle_url}/api/item/addFromPath",
         data=payload,
@@ -126,9 +134,9 @@ def _image_source(url):
     return f"http://127.0.0.1:{port}/api/view?{urlencode(params)}"
 
 
-def _eagle_add(eagle_url, image_url, name, tags):
+def _eagle_add(eagle_url, image_url, name, tags, annotation=""):
     """Proxy request to Eagle API (runs in thread)."""
-    payload = json.dumps({"url": _image_source(image_url), "name": name, "tags": tags}).encode("utf-8")
+    payload = _item_payload({"url": _image_source(image_url)}, name, tags, annotation)
     req = urllib.request.Request(
         f"{eagle_url.rstrip('/')}/api/item/addFromURL",
         data=payload,
@@ -158,6 +166,9 @@ async def handle_add(request: web.Request) -> web.Response:
         image_url = body.get("url", "")
         name = body.get("name", "image.png")
         tags = body.get("tags", [])
+        annotation = body.get("annotation", "")
+        if not isinstance(annotation, str):
+            annotation = ""
         filename = body.get("filename", "")
         subfolder = body.get("subfolder", "")
         file_type = body.get("type", "output")
@@ -182,9 +193,9 @@ async def handle_add(request: web.Request) -> web.Response:
             )
 
         if local_path:
-            result = await asyncio.to_thread(_eagle_add_from_path, eagle_url, local_path, name, tags)
+            result = await asyncio.to_thread(_eagle_add_from_path, eagle_url, local_path, name, tags, annotation)
         else:
-            result = await asyncio.to_thread(_eagle_add, eagle_url, image_url, name, tags)
+            result = await asyncio.to_thread(_eagle_add, eagle_url, image_url, name, tags, annotation)
         return web.json_response(result)
     except urllib.error.URLError as e:
         logger.error("Eagle URL error: %s", e)

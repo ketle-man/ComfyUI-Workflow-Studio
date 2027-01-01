@@ -2,6 +2,17 @@
 
 ---
 
+## v0.15.7（2027-01-01）
+
+### Eagle に保存した画像のポジティブプロンプトが抜ける問題を修正
+
+- **原因**: Eagle には画像だけを渡し、メモ欄は Eagle 自身の PNG 解析に任せていた。Qwen Image 2.1 のようにプロンプトが別ノード（スイッチ・PreviewAny 経由）から配線されていると、Eagle は配線をたどれずネガティブだけを書いていた
+- **対応**: Gallery / Metadata と同じ抽出（`extractAllMetadata`）で注釈を作り（`static/js/eagle-annotation.js`）、`/api/wfm/eagle/add` の `annotation` として渡す。渡した注釈は Eagle の自動解析より優先される（Eagle 4.0 の実機で確認）。PNG / WebP が対象で、プロンプトが取れない画像は今までどおり Eagle の解析に任せる
+- **ステップ数**: `ManualSigmas` を使うワークフローは、sigma の区切りの数を Steps として読む（Metadata タブにも表示される）
+- README のバージョンバッジが 0.15.5 のままだったのを直した
+
+---
+
 ## v0.15.6（2027-01-01）
 
 ### セキュリティ修正: ドライブ指定付きの名前など（arbitrary-file-read / path-traversal）
