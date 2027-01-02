@@ -11,6 +11,8 @@ import logging
 from datetime import datetime, timezone
 from pathlib import Path
 
+from ..config import is_safe_name
+
 logger = logging.getLogger(__name__)
 
 
@@ -29,7 +31,7 @@ class VideoPlanService:
         name = filename.strip()
         if not name.endswith(ext):
             name = name + ext
-        if "/" in name or "\\" in name or name in (".", "..") or "\x00" in name:
+        if not is_safe_name(name):
             return None
         resolved = (self.plan_dir / name).resolve()
         plan_dir_resolved = self.plan_dir.resolve()

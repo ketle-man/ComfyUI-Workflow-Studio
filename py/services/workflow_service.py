@@ -5,7 +5,7 @@ import os
 import re
 from datetime import datetime, timezone
 
-from ..config import WORKFLOWS_DIR, METADATA_FILE
+from ..config import WORKFLOWS_DIR, METADATA_FILE, is_safe_name
 from .workflow_analyzer import analyze_workflow
 from .png_extractor import extract_png_workflow
 
@@ -39,12 +39,8 @@ class WorkflowService:
             json.dump(data, f, ensure_ascii=False, indent=2)
 
     def _validate_filename(self, fname):
-        """Validate filename has no path traversal."""
-        if not fname or "/" in fname or "\\" in fname:
-            return False
-        if fname in (".", "..") or "\x00" in fname:
-            return False
-        return True
+        """Validate filename has no path traversal (text only, before any file system access)."""
+        return is_safe_name(fname)
 
     def _safe_path(self, filename):
         """Resolve path and ensure it stays within workflows_dir.

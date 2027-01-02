@@ -2,6 +2,7 @@
 
 Condensed version-by-version index of DEVLOG.md (each line: version + one-line summary of what changed and why). Full rationale, code details, and "How to apply" lessons live in the excluded DEVLOG.md itself; this index exists so graphify can extract a queryable semantic node per release without feeding the full log to the local Ollama model. Regenerate with `python tools/generate_doc_index.py devlog` whenever DEVLOG.md changes.
 
+- **v0.16.1（2027-01-02）** — セキュリティ修正: 名前の検査の残り（path-traversal）
 - **v0.16.0（2027-01-02）** — Image Prompt Creator ノードを含むワークフローに対応
 - **v0.15.7（2027-01-01）** — Eagle に保存した画像のポジティブプロンプトが抜ける問題を修正
 - **v0.15.6（2027-01-01）** — セキュリティ修正: ドライブ指定付きの名前など（arbitrary-file-read / path-traversal）

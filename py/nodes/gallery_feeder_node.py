@@ -4,8 +4,6 @@ import random
 import logging
 from pathlib import Path
 
-from ..config import is_unc
-
 logger = logging.getLogger(__name__)
 
 # Feeder専用グループ名（gallery_metadata.json 内で予約される）
@@ -74,7 +72,7 @@ class WFS_GalleryFeeder:
         # The paths come from a file that can be imported from a backup, so they are checked like
         # any other request: only images inside the Gallery folders are opened.
         from ..routes.gallery_routes import _service as gallery
-        paths, refused = [], 0
+        paths, skipped = [], 0
         for key, meta in data.get("images", {}).items():
             if group_name not in meta.get("groups", []):
                 continue
@@ -84,11 +82,11 @@ class WFS_GalleryFeeder:
                 image = None
             if image is not None:
                 paths.append(str(image))
-            elif not is_unc(key) and Path(key).exists():
-                refused += 1
-        if refused:
-            logger.warning("WFS_GalleryFeeder: skipped %d file(s) of group '%s' outside the Gallery folder set in "
-                           "Settings", refused, group_name)
+            else:   # do not look at the file itself: the path may point anywhere, also to another host
+                skipped += 1
+        if skipped:
+            logger.warning("WFS_GalleryFeeder: skipped %d file(s) of group '%s': missing, or outside the Gallery "
+                           "folder set in Settings", skipped, group_name)
 
         if sort_mode == "filename_asc":
             paths.sort(key=lambda p: Path(p).name.lower())

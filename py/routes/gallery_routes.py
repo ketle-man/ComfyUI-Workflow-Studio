@@ -8,7 +8,7 @@ import logging
 from pathlib import Path
 from aiohttp import web
 
-from ..config import DATA_DIR
+from ..config import DATA_DIR, is_safe_name, is_safe_rel
 from ..services.gallery_service import GalleryService
 from ..services.semantic_service import SemanticService, SemanticError, DEFAULT_DIM, MODEL as SEMANTIC_DEFAULT_MODEL
 
@@ -579,6 +579,11 @@ async def delete_output_image(request: web.Request) -> web.Response:
         img_type = body.get("type") or ""
         if not filename or img_type != "output":
             return web.json_response({"error": "filename required and type must be 'output'"}, status=400)
+
+        # Checked before joining: an absolute name would replace the output folder it is joined to, and
+        # the Gallery check in delete_images() also accepts files of the Gallery folder
+        if not is_safe_name(filename) or (subfolder and not is_safe_rel(subfolder)):
+            return web.json_response({"error": "Invalid filename or subfolder"}, status=400)
 
         import folder_paths  # type: ignore
         output_dir = Path(folder_paths.get_output_directory())

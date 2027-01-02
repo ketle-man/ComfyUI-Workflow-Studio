@@ -28,6 +28,8 @@ _SIDECAR_EXTENSIONS = [
 _DISABLED_SUFFIX = ".disabled"
 
 _MODEL_EXTENSIONS = {".safetensors", ".ckpt", ".pt", ".pth", ".bin", ".gguf", ".pt2"}
+# Files that may be renamed, moved or deleted as a model: the above plus the rest of ComfyUI's own list
+_MANAGED_EXTENSIONS = _MODEL_EXTENSIONS | {".sft", ".pkl"}
 
 # ComfyUI model type → folder_paths key mapping
 MODEL_TYPE_FOLDER_KEYS = {
@@ -337,7 +339,7 @@ class ModelsService:
         Returns (Path, is_enabled) or (None, None) if not found.
         """
         # An absolute name would replace the folder it is joined to (Path("models") / "C:/x" == "C:/x")
-        if not is_safe_rel(model_name):
+        if not is_safe_rel(model_name) or Path(model_name).suffix.lower() not in _MANAGED_EXTENSIONS:
             return None, None
         dirs = _get_model_dirs(model_type)
         for d in dirs:

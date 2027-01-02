@@ -19,20 +19,22 @@ def is_unc(value) -> bool:
 
 def is_safe_rel(rel) -> bool:
     """相対パスとして安全か。UNC・ドライブ指定・絶対パス・「..」・空セグメントを
-    結合・resolve() より前に文字列のまま拒否する。"""
+    結合・resolve() より前に文字列のまま拒否する。Windows では途中の「:」も拒否する
+    (「sub/D:x」は別ドライブ、「x:y」は NTFS の代替ストリームを指しうる。他の OS では普通の文字)。"""
     s = str(rel or "")
     if not s or "\x00" in s:
         return False
     if s.startswith(("/", "\\")) or _DRIVE_RE.match(s):
         return False
+    if os.name == "nt" and ":" in s:
+        return False
     return not any(part in ("", "..") for part in re.split(r"[/\\]", s))
 
 
 def is_safe_name(name) -> bool:
-    """フォルダ直下のファイル名1つとして安全か。「D:x」は結合すると元のフォルダを捨てて別ドライブを
-    指し、「x:y」は NTFS の代替ストリームになるため、「:」も拒否する。"""
+    """フォルダ直下のファイル名1つとして安全か(is_safe_rel の条件に加えて区切り文字と「.」を拒否)。"""
     s = str(name or "")
-    return is_safe_rel(s) and s != "." and not any(c in s for c in "/\\:")
+    return is_safe_rel(s) and s != "." and not any(c in s for c in "/\\")
 
 
 def resolve_untrusted(value, roots=()) -> Path:
