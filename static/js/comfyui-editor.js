@@ -10,6 +10,7 @@ import { t } from "./i18n.js";
 import { escapeHtml, inputImageUrl, setupSearchClearBtn } from "./util.js";
 import { showToast } from "./app.js";
 import { translateButtonsHtml, attachTranslateButtons } from "./prompt-translate.js";
+import { initIpcBridge, ipcFeedsRole, overrideIpcPrompt, renderIpcPanel } from "./ipc-node.js";
 
 // ── Latent Image preset state ─────────────────────────────
 const _LATENT_PRESET_KEY = "wfm_latent_presets";
@@ -685,32 +686,39 @@ export const comfyEditor = {
         const nodeOpts = _nodeOptions(analysis.all_nodes);
         const embeddings = this.models.embeddings || [];
 
+        // Role fed by an Image Prompt Creator node: no text node to edit. Without this option the list
+        // would fall back to the first node of the workflow and typed text would end up there.
+        const fromIpc = (role, nodes) => !nodes.length && ipcFeedsRole(comfyUI.currentWorkflow, role);
+        const ipcOption = (role, nodes) => (fromIpc(role, nodes) ? `<option value="" selected>Image Prompt Creator</option>` : "");
+        const ipcHint = (role, nodes) => (fromIpc(role, nodes) ? `placeholder="${escapeHtml(t("ipcPromptFromNode"))}"` : "");
+
         el.innerHTML = `
+            <div id="wfm-ipc-panel" hidden></div>
             <div class="wfm-form-group">
                 <label>Positive Prompt</label>
                 <div style="display:flex;gap:8px;margin-bottom:6px;">
                     <select id="wfm-prompt-pos-target" class="wfm-select" style="width:auto;flex:1;min-width:0;">
-                        ${positiveNodes.map((n, i) => `<option value="${escapeHtml(String(n.id ?? ""))}" data-text-key="${escapeHtml(n.textKey || "text")}" ${i === 0 ? "selected" : ""}>ID:${escapeHtml(String(n.id ?? ""))} (${escapeHtml(String(n.title ?? ""))})</option>`).join("")}
+                        ${ipcOption("positive", positiveNodes)}${positiveNodes.map((n, i) => `<option value="${escapeHtml(String(n.id ?? ""))}" data-text-key="${escapeHtml(n.textKey || "text")}" ${i === 0 ? "selected" : ""}>ID:${escapeHtml(String(n.id ?? ""))} (${escapeHtml(String(n.title ?? ""))})</option>`).join("")}
                         ${nodeOpts}
                     </select>
                     <button class="wfm-btn wfm-btn-sm" id="wfm-prompt-pos-revert" title="${t("revertPromptTitle")}">↺</button>
                     ${translateButtonsHtml("wfm-prompt-pos-text")}
                     <button class="wfm-btn wfm-btn-sm" id="wfm-prompt-pos-apply" title="Apply (Alt+Click: Apply &amp; Generate)">Apply</button>
                 </div>
-                <textarea class="wfm-textarea" id="wfm-prompt-pos-text" rows="6">${escapeHtml(String(positiveNodes[0]?.text ?? ""))}</textarea>
+                <textarea class="wfm-textarea" id="wfm-prompt-pos-text" rows="6" ${ipcHint("positive", positiveNodes)}>${escapeHtml(String(positiveNodes[0]?.text ?? ""))}</textarea>
             </div>
             <div class="wfm-form-group">
                 <label>Negative Prompt</label>
                 <div style="display:flex;gap:8px;margin-bottom:6px;">
                     <select id="wfm-prompt-neg-target" class="wfm-select" style="width:auto;flex:1;min-width:0;">
-                        ${negativeNodes.map((n, i) => `<option value="${escapeHtml(String(n.id ?? ""))}" data-text-key="${escapeHtml(n.textKey || "text")}" ${i === 0 ? "selected" : ""}>ID:${escapeHtml(String(n.id ?? ""))} (${escapeHtml(String(n.title ?? ""))})</option>`).join("")}
+                        ${ipcOption("negative", negativeNodes)}${negativeNodes.map((n, i) => `<option value="${escapeHtml(String(n.id ?? ""))}" data-text-key="${escapeHtml(n.textKey || "text")}" ${i === 0 ? "selected" : ""}>ID:${escapeHtml(String(n.id ?? ""))} (${escapeHtml(String(n.title ?? ""))})</option>`).join("")}
                         ${nodeOpts}
                     </select>
                     <button class="wfm-btn wfm-btn-sm" id="wfm-prompt-neg-revert" title="${t("revertPromptTitle")}">↺</button>
                     ${translateButtonsHtml("wfm-prompt-neg-text")}
                     <button class="wfm-btn wfm-btn-sm" id="wfm-prompt-neg-apply">Apply</button>
                 </div>
-                <textarea class="wfm-textarea" id="wfm-prompt-neg-text" rows="6">${escapeHtml(String(negativeNodes[0]?.text ?? ""))}</textarea>
+                <textarea class="wfm-textarea" id="wfm-prompt-neg-text" rows="6" ${ipcHint("negative", negativeNodes)}>${escapeHtml(String(negativeNodes[0]?.text ?? ""))}</textarea>
             </div>
             <div class="wfm-form-group" style="border-top:1px solid var(--wfm-border);margin-top:12px;padding-top:12px;">
                 <label>Embeddings</label>
@@ -725,6 +733,8 @@ export const comfyEditor = {
                 </div>
             </div>
         `;
+
+        renderIpcPanel(document.getElementById("wfm-ipc-panel"), comfyUI.currentWorkflow);
 
         document.getElementById("wfm-prompt-pos-apply")?.addEventListener("click", (e) => {
             const nodeId = document.getElementById("wfm-prompt-pos-target")?.value;
@@ -2381,6 +2391,8 @@ export const comfyEditor = {
             const node = (opts.analysis.prompt_nodes || []).find((n) => n.role === role);
             if (node && opts.workflow[node.id]) {
                 opts.workflow[node.id].inputs[node.textKey || "text"] = text;
+            } else if (!node && text) {
+                overrideIpcPrompt(opts.workflow, role, text);
             }
             return;
         }
@@ -2669,3 +2681,9 @@ async function _initTextEncoderSection(analysis, textEncoders, containerEl) {
         });
     });
 }
+
+// Image Prompt Creator's editor window writes the node's JSON back through this
+initIpcBridge(() => comfyUI.currentWorkflow, () => {
+    _syncRawJson();
+    renderIpcPanel(document.getElementById("wfm-ipc-panel"), comfyUI.currentWorkflow);
+});

@@ -5,7 +5,7 @@
 
 import { showToast } from "./app.js";
 import { t } from "./i18n.js";
-import { loadFileIntoMetadataTab, extractPrompts, extractPromptsFromParameters, buildPromptItem } from "./metadata-tab.js";
+import { loadFileIntoMetadataTab, extractPrompts, extractPromptsWithIpc, extractPromptsFromParameters, buildPromptItem } from "./metadata-tab.js";
 import { loadWorkflowIntoEditor } from "./generate-tab.js";
 import { escapeHtml, setupSearchClearBtn, getAiBackendDefaultUrl } from "./util.js";
 import { comfyWorkflow } from "./comfyui-workflow.js";
@@ -1454,7 +1454,9 @@ function renderWorkflowJson(workflow) {
 // 複数候補があるケース(PromptStyler等で正負が複数生成される場合)に対応するため、
 // Metadataタブと同じ POS/NEGリスト → クリックで全文表示のUI(buildPromptItem)をそのまま
 // 再利用する。選択画像を切り替えるたびにマウス操作無しで読めるよう、先頭項目を自動選択する。
-function renderPromptTab(workflow, embedded = null) {
+let _promptTabRun = 0;
+async function renderPromptTab(workflow, embedded = null) {
+    const run = ++_promptTabRun;
     const listEl = document.getElementById("wfm-gallery-prompt-list");
     const fullArea = document.getElementById("wfm-gallery-prompt-full");
     const fullLabel = document.getElementById("wfm-gallery-prompt-full-label");
@@ -1465,7 +1467,13 @@ function renderPromptTab(workflow, embedded = null) {
     fullLabel.textContent = "";
 
     // ワークフローが無い画像はA1111/Forge/Fooocusの parameters テキストから抽出する
-    const extracted = workflow ? extractPrompts(workflow) : extractPromptsFromParameters(embedded);
+    let extracted;
+    if (workflow && JSON.stringify(workflow).includes('"ImagePromptCreator"')) {
+        extracted = await extractPromptsWithIpc(workflow);
+        if (run !== _promptTabRun) return; // 待っている間に別の画像が選ばれた
+    } else {
+        extracted = workflow ? extractPrompts(workflow) : extractPromptsFromParameters(embedded);
+    }
     if (!extracted) {
         listEl.innerHTML = `<div class="wfm-meta-item" style="opacity:0.6;">No workflow embedded in this image.</div>`;
         return;

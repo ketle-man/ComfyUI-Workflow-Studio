@@ -569,6 +569,60 @@ body {
     transition: border-color 0.2s ease;
 }
 
+/* Image Prompt Creator node (Prompt tab) */
+.wfm-ipc-node {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 12px;
+    padding: 10px;
+    border: 1px solid var(--wfm-border);
+    border-radius: var(--wfm-radius-sm);
+    background: var(--wfm-surface);
+    font-size: 13px;
+}
+
+.wfm-ipc-thumb {
+    width: 96px;
+    height: 120px;
+    flex-shrink: 0;
+    object-fit: contain;
+}
+
+.wfm-ipc-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.wfm-ipc-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.wfm-ipc-head [data-ipc-open] {
+    margin-left: auto;
+}
+
+.wfm-ipc-text {
+    max-height: 110px;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+}
+
+.wfm-ipc-node p {
+    margin: 0 0 4px;
+}
+
+.wfm-ipc-muted {
+    color: var(--wfm-text-secondary);
+}
+
+.wfm-ipc-error {
+    color: var(--wfm-warning);
+}
+
 .wfm-select-missing {
     border-color: var(--wfm-warning);
     color: var(--wfm-warning);

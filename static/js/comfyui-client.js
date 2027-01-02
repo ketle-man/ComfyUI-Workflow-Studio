@@ -6,6 +6,7 @@
 import { prepareVramForGeneration } from "./vram-prepare.js";
 import { t } from "./i18n.js";
 import { pruneUnusedSwitchBranches } from "./switch-prune.js";
+import { withIpcImages } from "./ipc-node.js";
 
 function _uuid() {
     return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
@@ -245,6 +246,7 @@ export const comfyUI = {
     async queuePrompt(workflow, extraData = null, { quietVram = false } = {}) {
         // Settings tab "VRAM Management": unload Ollama models to free VRAM (no-op when off, never throws)
         await prepareVramForGeneration({ quiet: quietVram });
+        workflow = await withIpcImages(workflow, this.baseUrl);
         const body = {
             prompt: workflow,
             client_id: this.clientId,

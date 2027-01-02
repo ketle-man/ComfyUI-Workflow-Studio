@@ -2,6 +2,22 @@
 
 ---
 
+## 未リリース（2027-01-02）
+
+### Image Prompt Creator ノードを含むワークフローに対応
+
+別パック ComfyUI-Image-Prompt-Creator の `ImagePromptCreator` ノード（JSON からプロンプト・サイズ・見本の絵を出す）を含むワークフローを、GenerateUI で編集・実行できるようにした。処理は `static/js/ipc-node.js` にまとめた。
+
+- **編集**: Input タブの Prompt 欄の先頭に、見本・サイズ・プロンプトと「エディタを開く」を表示する。エディタは ComfyUI の画面と同じ `window.imagePromptCreatorBridge` で読み書きする。トークンにファイル名を入れ、別のワークフローを読み込んだあとの書き込みは断る
+- **プロンプト欄**: このノードがプロンプトを出しているときは、対象の先頭に「Image Prompt Creator」を出す（以前は、関係のない先頭のノードが選ばれていた）
+- **image 出力**: 絵はブラウザでしか描けないため、`comfyUI.queuePrompt()` の直前に描いて一時フォルダへ置き、送信用の複製にだけ名前を入れる。MCP の `queue_prompt` など、サーバー側だけで実行する経路では使えない
+- **外から渡されたプロンプト**（Comic Creator・AI チャット・専用ワークフロー）: その実行に限り、ノードからの配線を渡された文に置き換える
+- **抽出**: Metadata・Gallery の Prompt・Eagle のメモは、ノードの JSON を文章に直してから読む。サーバー側（TagSpace など）は未対応
+- プロンプト化と描画は相手の `static/js/host.js`（`describe` / `placeImage`）に任せる。入っていない・古いときは案内だけを出す
+- **確認**: ComfyUI 0.50.0 で、画面で保存した形式の I2I / T2I を読み込み、編集 → 生成（Z-Image-Turbo）まで通した
+
+---
+
 ## v0.15.7（2027-01-01）
 
 ### Eagle に保存した画像のポジティブプロンプトが抜ける問題を修正

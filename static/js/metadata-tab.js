@@ -4,6 +4,7 @@
  * Parsing logic adapted from model-and-prompt-from-metadata (workflow_utils.js).
  */
 
+import { ipcNodeIds, withIpcText } from "./ipc-node.js";
 import { t } from "./i18n.js";
 import { escapeHtml } from "./util.js";
 import { comfyWorkflow } from "./comfyui-workflow.js";
@@ -363,6 +364,15 @@ function resolveEditPlusText(mode, textEdit, text1, text2) {
 export function extractPrompts(wf) {
     if (!wf || typeof wf !== "object") return { positives: [], negatives: [] };
     return Array.isArray(wf.nodes) ? extractPromptsLiteGraph(wf) : enrichPrompts(extractPromptsAPI(wf), wf);
+}
+
+/** Image Prompt Creator ノードを含むワークフロー用の extractPrompts（ノードの JSON を文章に直すため非同期） */
+export async function extractPromptsWithIpc(wf) {
+    let api = wf;
+    if (Array.isArray(wf?.nodes)) {
+        try { api = await comfyWorkflow.convertUiToApi(wf, { readOnly: true }); } catch { return extractPrompts(wf); }
+    }
+    return extractPrompts(ipcNodeIds(api).length ? await withIpcText(api) : wf);
 }
 
 // LiteGraph形式: リンクを辿ってテキストを解決（ComfySwitchNode等の中継ノードにも対応）
@@ -827,9 +837,12 @@ export async function extractAllMetadata(file) {
                 }
             } catch { /* 変換失敗時は元のUI形式のまま抽出（既存ロジックにフォールバック） */ }
         }
+        // Image Prompt Creator: プロンプトはノードの JSON の中にあるので、文章に直してから抽出する
+        const hasIpc = ipcNodeIds(apiWf).length > 0;
+        if (hasIpc) apiWf = await withIpcText(apiWf);
         // LoRA stack rows (DynamicGroup) are only addressable by name after conversion
         const hasLoraStack = Object.values(apiWf || {}).some((n) => /^LoadLora(Model|TextEncoder)$/.test(n?.class_type));
-        const base = { source, checkpoints: extractCheckpoints(wf), vaes: extractVAEs(wf), diffusionModels: extractDiffusionModels(wf), textEncoders: extractTextEncoders(wf), loras: extractLoRAs(hasLoraStack ? apiWf : wf), samplerSettings: extractSamplerSettings(apiWf), ...extractPrompts(wf) };
+        const base = { source, checkpoints: extractCheckpoints(wf), vaes: extractVAEs(wf), diffusionModels: extractDiffusionModels(wf), textEncoders: extractTextEncoders(wf), loras: extractLoRAs(hasLoraStack ? apiWf : wf), samplerSettings: extractSamplerSettings(apiWf), ...extractPrompts(hasIpc ? apiWf : wf) };
         // 登録の無いノード（パートナーAPI、補助モデルなど）のモデル・プロンプト・設定を補う
         enrichMetadata(base, apiWf);
         // MarkdownNote からモデル情報を補完（subgraph形式の flux/qwen/z-image など）。

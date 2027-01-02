@@ -14,6 +14,7 @@
  */
 
 import { comfyWorkflow } from "./comfyui-workflow.js";
+import { ipcFeedsRole, ipcNodeIds } from "./ipc-node.js";
 import { t } from "./i18n.js";
 
 const MAX_LIST = 8;            // items listed per section in the tip
@@ -119,6 +120,7 @@ function _exposedNodeIds(analysis) {
 
 function _operabilityFacts(api, analysis) {
     const exposed = _exposedNodeIds(analysis);
+    ipcNodeIds(api).forEach((id) => exposed.add(id)); // edited through its own editor
     const settingsNodes = Object.entries(api).filter(([, n]) =>
         Object.values(n.inputs || {}).some((v) => !Array.isArray(v)));
     const hidden = settingsNodes.filter(([id]) => !exposed.has(id));
@@ -128,8 +130,8 @@ function _operabilityFacts(api, analysis) {
         return `${n.class_type}${title} (${names.slice(0, 6).join(", ")}${names.length > 6 ? ", …" : ""})`;
     });
     const count = (k) => (analysis[k] || []).length;
-    const positive = (analysis.prompt_nodes || []).filter((n) => n.role === "positive").length;
-    const negative = (analysis.prompt_nodes || []).filter((n) => n.role === "negative").length;
+    const positive = (analysis.prompt_nodes || []).filter((n) => n.role === "positive").length || Number(ipcFeedsRole(api, "positive"));
+    const negative = (analysis.prompt_nodes || []).filter((n) => n.role === "negative").length || Number(ipcFeedsRole(api, "negative"));
     const coverage = settingsNodes.length ? (settingsNodes.length - hidden.length) / settingsNodes.length : 0;
     return {
         positive, negative,
